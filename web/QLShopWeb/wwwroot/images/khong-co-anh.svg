@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" role="img" aria-label="Chưa có ảnh">
+  <rect width="400" height="500" fill="#efeae2"/>
+  <path d="M200 175a22 22 0 1 1 22 22v14l112 70a12 12 0 0 1-6 22H72a12 12 0 0 1-6-22l112-70" fill="none" stroke="#c8bfb1" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="200" y="370" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" fill="#8a8277">Chưa có ảnh</text>
+</svg>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - Shop Thời Trang</title>
+    <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
+</head>
+<body>
+    @{
+        var trang = ViewContext.RouteData.Values["page"] as string;
+        string? HienTai(string p) => trang == p ? "page" : null;
+        var daDangNhap = Context.Session.MaKH() is not null;
+        var soMon = Context.Session.SoMonGio();
+    }
+    <a class="bo-qua" href="#noi-dung">Bỏ qua tới nội dung</a>
+    <header class="dau">
+        <div class="dau-trong">
+            <a class="logo" asp-page="/Index">Shop Thời Trang</a>
+            <nav aria-label="Chính">
+                <a asp-page="/Index" aria-current="@HienTai("/Index")">Sản phẩm</a>
+                <a asp-page="/DonHang" aria-current="@HienTai("/DonHang")">Đơn hàng</a>
+                <a asp-page="/GioHang" aria-current="@HienTai("/GioHang")" class="nut-gio">
+                    Giỏ hàng
+                    @if (daDangNhap && soMon > 0)
+                    {
+                        <span class="dem">@soMon<span class="an"> món</span></span>
+                    }
+                </a>
+                @if (!daDangNhap)
+                {
+                    <a asp-page="/DangNhap" aria-current="@HienTai("/DangNhap")">Đăng nhập</a>
+                    <a asp-page="/DangKy" class="nut-phu" aria-current="@HienTai("/DangKy")">Đăng ký</a>
+                }
+                else
+                {
+                    <span class="chao">@Context.Session.HoTen()</span>
+                    <form method="post" asp-page="/DangNhap" asp-page-handler="DangXuat" class="inline">
+                        <button type="submit" class="link">Đăng xuất</button>
+                    </form>
+                }
+            </nav>
+        </div>
+    </header>
+
+    <main id="noi-dung">
+        @if (TempData["ThongBao"] is string tb)
+        {
+            <p class="thongbao ok" role="status">@tb</p>
+        }
+        @if (TempData["Loi"] is string loi)
+        {
+            <p class="thongbao loi" role="alert">@loi</p>
+        }
+        @RenderBody()
+    </main>
+
+    <footer>Đồ án CSDL nâng cao · Website gọi CSDL QLShopThoiTrang bằng tài khoản web.shop (role r_WebApp)</footer>
+</body>
+</html>

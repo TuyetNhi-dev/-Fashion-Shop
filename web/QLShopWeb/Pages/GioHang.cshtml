@@ -1,0 +1,114 @@
+@page
+@model GioHangModel
+@{
+    ViewData["Title"] = "Giỏ hàng";
+    var coMonThieu = Model.Dong.Any(d => !d.DuHang);
+}
+
+<div class="dau-trang">
+    <h1>Giỏ hàng</h1>
+    @if (Model.Dong.Count > 0)
+    {
+        <p class="phu">@Model.Dong.Sum(d => d.SoLuong) món</p>
+    }
+</div>
+
+@if (Model.LoiTai is not null)
+{
+    <p class="thongbao loi" role="alert">@Model.LoiTai</p>
+    return;
+}
+
+@if (Model.Dong.Count == 0)
+{
+    <div class="trong">
+        <p>Giỏ hàng đang trống.</p>
+        <a asp-page="/Index" class="nut-chinh">Xem sản phẩm</a>
+    </div>
+    return;
+}
+
+<div class="gio">
+    <section aria-labelledby="gio-ds">
+        <h2 id="gio-ds" class="an">Các món trong giỏ</h2>
+        @if (coMonThieu)
+        {
+            <p class="thongbao loi" role="alert">Có món không đủ hàng. Sửa số lượng hoặc bỏ món đó trước khi đặt hàng.</p>
+        }
+        <ul class="ds-gio">
+            @foreach (var d in Model.Dong)
+            {
+                <li class="@(d.DuHang ? null : "thieu")">
+                    <div class="mon">
+                        <p class="ten">@d.TenSP</p>
+                        <p class="phu">
+                            @d.TenMau · Size @d.TenKichCo · @Dinh.Tien(d.GiaBan)
+                            @if (d.GiaBan < d.GiaGoc)
+                            {
+                                <s class="gia-goc"><span class="an">Giá gốc </span>@Dinh.Tien(d.GiaGoc)</s>
+                            }
+                        </p>
+                        @if (!d.DuHang)
+                        {
+                            <p class="canhbao">@(d.DangKinhDoanh ? $"Chỉ còn {d.SoLuongTon} cái trong kho" : "Đã ngừng kinh doanh")</p>
+                        }
+                    </div>
+                    <form method="post" asp-page-handler="Sua" class="inline">
+                        <input type="hidden" name="maBT" value="@d.MaBT" />
+                        <label for="sl-@d.MaBT" class="an">Số lượng @d.TenSP @d.TenMau @d.TenKichCo</label>
+                        <input id="sl-@d.MaBT" type="number" name="soLuong" value="@d.SoLuong" min="0" class="sl" />
+                        <button type="submit" class="nut-phu">Cập nhật</button>
+                    </form>
+                    <p class="tien">@Dinh.Tien(d.ThanhTien)</p>
+                    <form method="post" asp-page-handler="Sua" class="inline">
+                        <input type="hidden" name="maBT" value="@d.MaBT" />
+                        <input type="hidden" name="soLuong" value="0" />
+                        <button type="submit" class="link">Bỏ<span class="an"> @d.TenSP @d.TenMau @d.TenKichCo</span></button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <aside class="tomtat" aria-labelledby="tt-tieude">
+        <h2 id="tt-tieude">Thanh toán</h2>
+        <dl class="dong-tien">
+            <dt>Tạm tính</dt>
+            <dd>@Dinh.Tien(Model.TamTinh)</dd>
+        </dl>
+        <p class="phu">Giảm giá khuyến mãi, hạng thành viên và điểm được CSDL tính lúc đặt hàng.</p>
+
+        <form method="post" asp-page-handler="ThanhToan" class="bieumau">
+            <fieldset>
+                <legend>Phương thức thanh toán</legend>
+                @foreach (var (ma, ten) in GioHangModel.DsPhuongThuc)
+                {
+                    <label class="lua-chon">
+                        <input type="radio" name="phuongThuc" value="@ma" checked="@(ma == "TIENMAT")" />
+                        <span>@ten</span>
+                    </label>
+                }
+            </fieldset>
+
+            <div class="truong">
+                <label for="macode">Mã khuyến mãi <span class="phu">(không bắt buộc)</span></label>
+                <input id="macode" name="maCode" maxlength="20" autocomplete="off" />
+            </div>
+
+            <div class="truong">
+                <label for="diem">Dùng điểm</label>
+                <input id="diem" name="diemSuDung" type="number" value="0" min="0"
+                       max="@(Model.Khach?.DiemTichLuy ?? 0)" aria-describedby="diem-gc" />
+                <small id="diem-gc">Bạn có @(Model.Khach?.DiemTichLuy ?? 0) điểm · 1 điểm = 1.000đ</small>
+            </div>
+
+            @if (Model.Khach is { TyLeGiam: > 0 } k)
+            {
+                <p class="phu">Hạng @k.TenHang: giảm thêm @k.TyLeGiam.ToString("0.##")% sau khuyến mãi.</p>
+            }
+
+            <button type="submit" class="nut-chinh rong">Đặt hàng</button>
+            <p class="phu nho">Nếu có món không đủ hàng lúc đặt, đơn không được tạo và giỏ giữ nguyên.</p>
+        </form>
+    </aside>
+</div>

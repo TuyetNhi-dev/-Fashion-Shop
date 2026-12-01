@@ -1,0 +1,126 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Sản phẩm";
+    var daDangNhap = HttpContext.Session.MaKH() is not null;
+    var dsSanPham = Model.DsBienThe.GroupBy(b => b.MaSP).ToList();
+    // Ảnh trong CSDL chỉ là đường dẫn; chưa có file thật trong wwwroot/images thì hiện ảnh thay thế
+    const string AnhThayThe = "/images/khong-co-anh.svg";
+    string KhoangGia(decimal thap, decimal cao) => thap == cao ? Dinh.Tien(thap) : $"{Dinh.Tien(thap)} – {Dinh.Tien(cao)}";
+}
+
+<div class="dau-trang">
+    <h1>@(Model.Dm ?? "Tất cả sản phẩm")</h1>
+    @if (Model.LoiTai is null)
+    {
+        <p class="phu">@dsSanPham.Count sản phẩm</p>
+    }
+</div>
+
+@if (Model.LoiTai is not null)
+{
+    <p class="thongbao loi" role="alert">@Model.LoiTai</p>
+    return;
+}
+
+@if (Model.DsKhuyenMai.Count > 0)
+{
+    <section class="uudai" aria-labelledby="uudai-tieude">
+        <h2 id="uudai-tieude">Ưu đãi đang có</h2>
+        <ul>
+            @foreach (var km in Model.DsKhuyenMai)
+            {
+                <li>
+                    <code class="ma">@km.MaCode</code>
+                    <span>@km.TenKM</span>
+                    <small>Đơn từ @Dinh.Tien(km.DonToiThieu) · hết hạn @km.NgayKetThuc.ToString("dd/MM/yyyy")</small>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<nav class="loc" aria-label="Lọc theo danh mục">
+    <a asp-page="/Index" aria-current="@(Model.Dm is null ? "page" : null)">Tất cả</a>
+    @foreach (var dm in Model.DsDanhMuc)
+    {
+        <a asp-page="/Index" asp-route-dm="@dm" aria-current="@(Model.Dm == dm ? "page" : null)">@dm</a>
+    }
+</nav>
+
+@if (!daDangNhap)
+{
+    <p class="goiy"><a asp-page="/DangNhap">Đăng nhập</a> hoặc <a asp-page="/DangKy">đăng ký thành viên</a> để thêm hàng vào giỏ và tích điểm.</p>
+}
+
+@if (dsSanPham.Count == 0)
+{
+    <p class="trong">Chưa có sản phẩm nào trong danh mục này. <a asp-page="/Index">Xem tất cả</a></p>
+}
+
+<div class="luoi">
+    @foreach (var sp in dsSanPham)
+    {
+        var dau = sp.First();
+        var macDinh = sp.FirstOrDefault(b => b.SoLuongTon > 0);
+        var hien = macDinh ?? dau;
+        var sale = sp.FirstOrDefault(b => b.DangSale);
+        <article class="the" aria-labelledby="sp-@dau.MaSP">
+            <img class="anh" src="@(hien.DuongDanAnh ?? AnhThayThe)" alt="@dau.TenSP màu @hien.TenMau"
+                 width="400" height="500" loading="lazy"
+                 onerror="this.onerror=null;this.src='@AnhThayThe'" />
+            <p class="nhom">@dau.TenDM · @dau.TenTH</p>
+            <h2 id="sp-@dau.MaSP">@dau.TenSP</h2>
+            @if (sale is not null)
+            {
+                <p class="nhan-sale">@sale.TenSale</p>
+            }
+            <p class="gia">
+                @KhoangGia(sp.Min(b => b.GiaHienTai), sp.Max(b => b.GiaHienTai))
+                @if (sale is not null)
+                {
+                    <s class="gia-goc"><span class="an">Giá gốc </span>@KhoangGia(sp.Min(b => b.GiaBan), sp.Max(b => b.GiaBan))</s>
+                }
+            </p>
+
+            <form method="post" asp-page-handler="Them" asp-route-dm="@Model.Dm">
+                <fieldset class="bienthe">
+                    <legend class="an">Chọn màu và size: @dau.TenSP</legend>
+                    @foreach (var mau in sp.GroupBy(b => b.TenMau))
+                    {
+                        <div class="dong-mau">
+                            <span class="ten-mau">@mau.Key</span>
+                            <div class="chips">
+                                @foreach (var bt in mau)
+                                {
+                                    var het = bt.SoLuongTon == 0;
+                                    var sapHet = !het && bt.TinhTrang == "Sắp hết";
+                                    <input type="radio" class="radio-an" name="maBT" id="bt-@bt.MaBT" value="@bt.MaBT"
+                                           checked="@(bt == macDinh)" disabled="@het" required />
+                                    <label for="bt-@bt.MaBT" class="chip">
+                                        @bt.TenKichCo
+                                        @if (het) { <span class="an">, hết hàng</span> }
+                                        @if (sapHet) { <small>còn @bt.SoLuongTon</small> }
+                                    </label>
+                                }
+                            </div>
+                        </div>
+                    }
+                </fieldset>
+
+                @if (macDinh is null)
+                {
+                    <p class="het">Tạm hết hàng</p>
+                }
+                else if (daDangNhap)
+                {
+                    <div class="them">
+                        <label for="sl-@dau.MaSP" class="an">Số lượng</label>
+                        <input id="sl-@dau.MaSP" type="number" name="soLuong" value="1" min="1" class="sl" />
+                        <button type="submit">Thêm vào giỏ</button>
+                    </div>
+                }
+            </form>
+        </article>
+    }
+</div>

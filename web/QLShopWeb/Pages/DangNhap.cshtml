@@ -1,0 +1,25 @@
+@page
+@model DangNhapModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<div class="o-nho">
+    <h1>Đăng nhập</h1>
+    <p class="phu">Dùng số điện thoại đã đăng ký thành viên.</p>
+
+    @if (Model.Loi is not null)
+    {
+        <p class="thongbao loi" role="alert">@Model.Loi</p>
+    }
+
+    <form method="post" class="bieumau">
+        <div class="truong">
+            <label for="sdt">Số điện thoại</label>
+            <input id="sdt" name="SoDienThoai" value="@Model.SoDienThoai" required inputmode="numeric"
+                   pattern="[0-9]{10,11}" title="10 hoặc 11 chữ số" autocomplete="tel" autofocus />
+        </div>
+        <button type="submit" class="nut-chinh">Đăng nhập</button>
+    </form>
+    <p class="phu duoi">Chưa là thành viên? <a asp-page="/DangKy">Đăng ký</a></p>
+</div>

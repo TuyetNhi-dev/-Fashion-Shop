@@ -1,0 +1,34 @@
+@page
+@model DangKyModel
+@{
+    ViewData["Title"] = "Đăng ký thành viên";
+}
+
+<div class="o-nho">
+    <h1>Đăng ký thành viên</h1>
+    <p class="phu">Cứ 10.000đ được 1 điểm, 1 điểm trừ 1.000đ ở lần mua sau.</p>
+
+    @if (Model.Loi is not null)
+    {
+        <p class="thongbao loi" role="alert">@Model.Loi</p>
+    }
+
+    <form method="post" class="bieumau">
+        <div class="truong">
+            <label for="hoten">Họ tên</label>
+            <input id="hoten" name="HoTen" value="@Model.HoTen" required maxlength="100" autocomplete="name" autofocus />
+        </div>
+        <div class="truong">
+            <label for="sdt">Số điện thoại</label>
+            <input id="sdt" name="SoDienThoai" value="@Model.SoDienThoai" required inputmode="numeric"
+                   pattern="[0-9]{10,11}" title="10 hoặc 11 chữ số" autocomplete="tel" aria-describedby="sdt-gc" />
+            <small id="sdt-gc">10 hoặc 11 chữ số, dùng để đăng nhập.</small>
+        </div>
+        <div class="truong">
+            <label for="email">Email <span class="phu">(không bắt buộc)</span></label>
+            <input id="email" name="Email" type="email" value="@Model.Email" maxlength="100" autocomplete="email" />
+        </div>
+        <button type="submit" class="nut-chinh">Đăng ký</button>
+    </form>
+    <p class="phu duoi">Đã là thành viên? <a asp-page="/DangNhap">Đăng nhập</a></p>
+</div>

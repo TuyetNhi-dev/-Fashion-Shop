@@ -1,0 +1,81 @@
+@page
+@model DonHangModel
+@{
+    ViewData["Title"] = "Đơn hàng";
+}
+
+<div class="dau-trang">
+    <h1>Đơn hàng của tôi</h1>
+    @if (Model.DsDon.Count > 0)
+    {
+        <p class="phu">@Model.DsDon.Count đơn</p>
+    }
+</div>
+
+@if (Model.LoiTai is not null)
+{
+    <p class="thongbao loi" role="alert">@Model.LoiTai</p>
+    return;
+}
+
+@if (Model.DsDon.Count == 0)
+{
+    <div class="trong">
+        <p>Bạn chưa có đơn hàng nào.</p>
+        <a asp-page="/Index" class="nut-chinh">Xem sản phẩm</a>
+    </div>
+    return;
+}
+
+<div class="ds-don">
+    @foreach (var (don, i) in Model.DsDon.Select((d, i) => (d, i)))
+    {
+        var huy = don.TrangThai == "DAHUY";
+        <details class="don" open="@(i == 0)">
+            <summary>
+                <span class="so-don">Hóa đơn #@don.MaHD</span>
+                <span class="phu">@Dinh.Ngay(don.NgayLap) · @(don.KenhBan == "ONLINE" ? "Online" : "Tại cửa hàng")</span>
+                <span class="nhan @(huy ? "huy" : null)">@(huy ? "Đã hủy" : "Hoàn thành")</span>
+                <span class="tien">@Dinh.Tien(don.ThanhTien)</span>
+            </summary>
+            <table>
+                <caption class="an">Chi tiết hóa đơn @don.MaHD</caption>
+                <thead>
+                    <tr><th scope="col">Sản phẩm</th><th scope="col">Màu / size</th><th scope="col" class="so">SL</th><th scope="col" class="so">Đơn giá</th><th scope="col" class="so">Thành tiền</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.ChiTiet[don.MaHD])
+                    {
+                        <tr>
+                            <td>@d.TenSP</td>
+                            <td>@d.TenMau / @d.TenKichCo</td>
+                            <td class="so">@d.SoLuong</td>
+                            <td class="so">@Dinh.Tien(d.DonGia)</td>
+                            <td class="so">@Dinh.Tien(d.ThanhTien)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <dl class="dong-tien">
+                <dt>Tổng tiền hàng</dt><dd>@Dinh.Tien(don.TongTienHang)</dd>
+                @if (don.GiamGiaKM > 0)
+                {
+                    <dt>Giảm giá khuyến mãi</dt><dd>−@Dinh.Tien(don.GiamGiaKM)</dd>
+                }
+                @if (don.GiamGiaTV > 0)
+                {
+                    <dt>Giảm giá thành viên</dt><dd>−@Dinh.Tien(don.GiamGiaTV)</dd>
+                }
+                @if (don.DiemSuDung > 0)
+                {
+                    <dt>Dùng @don.DiemSuDung điểm</dt><dd>−@Dinh.Tien(don.DiemSuDung * 1000m)</dd>
+                }
+                <dt class="tong">Thành tiền</dt><dd class="tong">@Dinh.Tien(don.ThanhTien)</dd>
+                @if (!huy && don.DiemTichDuoc > 0)
+                {
+                    <dt>Điểm tích được</dt><dd>+@don.DiemTichDuoc điểm</dd>
+                }
+            </dl>
+        </details>
+    }
+</div>
