@@ -11,7 +11,15 @@ public class IndexModel(Db db) : PageModel
     /// <summary>Danh mục đang lọc (?dm=...); null = tất cả.</summary>
     [BindProperty(SupportsGet = true)] public string? Dm { get; set; }
 
-    public List<BienThe> DsBienThe { get; private set; } = [];
+    /// <summary>Tab: null = hàng mới, "banchay" = bán chạy, "sale" = đang giảm giá.</summary>
+    [BindProperty(SupportsGet = true)] public string? Tab { get; set; }
+
+    /// <summary>Sản phẩm (nhóm biến thể theo MaSP) đã lọc và sắp theo tab.</summary>
+    public List<IGrouping<int, BienThe>> DsSanPham { get; private set; } = [];
+    /// <summary>MaSP của 4 sản phẩm bán chạy nhất, gắn nhãn Best Seller.</summary>
+    public HashSet<int> TopBanChay { get; private set; } = [];
+    public string? TenSaleDangChay { get; private set; }
+
     public List<string> DsDanhMuc { get; private set; } = [];
     public List<KhuyenMai> DsKhuyenMai { get; private set; } = [];
     public string? LoiTai { get; private set; }
@@ -20,26 +28,15 @@ public class IndexModel(Db db) : PageModel
     {
         try
         {
-            var tatCa = await db.SelectAsync(
-                """
-                SELECT MaBT, SKU, MaSP, TenSP, TenDM, TenTH, TenMau, TenKichCo, GiaBan, GiaHienTai, TenSale,
-                       SoLuongTon, TinhTrang, DuongDanAnh
-                FROM dbo.vw_Web_SanPham
-                WHERE DangKinhDoanh = 1
-                ORDER BY TenDM, TenSP, TenMau, ThuTuKichCo
-                """, BienThe.Doc);
-
+            var tatCa = await db.LayBienTheAsync();
             DsDanhMuc = tatCa.Select(b => b.TenDM).Distinct().ToList();
-            DsBienThe = Dm is null ? tatCa : tatCa.Where(b => b.TenDM == Dm).ToList();
+            var loc = Dm is null ? tatCa : tatCa.Where(b => b.TenDM == Dm);
+            TenSaleDangChay = tatCa.FirstOrDefault(b => b.DangSale)?.TenSale;
 
-            DsKhuyenMai = await db.SelectAsync(
-                """
-                SELECT MaCode, TenKM, LoaiGiam, GiaTriGiam, DonToiThieu, GiamToiDa, NgayKetThuc
-                FROM dbo.KhuyenMai
-                WHERE TrangThai = 1 AND SYSDATETIME() BETWEEN NgayBatDau AND NgayKetThuc
-                  AND SoLuotDaDung < SoLuotToiDa
-                ORDER BY NgayKetThuc
-                """, KhuyenMai.Doc);
+            var banChay = await db.LayBanChayAsync();
+            TopBanChay = NghiepVu.Top4(banChay);
+            DsSanPham = NghiepVu.NhomTheoTab(loc, Tab, banChay);
+            DsKhuyenMai = await db.LayKhuyenMaiAsync();
         }
         catch (SqlException ex)
         {
@@ -55,23 +52,18 @@ public class IndexModel(Db db) : PageModel
         if (soLuong < 1)
         {
             TempData["Loi"] = "Số lượng phải từ 1 trở lên.";
-            return RedirectToPage(new { Dm });
+            return RedirectToPage(new { Dm, Tab });
         }
 
         try
         {
-            var gio = await db.ProcAsync("dbo.sp_Web_XemGioHang", DongGio.Doc, P("@MaKH", maKH));
-            var dangCo = gio.FirstOrDefault(d => d.MaBT == maBT)?.SoLuong ?? 0;
-
-            await db.ChayAsync("dbo.sp_ThemVaoGioHang",
-                P("@MaKH", maKH), P("@MaBT", maBT), P("@SoLuong", dangCo + soLuong));
-            HttpContext.Session.DatSoMonGio(gio.Sum(d => d.SoLuong) + soLuong);
-            TempData["ThongBao"] = $"Đã thêm vào giỏ (món này đang có {dangCo + soLuong} cái trong giỏ).";
+            var moi = await db.ThemVaoGioAsync(HttpContext.Session, maKH, maBT, soLuong);
+            TempData["ThongBao"] = $"Đã thêm vào giỏ (món này đang có {moi} cái trong giỏ).";
         }
         catch (SqlException ex)
         {
             TempData["Loi"] = ThongBao(ex);
         }
-        return RedirectToPage(new { Dm });
+        return RedirectToPage(new { Dm, Tab });
     }
 }

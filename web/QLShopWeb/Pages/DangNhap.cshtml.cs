@@ -6,30 +6,37 @@ using static QLShopWeb.Db;
 namespace QLShopWeb.Pages;
 
 /// <summary>
-/// "Đăng nhập" bằng số điện thoại qua sp_Web_TimKhachHang.
-/// shortcut: KhachHang chưa có mật khẩu nên ai biết SĐT là vào được; làm thật thì thêm mật khẩu băm hoặc OTP.
+/// Một trang đăng nhập cho mọi tài khoản:
+///   toàn chữ số  -> khách hàng (số điện thoại, file 17) -> về trang bán hàng
+///   có chữ cái   -> nhân viên (NhanVien.TenDangNhap, file 19) -> vào trang quản trị /quanly/
 /// </summary>
-public class DangNhapModel(Db db) : PageModel
+public class DangNhapModel(Db db, [FromKeyedServices("noibo")] Db dbNoiBo) : PageModel
 {
-    [BindProperty] public string SoDienThoai { get; set; } = "";
+    [BindProperty] public string TenDangNhap { get; set; } = "";
+    [BindProperty] public string MatKhau { get; set; } = "";
     public string? Loi { get; private set; }
+
+    public void OnGet(string? sdt) => TenDangNhap = sdt ?? "";
 
     public async Task<IActionResult> OnPostAsync()
     {
-        SoDienThoai = SoDienThoai.Trim();
+        TenDangNhap = TenDangNhap.Trim();
         try
         {
-            var kq = await db.ProcAsync("dbo.sp_Web_TimKhachHang", KhachHangWeb.Doc, P("@SoDienThoai", SoDienThoai));
-            if (kq.Count == 0)
+            if (TenDangNhap.Length > 0 && TenDangNhap.All(char.IsAsciiDigit))
             {
-                Loi = "Chưa có thành viên với số điện thoại này. Bạn có thể đăng ký mới.";
-                return Page();
+                if (await db.DangNhapAsync(HttpContext, TenDangNhap, MatKhau) is string hoTen)
+                {
+                    TempData["ThongBao"] = $"Xin chào {hoTen}!";
+                    return RedirectToPage("/Index");
+                }
             }
-            HttpContext.Session.DangNhap(kq[0].MaKH, SoDienThoai, kq[0].HoTen);
-            var gio = await db.ProcAsync("dbo.sp_Web_XemGioHang", DongGio.Doc, P("@MaKH", kq[0].MaKH));
-            HttpContext.Session.DatSoMonGio(gio.Sum(d => d.SoLuong));
-            TempData["ThongBao"] = $"Xin chào {kq[0].HoTen}!";
-            return RedirectToPage("/Index");
+            else if (await dbNoiBo.DangNhapNhanVienAsync(HttpContext, TenDangNhap, MatKhau) is not null)
+            {
+                return Redirect("/quanly/");
+            }
+            Loi = "Tài khoản hoặc mật khẩu không đúng.";
+            return Page();
         }
         catch (SqlException ex)
         {

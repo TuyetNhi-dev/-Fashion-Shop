@@ -6,7 +6,7 @@
 
 <div class="o-nho">
     <h1>Đăng nhập</h1>
-    <p class="phu">Dùng số điện thoại đã đăng ký thành viên.</p>
+    <p class="phu">Khách hàng dùng số điện thoại đã đăng ký. Nhân viên dùng tên đăng nhập được cấp.</p>
 
     @if (Model.Loi is not null)
     {
@@ -15,9 +15,15 @@
 
     <form method="post" class="bieumau">
         <div class="truong">
-            <label for="sdt">Số điện thoại</label>
-            <input id="sdt" name="SoDienThoai" value="@Model.SoDienThoai" required inputmode="numeric"
-                   pattern="[0-9]{10,11}" title="10 hoặc 11 chữ số" autocomplete="tel" autofocus />
+            <label for="tk">Số điện thoại hoặc tên đăng nhập</label>
+            <input id="tk" name="TenDangNhap" value="@Model.TenDangNhap" required maxlength="50"
+                   autocomplete="username" autocapitalize="none" spellcheck="false"
+                   autofocus="@(string.IsNullOrEmpty(Model.TenDangNhap))" />
+        </div>
+        <div class="truong">
+            <label for="mk">Mật khẩu</label>
+            <input id="mk" name="MatKhau" type="password" required maxlength="64" autocomplete="current-password"
+                   autofocus="@(!string.IsNullOrEmpty(Model.TenDangNhap))" />
         </div>
         <button type="submit" class="nut-chinh">Đăng nhập</button>
     </form>
