@@ -22,11 +22,23 @@
             <label for="sdt">Số điện thoại</label>
             <input id="sdt" name="SoDienThoai" value="@Model.SoDienThoai" required inputmode="numeric"
                    pattern="[0-9]{10,11}" title="10 hoặc 11 chữ số" autocomplete="tel" aria-describedby="sdt-gc" />
-            <small id="sdt-gc">10 hoặc 11 chữ số, dùng để đăng nhập.</small>
+            <small id="sdt-gc">10 hoặc 11 chữ số, dùng để đăng nhập. Đã là thành viên tại cửa hàng? Nhập đúng SĐT đó để giữ điểm.</small>
         </div>
         <div class="truong">
             <label for="email">Email <span class="phu">(không bắt buộc)</span></label>
             <input id="email" name="Email" type="email" value="@Model.Email" maxlength="100" autocomplete="email" />
+        </div>
+        <div class="truong">
+            <label for="mk">Mật khẩu</label>
+            <input id="mk" name="MatKhau" type="password" required minlength="8" maxlength="64"
+                   pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9])\S{8,64}"
+                   title="8–64 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt, không có khoảng trắng"
+                   autocomplete="new-password" aria-describedby="mk-gc" />
+            <small id="mk-gc">8–64 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt; không chứa số điện thoại.</small>
+        </div>
+        <div class="truong">
+            <label for="mk2">Nhập lại mật khẩu</label>
+            <input id="mk2" name="NhapLaiMatKhau" type="password" required maxlength="64" autocomplete="new-password" />
         </div>
         <button type="submit" class="nut-chinh">Đăng ký</button>
     </form>

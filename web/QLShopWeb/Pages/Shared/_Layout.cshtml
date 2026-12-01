@@ -4,41 +4,62 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] - Shop Thời Trang</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
+    <script src="~/site.js" asp-append-version="true" defer></script>
 </head>
 <body>
     @{
         var trang = ViewContext.RouteData.Values["page"] as string;
-        string? HienTai(string p) => trang == p ? "page" : null;
+        var tab = Context.Request.Query["tab"].ToString();
+        string? HienTai(string p, string t = "") => trang == p && tab == t ? "page" : null;
         var daDangNhap = Context.Session.MaKH() is not null;
+        var laNhanVien = Context.Session.MaNV() is not null;
         var soMon = Context.Session.SoMonGio();
     }
     <a class="bo-qua" href="#noi-dung">Bỏ qua tới nội dung</a>
+    <p class="thanh-tb">Thành viên tích 1 điểm cho mỗi 10.000đ · 1 điểm = 1.000đ ở lần mua sau</p>
     <header class="dau">
         <div class="dau-trong">
-            <a class="logo" asp-page="/Index">Shop Thời Trang</a>
-            <nav aria-label="Chính">
-                <a asp-page="/Index" aria-current="@HienTai("/Index")">Sản phẩm</a>
-                <a asp-page="/DonHang" aria-current="@HienTai("/DonHang")">Đơn hàng</a>
-                <a asp-page="/GioHang" aria-current="@HienTai("/GioHang")" class="nut-gio">
-                    Giỏ hàng
-                    @if (daDangNhap && soMon > 0)
-                    {
-                        <span class="dem">@soMon<span class="an"> món</span></span>
-                    }
-                </a>
-                @if (!daDangNhap)
+            <nav class="menu" aria-label="Danh mục">
+                <a asp-page="/Index" aria-current="@HienTai("/Index")">New Arrivals</a>
+                <a asp-page="/Index" asp-route-tab="banchay" aria-current="@HienTai("/Index", "banchay")">Best Seller</a>
+                <a asp-page="/Index" asp-route-tab="sale" aria-current="@HienTai("/Index", "sale")" class="menu-sale">Sale</a>
+            </nav>
+            <a class="logo" asp-page="/Index">SHOP THỜI TRANG</a>
+            <nav class="tien-ich" aria-label="Tài khoản">
+                @if (laNhanVien)
                 {
-                    <a asp-page="/DangNhap" aria-current="@HienTai("/DangNhap")">Đăng nhập</a>
-                    <a asp-page="/DangKy" class="nut-phu" aria-current="@HienTai("/DangKy")">Đăng ký</a>
+                    <a href="/quanly/">Quản trị · @Context.Session.HoTenNV()</a>
+                }
+                else if (daDangNhap)
+                {
+                    <a asp-page="/DonHang" aria-current="@HienTai("/DonHang")">@Context.Session.HoTen()</a>
                 }
                 else
                 {
-                    <span class="chao">@Context.Session.HoTen()</span>
+                    <a asp-page="/DangNhap" aria-current="@HienTai("/DangNhap")">Đăng nhập</a>
+                }
+                @if (laNhanVien || daDangNhap)
+                {
                     <form method="post" asp-page="/DangNhap" asp-page-handler="DangXuat" class="inline">
                         <button type="submit" class="link">Đăng xuất</button>
                     </form>
                 }
+                <a asp-page="/GioHang" hidden="@laNhanVien" aria-current="@HienTai("/GioHang")" class="nut-gio" aria-label="Giỏ hàng@(daDangNhap && soMon > 0 ? $", {soMon} món" : "")">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2.5 3h2.2l2.4 11.2a1.8 1.8 0 0 0 1.8 1.4h8.7a1.8 1.8 0 0 0 1.7-1.3L21 7H5.6" />
+                        <circle cx="9.5" cy="19.75" r="1.5" />
+                        <circle cx="17" cy="19.75" r="1.5" />
+                    </svg>
+                    @if (daDangNhap && soMon > 0)
+                    {
+                        <span class="dem" aria-hidden="true">@soMon</span>
+                    }
+                </a>
             </nav>
         </div>
     </header>
@@ -55,6 +76,26 @@
         @RenderBody()
     </main>
 
-    <footer>Đồ án CSDL nâng cao · Website gọi CSDL QLShopThoiTrang bằng tài khoản web.shop (role r_WebApp)</footer>
+    <footer class="chan">
+        <div class="chan-trong">
+            <div>
+                <p class="logo">SHOP THỜI TRANG</p>
+                <p>Thời trang trẻ trung cho mỗi ngày.</p>
+            </div>
+            <div>
+                <h2>Mua sắm</h2>
+                <a asp-page="/Index">Hàng mới</a>
+                <a asp-page="/Index" asp-route-tab="banchay">Bán chạy</a>
+                <a asp-page="/Index" asp-route-tab="sale">Đang giảm giá</a>
+            </div>
+            <div>
+                <h2>Tài khoản</h2>
+                <a asp-page="/DangKy">Đăng ký thành viên</a>
+                <a asp-page="/DonHang">Đơn hàng của tôi</a>
+                <a asp-page="/GioHang">Giỏ hàng</a>
+            </div>
+        </div>
+        <p class="chan-duoi">Đồ án CSDL nâng cao · CSDL QLShopThoiTrang</p>
+    </footer>
 </body>
 </html>

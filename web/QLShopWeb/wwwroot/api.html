@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>API - Shop Thời Trang</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14/swagger-ui.min.css" />
+    <style>body { margin: 0; background: #fff; } .topbar { display: none; }</style>
+</head>
+<body>
+    <div id="swagger"></div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14/swagger-ui-bundle.min.js"></script>
+    <script>
+        // Cùng domain nên cookie phiên gửi kèm: gọi /api/taikhoan/dangnhap trước rồi thử các API cần đăng nhập
+        SwaggerUIBundle({ url: "/openapi/v1.json", dom_id: "#swagger", tryItOutEnabled: true });
+    </script>
+</body>
+</html>

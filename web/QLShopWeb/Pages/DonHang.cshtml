@@ -4,6 +4,12 @@
     ViewData["Title"] = "Đơn hàng";
 }
 
+@if (int.TryParse(Request.Query["dat"], out var maMoi))
+{
+    @* site.js chuyển về đây sau khi đặt hàng qua API *@
+    <p class="thongbao ok" role="status">Đặt hàng thành công. Mã hóa đơn: @maMoi.</p>
+}
+
 <div class="dau-trang">
     <h1>Đơn hàng của tôi</h1>
     @if (Model.DsDon.Count > 0)

@@ -9,7 +9,7 @@
     <h1>Giỏ hàng</h1>
     @if (Model.Dong.Count > 0)
     {
-        <p class="phu">@Model.Dong.Sum(d => d.SoLuong) món</p>
+        <p class="phu"><span id="so-mon">@Model.Dong.Sum(d => d.SoLuong)</span> món</p>
     }
 </div>
 
@@ -31,14 +31,11 @@
 <div class="gio">
     <section aria-labelledby="gio-ds">
         <h2 id="gio-ds" class="an">Các món trong giỏ</h2>
-        @if (coMonThieu)
-        {
-            <p class="thongbao loi" role="alert">Có món không đủ hàng. Sửa số lượng hoặc bỏ món đó trước khi đặt hàng.</p>
-        }
+        <p class="thongbao loi" role="alert" id="canh-bao-gio" hidden="@(!coMonThieu)">Có món không đủ hàng. Sửa số lượng hoặc bỏ món đó trước khi đặt hàng.</p>
         <ul class="ds-gio">
             @foreach (var d in Model.Dong)
             {
-                <li class="@(d.DuHang ? null : "thieu")">
+                <li class="@(d.DuHang ? null : "thieu")" data-mabt="@d.MaBT">
                     <div class="mon">
                         <p class="ten">@d.TenSP</p>
                         <p class="phu">
@@ -48,10 +45,7 @@
                                 <s class="gia-goc"><span class="an">Giá gốc </span>@Dinh.Tien(d.GiaGoc)</s>
                             }
                         </p>
-                        @if (!d.DuHang)
-                        {
-                            <p class="canhbao">@(d.DangKinhDoanh ? $"Chỉ còn {d.SoLuongTon} cái trong kho" : "Đã ngừng kinh doanh")</p>
-                        }
+                        <p class="canhbao" hidden="@d.DuHang">@(d.DuHang ? null : d.DangKinhDoanh ? $"Chỉ còn {d.SoLuongTon} cái trong kho" : "Đã ngừng kinh doanh")</p>
                     </div>
                     <form method="post" asp-page-handler="Sua" class="inline">
                         <input type="hidden" name="maBT" value="@d.MaBT" />
@@ -74,14 +68,15 @@
         <h2 id="tt-tieude">Thanh toán</h2>
         <dl class="dong-tien">
             <dt>Tạm tính</dt>
-            <dd>@Dinh.Tien(Model.TamTinh)</dd>
+            <dd id="tam-tinh">@Dinh.Tien(Model.TamTinh)</dd>
         </dl>
         <p class="phu">Giảm giá khuyến mãi, hạng thành viên và điểm được CSDL tính lúc đặt hàng.</p>
 
-        <form method="post" asp-page-handler="ThanhToan" class="bieumau">
+        <p class="thongbao loi" role="alert" id="loi-thanh-toan" hidden></p>
+        <form method="post" asp-page-handler="ThanhToan" class="bieumau" id="form-thanh-toan">
             <fieldset>
                 <legend>Phương thức thanh toán</legend>
-                @foreach (var (ma, ten) in GioHangModel.DsPhuongThuc)
+                @foreach (var (ma, ten) in NghiepVu.DsPhuongThuc)
                 {
                     <label class="lua-chon">
                         <input type="radio" name="phuongThuc" value="@ma" checked="@(ma == "TIENMAT")" />

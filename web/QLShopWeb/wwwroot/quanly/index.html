@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quản trị - Shop Thời Trang</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="quanly.css" />
+</head>
+<body>
+    <!-- Khung quản trị -->
+    <div id="man-chinh" class="khung" hidden>
+        <aside class="menu">
+            <p class="logo">SHOP THỜI TRANG</p>
+            <p class="phu">Quản trị</p>
+            <nav id="menu" aria-label="Chức năng"></nav>
+            <div class="toi">
+                <p><strong id="toi-ten"></strong><br /><span class="phu" id="toi-vaitro"></span></p>
+                <a href="/" class="phu">← Trang bán hàng</a>
+                <button type="button" class="nut-phu" id="nut-doimk">Đổi mật khẩu</button>
+                <button type="button" class="nut-phu" id="nut-dangxuat">Đăng xuất</button>
+            </div>
+        </aside>
+        <main id="noi-dung" class="noi-dung" tabindex="-1"></main>
+    </div>
+
+    <dialog id="hop-thoai">
+        <form method="dialog" id="ht-form">
+            <h2 id="ht-tieude"></h2>
+            <p class="loi" id="ht-loi" role="alert" hidden></p>
+            <div id="ht-than"></div>
+            <div class="ht-nut">
+                <button type="button" class="nut-phu" id="ht-dong">Đóng</button>
+                <button type="submit" id="ht-ok">Lưu</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="quanly.js"></script>
+</body>
+</html>

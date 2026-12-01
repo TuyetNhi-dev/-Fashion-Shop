@@ -11,14 +11,6 @@ namespace QLShopWeb.Pages;
 /// </summary>
 public class GioHangModel(Db db) : PageModel
 {
-    public static readonly (string Ma, string Ten)[] DsPhuongThuc =
-    [
-        ("TIENMAT", "Tiền mặt khi nhận hàng"),
-        ("CHUYENKHOAN", "Chuyển khoản"),
-        ("THE", "Thẻ ngân hàng"),
-        ("VIDIENTU", "Ví điện tử"),
-    ];
-
     public List<DongGio> Dong { get; private set; } = [];
     public KhachHangWeb? Khach { get; private set; }
     public string? LoiTai { get; private set; }
@@ -65,20 +57,10 @@ public class GioHangModel(Db db) : PageModel
         if (HttpContext.Session.MaKH() is not int maKH)
             return RedirectToPage("/DangNhap");
 
-        // Giả lập cổng thanh toán: thẻ, chuyển khoản, ví điện tử phải có mã giao dịch duy nhất (lỗi 50018 nếu thiếu).
-        string? maGiaoDich = phuongThuc == "TIENMAT"
-            ? null
-            : $"WEB-{phuongThuc}-{DateTime.Now:yyyyMMddHHmmssfff}-{maKH}";
-
-        var maHD = PRa("@MaHD");
         try
         {
-            await db.ChayAsync("dbo.sp_ThanhToanGioHang",
-                P("@MaKH", maKH), P("@PhuongThuc", phuongThuc), P("@MaGiaoDich", maGiaoDich),
-                P("@MaCode", string.IsNullOrWhiteSpace(maCode) ? null : maCode.Trim().ToUpperInvariant()),
-                P("@DiemSuDung", diemSuDung), maHD);
-            HttpContext.Session.DatSoMonGio(0);
-            TempData["ThongBao"] = $"Đặt hàng thành công. Mã hóa đơn: {maHD.Value}.";
+            var maHD = await db.ThanhToanAsync(HttpContext.Session, maKH, phuongThuc, maCode, diemSuDung);
+            TempData["ThongBao"] = $"Đặt hàng thành công. Mã hóa đơn: {maHD}.";
             return RedirectToPage("/DonHang");
         }
         catch (SqlException ex)
