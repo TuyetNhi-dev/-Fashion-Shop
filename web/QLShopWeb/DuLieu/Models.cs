@@ -68,3 +68,6 @@ public record DongDon(int MaHD, string TenSP, string TenMau, string TenKichCo, i
         r.GetString(r.GetOrdinal("TenKichCo")), r.GetInt32(r.GetOrdinal("SoLuong")),
         r.GetDecimal(r.GetOrdinal("DonGia")), r.GetDecimal(r.GetOrdinal("ThanhTien")));
 }
+
+/// <summary>Sản phẩm được gợi ý ở giỏ hàng (file 22, sp_Web_GoiYMuaCung) kèm giá thấp nhất và ảnh.</summary>
+public record GoiY(int MaSP, string TenSP, string TenDM, decimal GiaThapNhat, string? Anh, string LyDo);

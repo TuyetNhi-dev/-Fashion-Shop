@@ -14,6 +14,7 @@ public class GioHangModel(Db db) : PageModel
     public List<DongGio> Dong { get; private set; } = [];
     public KhachHangWeb? Khach { get; private set; }
     public string? LoiTai { get; private set; }
+    public List<GoiY> GoiY { get; private set; } = [];
 
     public decimal TamTinh => Dong.Sum(d => d.ThanhTien);
 
@@ -32,6 +33,8 @@ public class GioHangModel(Db db) : PageModel
         {
             LoiTai = ThongBao(ex);
         }
+        // Gợi ý chỉ là phần phụ: chưa chạy file 22 (hoặc lỗi) thì ẩn khung gợi ý, giỏ hàng vẫn dùng được
+        try { GoiY = await db.LayGoiYAsync(maKH); } catch (SqlException) { }
         return Page();
     }
 

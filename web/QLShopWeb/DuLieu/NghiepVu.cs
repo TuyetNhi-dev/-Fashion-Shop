@@ -121,6 +121,22 @@ public static class NghiepVu
         ("VIDIENTU", "Ví điện tử"),
     ];
 
+    /// <summary>Gợi ý "thường được mua cùng" cho khách (file 22): MaSP + lý do từ CSDL,
+    /// giá và ảnh lấy từ vw_Web_SanPham (chỉ sản phẩm đang bán).</summary>
+    public static async Task<List<GoiY>> LayGoiYAsync(this Db db, int maKH, int top = 4)
+    {
+        var goiY = await db.ProcAsync("dbo.sp_Web_GoiYMuaCung", r => (MaSP: r.GetInt32(0), LyDo: r.GetString(3)),
+                                      P("@MaKH", maKH), P("@Top", top));
+        var sp = (await db.LayBienTheAsync()).ToLookup(b => b.MaSP);
+        return goiY.Where(g => sp[g.MaSP].Any()).Select(g =>
+        {
+            var ds = sp[g.MaSP];
+            var dau = ds.First();
+            return new GoiY(g.MaSP, dau.TenSP, dau.TenDM, ds.Min(b => b.GiaHienTai),
+                            (ds.FirstOrDefault(b => b.SoLuongTon > 0) ?? dau).DuongDanAnh, g.LyDo);
+        }).ToList();
+    }
+
     /// <summary>Thêm vào giỏ: sp_ThemVaoGioHang nhận số lượng MỚI, nên cộng với số đang có. Trả số lượng mới của món.</summary>
     public static async Task<int> ThemVaoGioAsync(this Db db, ISession s, int maKH, int maBT, int soLuong)
     {

@@ -42,6 +42,7 @@ public record BatTatReq(bool TrangThai);
 public record DanhMucReq(string TenDM, int? MaDMCha);
 public record DongDanhMucReq(string? TenDM, string? TenDMCha);
 public record NhapDanhMucReq(List<DongDanhMucReq> Dong);
+public record HuanLuyenReq(int SoNgay, int SoHDToiThieu);
 
 public static class ApiQuanLy
 {
@@ -71,12 +72,12 @@ public static class ApiQuanLy
     });
     private static string? Rong(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    /// <summary>Chỉ nhân viên đăng nhập và có quyền <paramref name="quyen"/> mới gọi được.</summary>
-    private static RouteHandlerBuilder Quyen(this RouteHandlerBuilder b, string quyen) => b.AddEndpointFilter(async (ctx, next) =>
+    /// <summary>Chỉ nhân viên đăng nhập và có một trong các quyền <paramref name="quyen"/> mới gọi được.</summary>
+    private static RouteHandlerBuilder Quyen(this RouteHandlerBuilder b, params string[] quyen) => b.AddEndpointFilter(async (ctx, next) =>
     {
         var s = ctx.HttpContext.Session;
         if (s.MaNV() is null) return Loi(401, "Chưa đăng nhập tài khoản nhân viên.");
-        if (!QuyenCua(s.MaVaiTro()).Contains(quyen)) return Loi(403, "Vai trò của bạn không có quyền này.");
+        if (!quyen.Any(QuyenCua(s.MaVaiTro()).Contains)) return Loi(403, "Vai trò của bạn không có quyền này.");
         return await next(ctx);
     });
 
@@ -150,6 +151,35 @@ public static class ApiQuanLy
             Results.Ok(await db.BangAsync("SELECT * FROM dbo.fn_TopSanPhamBanChay(@top, @tu, @den) ORDER BY SoLuongBan DESC",
                                           P("@top", Math.Clamp(top ?? 10, 1, 100)), P("@tu", tu.Date), P("@den", den.Date))))
            .Quyen("BAOCAO").WithSummary("Top sản phẩm bán chạy trong khoảng ngày");
+
+        // ===================== AI: dự báo bán hàng, luật mua cùng (file 22) =====================
+
+        api.MapGet("/ai/dubao", async (DateTime? thang, int? soThang, decimal? heSo) =>
+            Results.Ok(await db.BangAsync("dbo.sp_AI_DuBaoNhapHang",
+                P("@ThangDuBao", thang?.Date), P("@SoThang", soThang ?? 6), P("@HeSoAnToan", heSo ?? 1.2m))))
+           .Quyen("BAOCAO", "NHAPHANG")
+           .WithSummary("Dự báo số lượng bán tháng ?thang=2026-12-01 (hồi quy tuyến tính, ?soThang=6) và đề xuất nhập (?heSo=1.2)");
+
+        api.MapGet("/ai/luat", async (int? top) => Results.Ok(new
+        {
+            lan = (await db.BangAsync("SELECT TOP (1) * FROM dbo.AI_LanHuanLuyen ORDER BY MaLan DESC")).FirstOrDefault(),
+            luat = await db.BangAsync(
+                """
+                SELECT TOP (@top) l.MaSPA, a.TenSP AS TenSPA, l.MaSPB, b.TenSP AS TenSPB, l.SoHDCung, l.DoTinCay, l.DoNang
+                FROM dbo.AI_LuatMuaCung AS l
+                JOIN dbo.SanPham AS a ON a.MaSP = l.MaSPA
+                JOIN dbo.SanPham AS b ON b.MaSP = l.MaSPB
+                WHERE l.MaLan = (SELECT MAX(MaLan) FROM dbo.AI_LanHuanLuyen)
+                ORDER BY l.DoNang DESC, l.DoTinCay DESC
+                """, P("@top", Math.Clamp(top ?? 20, 1, 200)))
+        })).Quyen("BAOCAO").WithSummary("Lần huấn luyện mới nhất và các luật mua cùng mạnh nhất (lift)");
+
+        api.MapPost("/ai/huanluyen", async (HuanLuyenReq r) =>
+        {
+            var maLan = PRa("@MaLan");
+            await db.ChayAsync("dbo.sp_AI_HuanLuyenGoiY", P("@SoNgay", r.SoNgay), P("@SoHDToiThieu", r.SoHDToiThieu), maLan);
+            return Results.Ok(new { maLan = (int)maLan.Value, thongBao = $"Đã huấn luyện lần {maLan.Value}." });
+        }).Quyen("BAOCAO").WithSummary("Huấn luyện lại luật mua cùng từ hóa đơn gần nhất");
 
         // ===================== Tồn kho, giá bán =====================
 

@@ -18,7 +18,7 @@ const homNay = () => isoNgay(new Date());
 const dauThang = () => { const d = new Date(); return isoNgay(new Date(d.getFullYear(), d.getMonth(), 1)); };
 const nd = $('#noi-dung');
 let toi = null;  // nhân viên đang đăng nhập: { hoTen, vaiTro, quyen[] }
-const co = q => toi?.quyen.includes(q);
+const co = q => [q].flat().some(x => toi?.quyen.includes(x));  // một quyền, hoặc mảng = có một trong các quyền
 
 async function api(method, url, body) {
     const r = await fetch('/api/admin' + url, {
@@ -114,6 +114,7 @@ const MUC = [
     ['congno', 'Công nợ NCC', 'CONGNO', congNo],
     ['thuchi', 'Thu chi & quỹ', 'THUCHI', thuChi],
     ['khuyenmai', 'Khuyến mãi', 'KHUYENMAI', khuyenMai],
+    ['ai', 'Dự báo & gợi ý (AI)', ['BAOCAO', 'NHAPHANG'], aiDuBao],
 ];
 
 function vaoTrang() {
@@ -188,6 +189,59 @@ async function tongQuan() {
         }
     });
     nd.querySelector('[data-form="dt"]').requestSubmit();
+}
+
+// ===================== Dự báo & gợi ý (AI, file 22) =====================
+async function aiDuBao() {
+    const pt = v => v == null ? '' : soVi.format(Math.round(v * 10) / 10);
+    nd.innerHTML = `<h1>Dự báo & gợi ý (AI)</h1>
+    <section class="the"><h2>Dự báo số lượng bán và đề xuất nhập hàng</h2>
+        <p class="phu">Hồi quy tuyến tính trên số lượng bán theo tháng của từng sản phẩm. Chọn một tháng đã qua để so dự báo với số bán thật (đánh giá mô hình).</p>
+        <form class="hang" data-form="db">
+            <label>Tháng dự báo <input type="month" name="thang" value="${homNay().slice(0, 7)}" required /></label>
+            <label>Số tháng học <input type="number" name="soThang" value="6" min="2" max="36" required /></label>
+            <label>Hệ số an toàn <input type="number" name="heSo" value="1.2" min="1" max="3" step="0.05" required /></label>
+            <button>Dự báo</button>
+        </form><div id="db-kq"></div></section>
+    ${co('BAOCAO') ? `<section class="the"><h2>Luật “thường được mua cùng”</h2>
+        <p class="phu">Học từ các hóa đơn gần nhất; website dùng lần huấn luyện mới nhất để gợi ý ở giỏ hàng.</p>
+        <form class="hang" data-form="hl">
+            <label>Số ngày dữ liệu <input type="number" name="soNgay" value="180" min="7" max="1095" required /></label>
+            <label>Số HĐ tối thiểu của một luật <input type="number" name="soHDToiThieu" value="20" min="1" required /></label>
+            <button>Huấn luyện lại</button>
+        </form><div id="luat-kq"></div></section>` : ''}`;
+
+    const veLuat = async () => {
+        const { lan, luat } = await api('GET', '/ai/luat?top=20');
+        $('#luat-kq').innerHTML = (lan ? `<p class="phu">Lần ${lan.maLan} lúc ${ngay(lan.ngayHuanLuyen)} · ${so(lan.soHoaDon)} hóa đơn từ ${ngayNgan(lan.tuNgay)} đến ${ngayNgan(lan.denNgay)} · luật có từ ${so(lan.soHDToiThieu)} HĐ</p>`
+            : '<p class="phu">Chưa huấn luyện lần nào.</p>') + bang(luat, [
+            ['Nếu mua', d => esc(d.tenSPA)], ['Thì thường mua', d => esc(d.tenSPB)], ['Số HĐ chung', d => so(d.soHDCung), 'so'],
+            ['Độ tin cậy', d => pt(d.doTinCay * 100) + '%', 'so'], ['Lift', d => `<strong>${pt(d.doNang)}</strong>`, 'so']]);
+    };
+    khiGui({
+        db: async f => {
+            const ds = await api('GET', `/ai/dubao?thang=${f.thang}-01&soThang=${f.soThang}&heSo=${f.heSo}`);
+            const coThucTe = ds.some(d => d.thucTe != null);
+            const saiSo = ds.filter(d => d.thucTe > 0).map(d => Math.abs(d.duBao - d.thucTe) / d.thucTe * 100);
+            $('#db-kq').innerHTML = (saiSo.length
+                ? `<p>Sai số trung bình (MAPE): <strong>${pt(saiSo.reduce((a, b) => a + b, 0) / saiSo.length)}%</strong> trên ${saiSo.length} sản phẩm · tổng dự báo ${so(ds.reduce((a, d) => a + d.duBao, 0))}, thực tế ${so(ds.reduce((a, d) => a + (d.thucTe ?? 0), 0))}</p>`
+                : '') + bang(ds, [
+                ['Sản phẩm', d => esc(d.tenSP)], ['Danh mục', d => esc(d.tenDM)], ['Số tháng học', d => d.soThang, 'so'],
+                ['TB/tháng', d => pt(d.trungBinhThang), 'so'], ['TB 3 tháng', d => pt(d.trungBinh3Thang), 'so'],
+                ['Xu hướng/tháng', d => (d.xuHuongThang > 0 ? '+' : '') + pt(d.xuHuongThang), 'so'],
+                ['Dự báo', d => `<strong>${so(d.duBao)}</strong>`, 'so'],
+                ...(coThucTe ? [['Thực tế', d => so(d.thucTe), 'so'],
+                    ['Sai số', d => d.thucTe > 0 ? pt(Math.abs(d.duBao - d.thucTe) / d.thucTe * 100) + '%' : '', 'so']] : []),
+                ['Tồn', d => so(d.tonHienTai), 'so'],
+                ['Đề xuất nhập', d => d.deXuatNhap > 0 ? `<strong style="color:var(--do)">${so(d.deXuatNhap)}</strong>` : '0', 'so']]);
+        },
+        hl: async f => {
+            thongBao((await api('POST', '/ai/huanluyen', { soNgay: Number(f.soNgay), soHDToiThieu: Number(f.soHDToiThieu) })).thongBao);
+            await veLuat();
+        }
+    });
+    nd.querySelector('[data-form="db"]').requestSubmit();
+    if (co('BAOCAO')) await veLuat();
 }
 
 // ===================== Bán hàng tại quầy =====================

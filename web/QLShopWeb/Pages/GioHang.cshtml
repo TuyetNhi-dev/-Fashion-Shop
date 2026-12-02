@@ -3,6 +3,29 @@
 @{
     ViewData["Title"] = "Giỏ hàng";
     var coMonThieu = Model.Dong.Any(d => !d.DuHang);
+
+    // Gợi ý sản phẩm (file 22): luật "thường được mua cùng", giỏ trống thì theo lịch sử mua hoặc bán chạy
+    void VeGoiY()
+    {
+        if (Model.GoiY.Count == 0) return;
+        <section class="goi-y" aria-labelledby="goiy-tieude">
+            <h2 id="goiy-tieude">Có thể bạn cũng thích</h2>
+            <div class="luoi">
+                @foreach (var g in Model.GoiY)
+                {
+                    <article class="the">
+                        <a class="khung-anh" href="/?dm=@Uri.EscapeDataString(g.TenDM)#sp-@g.MaSP">
+                            <img class="anh" src="@(g.Anh ?? "/images/khong-co-anh.svg")" alt="" width="600" height="800" loading="lazy"
+                                 onerror="this.onerror=null;this.src='/images/khong-co-anh.svg'" />
+                        </a>
+                        <p class="nhom">@g.LyDo</p>
+                        <h3><a href="/?dm=@Uri.EscapeDataString(g.TenDM)#sp-@g.MaSP">@g.TenSP</a></h3>
+                        <p class="gia">Từ @Dinh.Tien(g.GiaThapNhat)</p>
+                    </article>
+                }
+            </div>
+        </section>
+    }
 }
 
 <div class="dau-trang">
@@ -25,6 +48,7 @@
         <p>Giỏ hàng đang trống.</p>
         <a asp-page="/Index" class="nut-chinh">Xem sản phẩm</a>
     </div>
+    VeGoiY();
     return;
 }
 
@@ -107,3 +131,5 @@
         </form>
     </aside>
 </div>
+
+@{ VeGoiY(); }

@@ -165,6 +165,10 @@ public static class Api
             return Results.Json(new { maHD, thongBao = $"Đặt hàng thành công. Mã hóa đơn: {maHD}." }, statusCode: 201);
         }).WithSummary("Thanh toán giỏ: tạo hóa đơn, trừ tồn, áp mã KM, dùng điểm (lỗi thì giỏ giữ nguyên)");
 
+        can.MapGet("/goiy", async (Db db, HttpContext http, int? top) =>
+            Results.Ok(await db.LayGoiYAsync(MaKH(http), Math.Clamp(top ?? 4, 1, 20))))
+           .WithSummary("Gợi ý sản phẩm thường được mua cùng giỏ hàng / lịch sử mua (AI, file 22)");
+
         can.MapGet("/donhang", async (Db db, HttpContext http) =>
         {
             var don = await db.ProcAsync("dbo.sp_Web_DonHangCuaToi", DonHang.Doc, P("@MaKH", MaKH(http)));
