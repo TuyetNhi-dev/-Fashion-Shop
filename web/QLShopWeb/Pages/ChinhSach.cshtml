@@ -1,0 +1,99 @@
+@page
+@model ChinhSachModel
+@{
+    ViewData["Title"] = "Chính sách khách hàng";
+}
+
+<div class="chinh-sach">
+    <nav class="cs-muc" aria-label="Các chính sách">
+        <h1>Chính sách khách hàng</h1>
+        <a href="#ban-hang">Chính sách bán hàng</a>
+        <a href="#membership">Chính sách Membership</a>
+        <a href="#doi-tra">Chính sách đổi trả &amp; hoàn tiền</a>
+        <a href="#van-chuyen">Chính sách vận chuyển và giao nhận</a>
+        <a href="#thanh-toan">Phương thức thanh toán</a>
+        <a href="#bao-mat">Chính sách bảo mật</a>
+    </nav>
+
+    <div class="cs-noi-dung">
+        @if (Model.LoiTai is not null)
+        {
+            <p class="thongbao loi" role="alert">@Model.LoiTai</p>
+        }
+
+        <section id="ban-hang">
+            <h2>Chính sách bán hàng</h2>
+            <ul>
+                <li>Mua online cần tài khoản thành viên (đăng ký bằng số điện thoại). Mua tại cửa hàng không bắt buộc.</li>
+                <li>Giá hiển thị là giá đang áp dụng, đã gồm giảm giá của đợt sale nếu có.</li>
+                <li>Bỏ hàng vào giỏ <strong>chưa giữ hàng</strong>: số lượng được kiểm tra và trừ kho lúc đặt hàng. Nếu một món không đủ hàng, đơn không được tạo và giỏ được giữ nguyên.</li>
+                <li>Mỗi đơn dùng tối đa <strong>một mã khuyến mãi</strong>, theo điều kiện đơn tối thiểu và số lượt của mã.</li>
+            </ul>
+        </section>
+
+        <section id="membership">
+            <h2>Chính sách Membership</h2>
+            <ul>
+                <li>Cứ <strong>10.000đ</strong> thanh toán được tích <strong>1 điểm</strong>; ở lần mua sau, <strong>1 điểm = 1.000đ</strong>.</li>
+                <li>Hạng thành viên xét theo tổng chi tiêu, tự động nâng hạng sau mỗi đơn. Ưu đãi của hạng được trừ sau khuyến mãi.</li>
+            </ul>
+            @if (Model.DsHang.Count > 0)
+            {
+                <table class="cs-bang">
+                    <thead><tr><th>Hạng</th><th class="so">Tổng chi tiêu từ</th><th class="so">Ưu đãi</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in Model.DsHang)
+                        {
+                            <tr>
+                                <td>@h["TenHang"]</td>
+                                <td class="so">@Dinh.Tien((decimal)h["ChiTieuToiThieu"]!)</td>
+                                <td class="so">@(((decimal)h["TyLeGiam"]!) == 0 ? "—" : $"giảm {(decimal)h["TyLeGiam"]!:0.##}%")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+
+        <section id="doi-tra">
+            <h2>Chính sách đổi trả &amp; hoàn tiền</h2>
+            <ul>
+                <li>Nhận đổi trả trong <strong>30 ngày</strong> kể từ ngày mua, với hàng có trong hóa đơn gốc.</li>
+                <li><strong>Đổi hàng:</strong> đổi sang màu hoặc size khác của <em>cùng sản phẩm</em> (còn hàng), không hoàn tiền chênh lệch.</li>
+                <li><strong>Trả hàng:</strong> hoàn tiền theo số tiền thực trả của món đó (đã trừ khuyến mãi, ưu đãi hạng và điểm), làm tròn đến 1.000đ. Điểm và tổng chi tiêu được trừ tương ứng.</li>
+                <li>Tổng số lượng đổi trả không vượt quá số lượng đã mua.</li>
+            </ul>
+        </section>
+
+        <section id="van-chuyen">
+            <h2>Chính sách vận chuyển và giao nhận</h2>
+            <ul>
+                <li>Đơn online được xác nhận rồi bàn giao cho đơn vị vận chuyển; mỗi đơn có mã vận đơn để theo dõi.</li>
+                @if (Model.DsVanChuyen.Count > 0)
+                {
+                    <li>Đơn vị vận chuyển đang hợp tác: <strong>@string.Join(", ", Model.DsVanChuyen)</strong>.</li>
+                }
+                <li>Giao không thành công sẽ được giao lại; đơn bị hủy thì hàng được hoàn về kho và hoàn tiền nếu đã thanh toán.</li>
+            </ul>
+        </section>
+
+        <section id="thanh-toan">
+            <h2>Phương thức thanh toán</h2>
+            <ul>
+                @foreach (var (_, ten) in NghiepVu.DsPhuongThuc)
+                {
+                    <li>@ten</li>
+                }
+            </ul>
+        </section>
+
+        <section id="bao-mat">
+            <h2>Chính sách bảo mật</h2>
+            <ul>
+                <li>Mật khẩu được mã hóa một chiều (PBKDF2) trước khi lưu; cửa hàng không lưu và không xem được mật khẩu gốc.</li>
+                <li>Số điện thoại dùng để định danh thành viên, tích điểm và liên hệ giao hàng.</li>
+                <li>Nhân viên chỉ xem được thông tin cần cho công việc theo vai trò (thu ngân không xem được email, địa chỉ của khách).</li>
+            </ul>
+        </section>
+    </div>
+</div>

@@ -74,16 +74,46 @@ small, .phu { color: var(--chu-phu); font-size: 0.8125rem; }
        display: inline-grid; place-items: center; letter-spacing: 0; border: 2px solid #fff; }
 
 /* ---------- Chân trang ---------- */
-.chan { background: var(--nen-phu); border-top: 1px solid var(--vien); font-size: 0.875rem; }
-.chan-trong { max-width: 80rem; margin: 0 auto; padding: 3rem 1rem 2rem;
-              display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2rem; }
-.chan-trong > div { display: grid; gap: 0.5rem; align-content: start; }
-.chan h2 { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.25rem; }
-.chan a { color: var(--chu-phu); text-decoration: none; }
-.chan a:hover { color: var(--chu); }
-.chan p { color: var(--chu-phu); }
-.chan .logo { color: var(--chu); font-size: 1rem; }
-.chan-duoi { text-align: center; color: var(--chu-phu); font-size: 0.75rem; padding: 1rem; border-top: 1px solid var(--vien); }
+.chan { background: #fff; border-top: 1px solid var(--vien); font-size: 0.9375rem; }
+.chan-trong { max-width: 80rem; margin: 0 auto; padding: 3.5rem 1rem 2.5rem;
+              display: grid; grid-template-columns: 1.6fr 1fr 1.3fr 1fr; gap: 2.5rem; }
+.chan-trong > div { display: grid; gap: 0.75rem; align-content: start; }
+.chan-trong > .chan-thuong-hieu { gap: 0.5rem; }
+.chan h2 { font-size: 1rem; font-weight: 700; margin-bottom: 0.75rem; }
+.chan a { color: var(--chu); text-decoration: none; }
+.chan a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.chan p { color: var(--chu); }
+.chan .logo { font-size: 1.5rem; letter-spacing: 0.16em; margin-bottom: 0.75rem; }
+.mxh, .the-tt { list-style: none; margin: 0.25rem 0 0.5rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.625rem; }
+.mxh a { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; }
+.mxh a:hover { background: var(--nen-phu); text-decoration: none; }
+.chan-nho { font-size: 0.875rem; margin-top: 0.5rem; }
+.the-tt li { height: 2.25rem; min-width: 3.5rem; padding: 0 0.625rem; border-radius: 4px; display: inline-flex;
+             align-items: center; justify-content: center; font-weight: 800; font-size: 0.8125rem; letter-spacing: 0.04em; }
+.tt-atm { background: #1f4e8c; color: #fff; }
+.tt-atm span { border-top: 3px solid #f2b705; padding-top: 1px; }
+.tt-visa { background: #1a1f71; color: #fff; font-style: italic; }
+.tt-master { background: #111; }
+.tt-master i { width: 1.125rem; height: 1.125rem; border-radius: 50%; background: #eb001b; }
+.tt-master i + i { background: #f79e1b; margin-left: -0.4rem; mix-blend-mode: screen; }
+.tt-tien { border: 1px solid var(--vien-dam); font-weight: 500; font-size: 0.75rem; letter-spacing: 0; }
+.chan-duoi { max-width: 80rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; border-top: 1px solid var(--vien);
+             display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; font-size: 0.875rem; }
+
+/* ---------- Trang chính sách ---------- */
+.chinh-sach { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 3rem; align-items: start; }
+.cs-muc { position: sticky; top: 6rem; display: grid; gap: 0.25rem; }
+.cs-muc h1 { font-size: 1.25rem; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem; }
+.cs-muc a { color: var(--chu-phu); text-decoration: none; padding: 0.375rem 0; border-bottom: 1px solid var(--vien); }
+.cs-muc a:hover { color: var(--chu); }
+.cs-noi-dung { display: grid; gap: 2.5rem; }
+.cs-noi-dung section { scroll-margin-top: 6rem; }
+.cs-noi-dung h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
+.cs-noi-dung ul { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; line-height: 1.65; }
+.cs-bang { width: 100%; max-width: 36rem; border-collapse: collapse; margin-top: 1rem; }
+.cs-bang th, .cs-bang td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--vien); }
+.cs-bang th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--chu-phu); }
+.cs-bang .so { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---------- Thành phần chung ---------- */
 .dau-trang { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-bottom: 1.5rem; }
@@ -200,7 +230,7 @@ legend { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem; padding: 
 .o-nho .nut-chinh, .o-nho button { width: 100%; padding: 0.875rem 1rem; }
 .duoi { text-align: center; }
 
-@media (max-width: 64rem) { .luoi { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 64rem) { .luoi { grid-template-columns: repeat(3, minmax(0, 1fr)); } .chan-trong { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 48rem) {
     .luoi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 0.75rem; }
     .dau-trong { grid-template-columns: 1fr auto; }
@@ -208,6 +238,8 @@ legend { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem; padding: 
     .logo { font-size: 1rem; letter-spacing: 0.12em; }
     .chan-trong { grid-template-columns: 1fr 1fr; }
     .chan-trong > div:first-child { grid-column: 1 / -1; }
+    .chinh-sach { grid-template-columns: 1fr; gap: 1.5rem; }
+    .cs-muc { position: static; }
     .hero { padding: 4rem 1rem; }
     .tabs { gap: 0.5rem 1.25rem; }
     .tabs a { font-size: 0.875rem; }

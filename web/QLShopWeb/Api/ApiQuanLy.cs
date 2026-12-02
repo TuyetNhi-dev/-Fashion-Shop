@@ -8,7 +8,7 @@
      Kế toán          công nợ NCC, thu chi, báo cáo, xem hóa đơn
      CSKH             khách hàng, giao hàng, xem hóa đơn
      Marketing        khuyến mãi, báo cáo
-   Hủy hóa đơn và đổi giá bán: chỉ Admin, Quản lý (file 09 DENY sp_HuyHoaDon cho thu ngân).
+   Hủy hóa đơn, đổi giá bán, thêm danh mục: chỉ Admin, Quản lý (file 09 DENY sp_HuyHoaDon cho thu ngân).
    Mọi quy tắc nghiệp vụ vẫn nằm trong CSDL (procedure, trigger, CHECK); lỗi 50xxx trả 400 nguyên văn.
 
    shortcut: website dùng MỘT kết nối CSDL (ConnectionStrings:QLShopNoiBo, mặc định = QLShop)
@@ -39,13 +39,16 @@ public record PhieuThuChiReq(int MaQuy, int MaDMTC, decimal SoTien, string NoiDu
 public record KhuyenMaiReq(string MaCode, string TenKM, string LoaiGiam, decimal GiaTriGiam, decimal DonToiThieu,
                            decimal? GiamToiDa, DateTime NgayBatDau, DateTime NgayKetThuc, int SoLuotToiDa);
 public record BatTatReq(bool TrangThai);
+public record DanhMucReq(string TenDM, int? MaDMCha);
+public record DongDanhMucReq(string? TenDM, string? TenDMCha);
+public record NhapDanhMucReq(List<DongDanhMucReq> Dong);
 
 public static class ApiQuanLy
 {
     // Quyền theo MaVaiTro (dữ liệu mẫu file 05: 1 Admin, 2 Quản lý, 3 Thu ngân, 4 Thủ kho, 5 Kế toán, 6 CSKH, 7 Marketing)
     public static readonly string[] TatCaQuyen =
         ["BAOCAO", "BANHANG", "HOADON", "HUYHOADON", "DOITRA", "KHACHHANG", "TONKHO", "NHAPHANG", "GIABAN",
-         "KIEMKE", "GIAOHANG", "CONGNO", "THUCHI", "KHUYENMAI"];
+         "KIEMKE", "GIAOHANG", "CONGNO", "THUCHI", "KHUYENMAI", "DANHMUC"];
 
     public static string[] QuyenCua(int maVaiTro) => maVaiTro switch
     {
@@ -491,6 +494,31 @@ public static class ApiQuanLy
                                P("@tt", r.TrangThai), P("@id", maKM)) == 0
                 ? Loi(404, "Không có mã khuyến mãi này.")
                 : Results.Ok(new { maKM, trangThai = r.TrangThai }))
-           .Quyen("KHUYENMAI").WithSummary("Bật / tắt mã khuyến mãi");
+           .Quyen("KHUYENMAI").WithSummary("Bật / tắt mã khuyến mãi (không có xóa: mã đã dùng còn trên hóa đơn cũ)");
+
+        // ===================== Danh mục sản phẩm (file 20) =====================
+
+        api.MapGet("/danhmuc", async () => Results.Ok(await db.BangAsync(
+            """
+            SELECT dm.MaDM, dm.TenDM, dm.MaDMCha, cha.TenDM AS TenDMCha,
+                   (SELECT COUNT(*) FROM dbo.SanPham sp WHERE sp.MaDM = dm.MaDM) AS SoSanPham
+            FROM dbo.DanhMuc dm
+            LEFT JOIN dbo.DanhMuc cha ON cha.MaDM = dm.MaDMCha
+            ORDER BY dm.TenDM
+            """))).Quyen("DANHMUC").WithSummary("Danh mục kèm danh mục cha và số sản phẩm");
+
+        api.MapPost("/danhmuc", async (DanhMucReq r) =>
+        {
+            var maDM = PRa("@MaDM");
+            await db.ChayAsync("dbo.sp_ThemDanhMuc", P("@TenDM", r.TenDM), P("@MaDMCha", r.MaDMCha), maDM);
+            return Results.Json(new { maDM = maDM.Value }, statusCode: 201);
+        }).Quyen("DANHMUC").WithSummary("Thêm tay một danh mục (maDMCha bỏ trống = danh mục gốc)");
+
+        api.MapPost("/danhmuc/nhap", async (NhapDanhMucReq r) =>
+            r.Dong is not { Count: > 0 and <= 1000 }
+                ? Loi(400, "File phải có từ 1 đến 1000 dòng danh mục.")
+                : Results.Ok(await db.BangAsync("dbo.sp_NhapDanhMuc",
+                    P("@DuLieu", System.Text.Json.JsonSerializer.Serialize(r.Dong, System.Text.Json.JsonSerializerOptions.Web)))))
+           .Quyen("DANHMUC").WithSummary("Nhập nhiều danh mục (từ file CSV): tất cả hoặc không; tên đã có thì bỏ qua");
     }
 }
