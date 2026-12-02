@@ -107,6 +107,7 @@ const MUC = [
     ['doitra', 'Đổi trả', 'DOITRA', doiTra],
     ['khachhang', 'Khách hàng', 'KHACHHANG', khachHang],
     ['tonkho', 'Tồn kho', 'TONKHO', tonKho],
+    ['danhmuc', 'Danh mục', 'DANHMUC', danhMuc],
     ['nhaphang', 'Nhập hàng', 'NHAPHANG', nhapHang],
     ['kiemke', 'Kiểm kê', 'KIEMKE', kiemKe],
     ['giaohang', 'Giao hàng', 'GIAOHANG', giaoHang],
@@ -708,6 +709,111 @@ async function khuyenMai() {
             }, { nutOk: 'Tạo mã' })
     });
     await tai();
+}
+
+// ===================== Danh mục sản phẩm =====================
+/** Đọc file văn bản: UTF-8 (Excel "CSV UTF-8"), không phải UTF-8 thì coi là Windows-1258 (Excel "CSV" tiếng Việt). */
+async function docFileVanBan(file) {
+    const buf = await file.arrayBuffer();
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch { text = new TextDecoder('windows-1258').decode(buf); }
+    return text.normalize('NFC');  // Windows-1258 tách dấu (o + dấu hỏi): gộp lại để "nhỏ" khớp tên trong CSDL
+}
+
+/** Tách CSV thành mảng dòng: dấu tách , hoặc ; (đoán theo dòng đầu), ô trong "..." được chứa dấu tách và "" = dấu ". */
+function tachCsv(text) {
+    text = text.replace(/^﻿/, '');
+    const dau = text.split(/\r?\n/)[0];
+    const tach = (dau.match(/;/g)?.length ?? 0) > (dau.match(/,/g)?.length ?? 0) ? ';' : ',';
+    const dong = [];
+    let o = '', hang = [], trongNgoac = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (trongNgoac) {
+            if (c !== '"') o += c;
+            else if (text[i + 1] === '"') { o += '"'; i++; }
+            else trongNgoac = false;
+        } else if (c === '"') trongNgoac = true;
+        else if (c === tach) { hang.push(o); o = ''; }
+        else if (c === '\n' || c === '\r') {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            hang.push(o); dong.push(hang); hang = []; o = '';
+        } else o += c;
+    }
+    if (o !== '' || hang.length) { hang.push(o); dong.push(hang); }
+    return dong.filter(h => h.some(x => x.trim() !== ''));
+}
+
+const MAU_DANH_MUC = '﻿TenDanhMuc,DanhMucCha\r\nÁo polo,Áo\r\nĐồ bộ,\r\nĐồ bộ mặc nhà,Đồ bộ\r\n';
+
+/** Xếp danh mục thành cây (cha rồi tới các con, sâu bao nhiêu cấp cũng được), gắn cap = độ sâu. */
+function xepCay(ds) {
+    const con = new Map();
+    for (const d of ds) con.set(d.maDMCha, [...(con.get(d.maDMCha) ?? []), d]);
+    const kq = [];
+    const duyet = (maCha, cap) => (con.get(maCha) ?? []).forEach(d => { kq.push({ ...d, cap }); duyet(d.maDM, cap + 1); });
+    duyet(null, 0);
+    return kq;
+}
+
+async function danhMuc() {
+    const ds = xepCay(await api('GET', '/danhmuc'));
+    nd.innerHTML = `<div class="dau-muc"><h1>Danh mục sản phẩm</h1>
+        <div class="hang"><button type="button" class="nut-phu" data-act="mau">Tải file mẫu</button>
+        <button type="button" class="nut-phu" data-act="nhap">Nhập từ file CSV</button>
+        <button type="button" data-act="them">+ Thêm danh mục</button></div></div>
+    <p class="phu">Thêm tay từng danh mục, hoặc nhập nhiều danh mục từ file CSV: cột 1 là tên danh mục, cột 2 là tên danh mục cha
+        (bỏ trống = danh mục gốc). Trong Excel chọn <strong>Lưu thành → CSV UTF-8</strong>. Danh mục không xóa được vì sản phẩm và hóa đơn cũ còn dùng.</p>
+    <input type="file" id="dm-file" accept=".csv,text/csv" hidden />
+    <section class="the">${bang(ds, [
+        ['Danh mục', d => d.cap ? `<span style="padding-left:${(d.cap - 1) * 1.25}rem" class="phu" aria-hidden="true">└&nbsp;</span>${esc(d.tenDM)}` : `<strong>${esc(d.tenDM)}</strong>`],
+        ['Danh mục cha', d => esc(d.tenDMCha ?? '—')], ['Số sản phẩm', d => so(d.soSanPham), 'so']])}</section>`;
+
+    khiBam({
+        them: () => hopThoai('Thêm danh mục', `
+            <label>Tên danh mục <input name="tenDM" required maxlength="100" autofocus /></label>
+            <label>Thuộc danh mục cha <select name="maDMCha"><option value="">— Không (danh mục gốc) —</option>
+                ${tuyChon(ds, 'maDM', d => d.tenDMCha ? `${d.tenDMCha} › ${d.tenDM}` : d.tenDM)}</select></label>`,
+            async f => {
+                await api('POST', '/danhmuc', { tenDM: f.tenDM, maDMCha: soHoacNull(f.maDMCha) });
+                thongBao(`Đã thêm danh mục "${f.tenDM.trim()}".`); await danhMuc();
+            }, { nutOk: 'Thêm' }),
+        nhap: () => $('#dm-file').click(),
+        mau: () => {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([MAU_DANH_MUC], { type: 'text/csv' }));
+            a.download = 'mau_danh_muc.csv';
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+    });
+
+    nd.onchange = async e => {
+        if (e.target.id !== 'dm-file' || !e.target.files.length) return;
+        const file = e.target.files[0];
+        e.target.value = '';  // chọn lại cùng file vẫn nhận
+        try {
+            let hang = tachCsv(await docFileVanBan(file));
+            if (/t[eê]n|danh/i.test(hang[0]?.[0] ?? '')) hang = hang.slice(1);  // bỏ dòng tiêu đề
+            const dong = hang.map(h => ({ tenDM: (h[0] ?? '').trim(), tenDMCha: (h[1] ?? '').trim() || null }));
+            if (!dong.length) throw new Error('File không có dòng danh mục nào.');
+            const daCo = new Set(ds.map(d => d.tenDM.toLowerCase()));
+            hopThoai(`Nhập ${dong.length} danh mục từ "${file.name}"`, `
+                <p class="phu">Kiểm tra trước khi nhập. Danh mục đã có sẽ được bỏ qua; nếu một dòng lỗi thì không dòng nào được thêm.</p>
+                ${bang(dong.slice(0, 100).map((d, i) => ({ ...d, stt: i + 1 })), [
+                    ['Dòng', d => d.stt], ['Tên danh mục', d => esc(d.tenDM) || '<span class="nhan do">Thiếu tên</span>'],
+                    ['Danh mục cha', d => esc(d.tenDMCha ?? '—')],
+                    ['', d => daCo.has(d.tenDM.toLowerCase()) ? '<span class="nhan">Đã có</span>' : '<span class="nhan xanh">Mới</span>']])}
+                ${dong.length > 100 ? `<p class="phu">… và ${dong.length - 100} dòng nữa.</p>` : ''}`,
+                async () => {
+                    const kq = await api('POST', '/danhmuc/nhap', { dong });
+                    const them = kq.filter(k => k.ketQua === 'THEM').length;
+                    thongBao(`Đã thêm ${them} danh mục, bỏ qua ${kq.length - them} danh mục đã có.`);
+                    await danhMuc();
+                }, { nutOk: `Nhập ${dong.length} dòng`, rong: true });
+        } catch (err) { thongBao(err.message, true); }
+    };
 }
 
 // ---------- Khởi động: đã đăng nhập (cookie phiên) thì vào thẳng ----------

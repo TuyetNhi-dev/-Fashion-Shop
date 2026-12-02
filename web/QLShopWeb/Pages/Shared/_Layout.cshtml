@@ -76,26 +76,75 @@
         @RenderBody()
     </main>
 
+    @{
+        // shortcut: thông tin liên hệ / mạng xã hội là dữ liệu mẫu cho đồ án, sửa thành thông tin thật của cửa hàng
+        const string DiaChi = "TP. Hồ Chí Minh";
+        const string Email = "cskh@shopthoitrang.example";
+        const string HotlineCskh = "0900 000 001";
+        const string HotlineBanHang = "0900 000 002";
+        (string Ten, string Url, string Svg)[] mangXaHoi =
+        [
+            ("Facebook", "#", "M14 8h3V4h-3a5 5 0 0 0-5 5v3H6v4h3v8h4v-8h3l1-4h-4V9a1 1 0 0 1 1-1z"),
+            ("Instagram", "#", "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5.5-1.5h.01"),
+            ("TikTok", "#", "M15 3c.4 2.6 2 4.2 4.5 4.4v3.3a8 8 0 0 1-4.4-1.4V15a6 6 0 1 1-6-6v3.4a2.6 2.6 0 1 0 2.6 2.6V3z"),
+        ];
+    }
     <footer class="chan">
         <div class="chan-trong">
-            <div>
+            <div class="chan-thuong-hieu">
                 <p class="logo">SHOP THỜI TRANG</p>
-                <p>Thời trang trẻ trung cho mỗi ngày.</p>
+                <p>@DiaChi</p>
+                <p><strong>Email:</strong> <a href="mailto:@Email">@Email</a></p>
+                <p><strong>Chăm sóc khách hàng:</strong> <a href="tel:@HotlineCskh.Replace(" ", "")">@HotlineCskh</a></p>
+                <p><strong>Tư vấn bán hàng:</strong> <a href="tel:@HotlineBanHang.Replace(" ", "")">@HotlineBanHang</a></p>
+                <ul class="mxh" aria-label="Mạng xã hội">
+                    @foreach (var (ten, url, svg) in mangXaHoi)
+                    {
+                        <li>
+                            <a href="@url" aria-label="@ten" title="@ten">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@svg" /></svg>
+                            </a>
+                        </li>
+                    }
+                </ul>
+                <p class="chan-nho"><strong>Phương thức thanh toán được chấp nhận</strong></p>
+                <ul class="the-tt" aria-label="Phương thức thanh toán">
+                    <li class="tt-atm" title="Thẻ ATM nội địa"><span>ATM</span></li>
+                    <li class="tt-master" title="Mastercard"><span class="an">Mastercard</span><i></i><i></i></li>
+                    <li class="tt-visa" title="Visa"><span>VISA</span></li>
+                    <li class="tt-tien" title="Tiền mặt, chuyển khoản, ví điện tử"><span>Tiền mặt · Chuyển khoản · Ví</span></li>
+                </ul>
             </div>
             <div>
                 <h2>Mua sắm</h2>
                 <a asp-page="/Index">Hàng mới</a>
                 <a asp-page="/Index" asp-route-tab="banchay">Bán chạy</a>
                 <a asp-page="/Index" asp-route-tab="sale">Đang giảm giá</a>
+                <a asp-page="/Index" asp-route-dm="Áo thun">Áo thun</a>
+                <a asp-page="/Index" asp-route-dm="Quần jeans">Quần jeans</a>
+            </div>
+            <div>
+                <h2>Chính sách khách hàng</h2>
+                <a asp-page="/ChinhSach" asp-fragment="ban-hang">Chính sách bán hàng</a>
+                <a asp-page="/ChinhSach" asp-fragment="bao-mat">Chính sách bảo mật</a>
+                <a asp-page="/ChinhSach" asp-fragment="membership">Chính sách Membership</a>
+                <a asp-page="/ChinhSach" asp-fragment="doi-tra">Chính sách đổi trả &amp; hoàn tiền</a>
+                <a asp-page="/ChinhSach" asp-fragment="van-chuyen">Chính sách vận chuyển và giao nhận</a>
+                <a asp-page="/ChinhSach" asp-fragment="thanh-toan">Phương thức thanh toán</a>
             </div>
             <div>
                 <h2>Tài khoản</h2>
                 <a asp-page="/DangKy">Đăng ký thành viên</a>
+                <a asp-page="/DangNhap">Đăng nhập</a>
                 <a asp-page="/DonHang">Đơn hàng của tôi</a>
                 <a asp-page="/GioHang">Giỏ hàng</a>
             </div>
         </div>
-        <p class="chan-duoi">Đồ án CSDL nâng cao · CSDL QLShopThoiTrang</p>
+        <div class="chan-duoi">
+            <p><strong>SHOP THỜI TRANG</strong> · Đồ án môn Cơ sở dữ liệu nâng cao</p>
+            <p>© @DateTime.Now.Year Shop Thời Trang</p>
+        </div>
     </footer>
 </body>
 </html>
