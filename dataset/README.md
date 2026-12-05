@@ -1,6 +1,6 @@
 # Fashion Product Images (Small)
 
-Dataset downloaded with KaggleHub into `dataset/fashion-product-images-small/`.
+Dataset downloaded with KaggleHub into `dataset/fashion-product-images-small/` and included in this repository. The KaggleHub `.complete` cache marker is excluded; the dataset files themselves are tracked.
 
 - Source: [Kaggle — Fashion Product Images (Small)](https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-small)
 - License listed on Kaggle: MIT
