@@ -46,6 +46,10 @@
 | `21_Web_ChinhSach.sql` | Quyền đọc cho trang chính sách khách hàng |
 | `22_AI_DuBao_GoiY.sql` | Dự báo số lượng bán (hồi quy tuyến tính) và gợi ý sản phẩm mua cùng (luật kết hợp) |
 
+### Dataset ảnh sản phẩm
+
+Dataset Kaggle Fashion Product Images (Small) nằm trong `dataset/fashion-product-images-small/`. Mapping 26 ảnh cho 13 sản phẩm mẫu và hướng dẫn nối vào SQL/web được ghi tại `dataset/README.md`; chạy thêm `sql/24_AnhDatasetKaggle.sql` sau khi tạo schema và dữ liệu mẫu.
+
 ### `web/QLShopWeb/`
 
 | Thư mục / file | Nội dung |
