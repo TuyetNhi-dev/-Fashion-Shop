@@ -11,8 +11,12 @@ public class IndexModel(Db db) : PageModel
     /// <summary>Danh mục đang lọc (?dm=...); null = tất cả.</summary>
     [BindProperty(SupportsGet = true)] public string? Dm { get; set; }
 
-    /// <summary>Tab: null = hàng mới, "banchay" = bán chạy, "sale" = đang giảm giá.</summary>
+    /// <summary>Tab: "moi" (hoặc null khi có ?dm) = hàng mới, "banchay" = bán chạy, "sale" = đang giảm giá.</summary>
     [BindProperty(SupportsGet = true)] public string? Tab { get; set; }
+
+    /// <summary>Không lọc gì: trang chủ chia khu (mỗi khu 4 sản phẩm + "Xem tất cả").</summary>
+    public bool LaTrangChu => Dm is null && Tab is null;
+    public List<(string TieuDe, string Tab, List<IGrouping<int, BienThe>> SanPham)> DsKhu { get; private set; } = [];
 
     /// <summary>Sản phẩm (nhóm biến thể theo MaSP) đã lọc và sắp theo tab.</summary>
     public List<IGrouping<int, BienThe>> DsSanPham { get; private set; } = [];
@@ -36,6 +40,11 @@ public class IndexModel(Db db) : PageModel
             var banChay = await db.LayBanChayAsync();
             TopBanChay = NghiepVu.Top4(banChay);
             DsSanPham = NghiepVu.NhomTheoTab(loc, Tab, banChay);
+            if (LaTrangChu)
+                DsKhu = new[] { ("Sản phẩm mới", "moi"), ("Best Seller", "banchay"), ("On Sale", "sale") }
+                    .Select(k => (k.Item1, k.Item2, NghiepVu.NhomTheoTab(tatCa, k.Item2, banChay).Take(4).ToList()))
+                    .Where(k => k.Item3.Count > 0)
+                    .ToList();
             DsKhuyenMai = await db.LayKhuyenMaiAsync();
         }
         catch (SqlException ex)

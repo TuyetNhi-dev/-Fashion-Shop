@@ -24,7 +24,7 @@
     <header class="dau">
         <div class="dau-trong">
             <nav class="menu" aria-label="Danh mục">
-                <a asp-page="/Index" aria-current="@HienTai("/Index")">New Arrivals</a>
+                <a asp-page="/Index" asp-route-tab="moi" aria-current="@HienTai("/Index", "moi")">New Arrivals</a>
                 <a asp-page="/Index" asp-route-tab="banchay" aria-current="@HienTai("/Index", "banchay")">Best Seller</a>
                 <a asp-page="/Index" asp-route-tab="sale" aria-current="@HienTai("/Index", "sale")" class="menu-sale">Sale</a>
             </nav>
@@ -118,7 +118,7 @@
             </div>
             <div>
                 <h2>Mua sắm</h2>
-                <a asp-page="/Index">Hàng mới</a>
+                <a asp-page="/Index" asp-route-tab="moi">Hàng mới</a>
                 <a asp-page="/Index" asp-route-tab="banchay">Bán chạy</a>
                 <a asp-page="/Index" asp-route-tab="sale">Đang giảm giá</a>
                 <a asp-page="/Index" asp-route-dm="Áo thun">Áo thun</a>
