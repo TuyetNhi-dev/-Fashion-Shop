@@ -14,12 +14,12 @@
                 @foreach (var g in Model.GoiY)
                 {
                     <article class="the">
-                        <a class="khung-anh" href="/?dm=@Uri.EscapeDataString(g.TenDM)#sp-@g.MaSP">
+                        <a class="khung-anh" href="/sanpham/@g.MaSP">
                             <img class="anh" src="@(g.Anh ?? "/images/khong-co-anh.svg")" alt="" width="600" height="800" loading="lazy"
                                  onerror="this.onerror=null;this.src='/images/khong-co-anh.svg'" />
                         </a>
                         <p class="nhom">@g.LyDo</p>
-                        <h3><a href="/?dm=@Uri.EscapeDataString(g.TenDM)#sp-@g.MaSP">@g.TenSP</a></h3>
+                        <h3><a href="/sanpham/@g.MaSP">@g.TenSP</a></h3>
                         <p class="gia">Từ @Dinh.Tien(g.GiaThapNhat)</p>
                     </article>
                 }

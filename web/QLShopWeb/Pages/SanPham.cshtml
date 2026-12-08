@@ -1,0 +1,154 @@
+@page "/sanpham/{maSP:int}"
+@model SanPhamModel
+@{
+    const string AnhThayThe = "/images/khong-co-anh.svg";
+    string KhoangGia(decimal thap, decimal cao) => thap == cao ? Dinh.Tien(thap) : $"{Dinh.Tien(thap)} – {Dinh.Tien(cao)}";
+    var daDangNhap = HttpContext.Session.MaKH() is not null;
+    var laNhanVien = HttpContext.Session.MaNV() is not null;
+}
+
+@if (Model.LoiTai is not null)
+{
+    ViewData["Title"] = "Sản phẩm";
+    <p class="thongbao loi" role="alert">@Model.LoiTai</p>
+    return;
+}
+
+@{
+    var ds = Model.DsBienThe;
+    var dau = ds[0];
+    var macDinh = ds.FirstOrDefault(b => b.SoLuongTon > 0);
+    var hien = macDinh ?? dau;
+    var sale = ds.FirstOrDefault(b => b.DangSale);
+    var phanTram = sale is null ? 0 : (int)Math.Round(100 - sale.GiaHienTai * 100 / sale.GiaBan);
+    // Mỗi màu một ảnh (ảnh của biến thể đầu tiên có ảnh trong màu đó)
+    var dsAnh = ds.GroupBy(b => b.TenMau)
+        .Select(g => (Mau: g.Key, Anh: g.Select(b => b.DuongDanAnh).FirstOrDefault(a => a is not null) ?? AnhThayThe))
+        .ToList();
+    ViewData["Title"] = dau.TenSP;
+}
+
+<nav class="duong-dan" aria-label="Đường dẫn">
+    <a asp-page="/Index">Trang chủ</a> <span aria-hidden="true">/</span>
+    <a asp-page="/Index" asp-route-dm="@dau.TenDM">@dau.TenDM</a> <span aria-hidden="true">/</span>
+    <span aria-current="page">@dau.TenSP</span>
+</nav>
+
+<div class="ct-sp">
+    <div class="ct-anh">
+        <div class="khung-anh">
+            <img id="anh-chinh" class="anh" src="@(hien.DuongDanAnh ?? AnhThayThe)" alt="@dau.TenSP màu @hien.TenMau"
+                 width="600" height="800" onerror="this.onerror=null;this.src='@AnhThayThe'" />
+            <div class="nhan-anh">
+                @if (sale is not null) { <span class="nhan-sale">-@phanTram%</span> }
+                @if (Model.BestSeller) { <span class="nhan-best">Best Seller</span> }
+            </div>
+        </div>
+        @if (dsAnh.Count > 1)
+        {
+            <ul class="ct-nho" aria-label="Ảnh theo màu">
+                @foreach (var (mau, anh) in dsAnh)
+                {
+                    <li>
+                        <button type="button" class="nut-anh" data-anh="@anh" data-alt="@dau.TenSP màu @mau" aria-label="Xem ảnh màu @mau">
+                            <img src="@anh" alt="" width="120" height="160" loading="lazy" onerror="this.onerror=null;this.src='@AnhThayThe'" />
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="ct-thongtin">
+        <p class="nhom">@dau.TenDM · @dau.TenTH</p>
+        <h1>@dau.TenSP</h1>
+        <p class="ct-gia">
+            <span class="@(sale is null ? null : "gia-sale")">@KhoangGia(ds.Min(b => b.GiaHienTai), ds.Max(b => b.GiaHienTai))</span>
+            @if (sale is not null)
+            {
+                <s class="gia-goc"><span class="an">Giá gốc </span>@KhoangGia(ds.Min(b => b.GiaBan), ds.Max(b => b.GiaBan))</s>
+            }
+        </p>
+        @if (sale?.TenSale is string tenSale) { <p class="ct-sale">@tenSale</p> }
+
+        @if (macDinh is null)
+        {
+            <p class="thongbao loi">Sản phẩm tạm hết hàng.</p>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="Them" asp-route-maSP="@Model.MaSP" class="ct-form">
+                <fieldset class="bienthe">
+                    <legend>Chọn màu và size</legend>
+                    @foreach (var mau in ds.GroupBy(b => b.TenMau))
+                    {
+                        <div class="dong-mau">
+                            <span class="ten-mau">@mau.Key</span>
+                            <div class="chips">
+                                @foreach (var bt in mau)
+                                {
+                                    var het = bt.SoLuongTon == 0;
+                                    <input type="radio" class="radio-an" name="maBT" id="bt-@bt.MaBT" value="@bt.MaBT"
+                                           checked="@(bt == macDinh)" disabled="@het" required
+                                           data-anh="@(bt.DuongDanAnh ?? AnhThayThe)" data-alt="@dau.TenSP màu @bt.TenMau"
+                                           data-ton="@(het ? "Hết hàng" : bt.TinhTrang == "Sắp hết" ? $"Chỉ còn {bt.SoLuongTon} cái" : "Còn hàng")" />
+                                    <label for="bt-@bt.MaBT" class="chip">
+                                        @bt.TenKichCo
+                                        @if (het) { <span class="an">, hết hàng</span> }
+                                    </label>
+                                }
+                            </div>
+                        </div>
+                    }
+                </fieldset>
+                <p id="tinh-trang" class="phu" aria-live="polite">@(macDinh.TinhTrang == "Sắp hết" ? $"Chỉ còn {macDinh.SoLuongTon} cái" : "Còn hàng")</p>
+
+                @if (daDangNhap)
+                {
+                    <div class="them">
+                        <label for="sl" class="an">Số lượng</label>
+                        <input id="sl" type="number" name="soLuong" value="1" min="1" class="sl" />
+                        <button type="submit">Thêm vào giỏ</button>
+                    </div>
+                }
+                else if (!laNhanVien)
+                {
+                    <a class="nut-chinh rong" asp-page="/DangNhap">Đăng nhập để mua</a>
+                }
+            </form>
+        }
+
+        <ul class="ct-chinhsach">
+            <li><a asp-page="/ChinhSach" asp-fragment="doi-tra">Chính sách đổi trả &amp; hoàn tiền</a></li>
+            <li><a asp-page="/ChinhSach" asp-fragment="van-chuyen">Chính sách vận chuyển và giao nhận</a></li>
+            <li><a asp-page="/ChinhSach" asp-fragment="membership">Tích điểm thành viên</a></li>
+        </ul>
+    </div>
+</div>
+
+@if (Model.LienQuan.Count > 0)
+{
+    <section class="khu" aria-labelledby="lienquan-tieude">
+        <div class="khu-dau">
+            <h2 id="lienquan-tieude">Có thể bạn cũng thích</h2>
+            <a asp-page="/Index" asp-route-dm="@dau.TenDM">Xem thêm<span class="an"> @dau.TenDM</span></a>
+        </div>
+        <div class="luoi">
+            @foreach (var sp in Model.LienQuan)
+            {
+                var d = sp.First();
+                var anh = (sp.FirstOrDefault(b => b.SoLuongTon > 0) ?? d).DuongDanAnh ?? AnhThayThe;
+                var coSale = sp.Any(b => b.DangSale);
+                <article class="the">
+                    <a class="khung-anh" href="/sanpham/@d.MaSP" tabindex="-1" aria-hidden="true">
+                        <img class="anh" src="@anh" alt="" width="600" height="800" loading="lazy"
+                             onerror="this.onerror=null;this.src='@AnhThayThe'" />
+                    </a>
+                    <p class="nhom">@d.TenDM</p>
+                    <h3><a href="/sanpham/@d.MaSP">@d.TenSP</a></h3>
+                    <p class="gia"><span class="@(coSale ? "gia-sale" : null)">@KhoangGia(sp.Min(b => b.GiaHienTai), sp.Max(b => b.GiaHienTai))</span></p>
+                </article>
+            }
+        </div>
+    </section>
+}

@@ -31,7 +31,7 @@
 html, body { overflow-x: clip; }        /* banner tràn 100vw không tạo thanh cuộn ngang */
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--nen); }
 main { flex: 1; width: 100%; max-width: 80rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
-h1, h2, p { margin: 0; }
+h1, h2, h3, p { margin: 0; }
 h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; }
 h2 { font-size: 1rem; line-height: 1.35; font-weight: 500; }
 a { color: var(--chu); }
@@ -188,9 +188,15 @@ legend { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem; padding: 
 
 .goiy { text-align: center; margin-bottom: 1.5rem; color: var(--chu-phu); font-size: 0.875rem; }
 
+.khu { margin-bottom: 3.5rem; }
+.khu-dau { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+    border-bottom: 1px solid var(--chu); padding-bottom: 0.625rem; margin-bottom: 1.5rem; }
+.khu-dau h2 { font-size: 1.375rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+.khu-dau a { color: inherit; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.1em; text-underline-offset: 0.25em; }
+
 .luoi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem 1.25rem; }
 .the { display: flex; flex-direction: column; gap: 0.25rem; }
-.khung-anh { position: relative; overflow: hidden; background: var(--nen-phu); margin-bottom: 0.625rem; }
+.khung-anh { display: block; position: relative; overflow: hidden; background: var(--nen-phu); margin-bottom: 0.625rem; }
 .the .anh { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; transition: transform 0.5s; }
 .the:hover .anh { transform: scale(1.04); }
 .nhan-anh { position: absolute; top: 0.625rem; left: 0.625rem; display: flex; flex-direction: column; gap: 0.25rem;
@@ -201,7 +207,9 @@ legend { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem; padding: 
 .nhan-best { background: #fff; color: var(--chu); }
 .nhan-het { position: absolute; inset: auto 0 0 0; text-align: center; background: rgba(255,255,255,0.9); padding: 0.5rem; }
 .the .nhom { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--chu-phu); }
-.the h2 { font-size: 0.9375rem; font-weight: 500; }
+.the h2, .the h3 { font-size: 0.9375rem; font-weight: 500; }
+.the h2 a, .the h3 a { color: inherit; text-decoration: none; }
+.the h2 a:hover, .the h3 a:hover { text-decoration: underline; }
 .the .gia { font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 0.5rem;
             display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
 .gia-sale { color: var(--sale); }
@@ -312,3 +320,34 @@ legend { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem; padding: 
 .goi-y .the h3 { font-size: 0.9375rem; font-weight: 500; }
 .goi-y .the a { color: inherit; text-decoration: none; }
 .goi-y .the h3 a:hover { text-decoration: underline; }
+
+/* ---------- Trang chi tiết sản phẩm ---------- */
+.duong-dan { font-size: 0.8125rem; color: var(--chu-phu); margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.duong-dan a { color: var(--chu-phu); text-decoration: none; }
+.duong-dan a:hover { color: var(--chu); text-decoration: underline; }
+.ct-sp { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 3rem; margin-bottom: 4rem; align-items: start; }
+.ct-anh .anh { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
+.ct-nho { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.nut-anh { padding: 0; border: 1px solid var(--vien); background: var(--nen-phu); cursor: pointer; display: block; }
+.nut-anh:hover { border-color: var(--chu); }
+.nut-anh img { display: block; width: 4.5rem; height: 6rem; object-fit: cover; }
+.ct-thongtin { position: sticky; top: 6rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.ct-thongtin .nhom { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--chu-phu); }
+.ct-thongtin h1 { font-size: 1.625rem; font-weight: 600; }
+.ct-gia { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
+.ct-gia .gia-goc { font-size: 0.9375rem; }
+.ct-sale { color: var(--sale); font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.ct-form { display: flex; flex-direction: column; gap: 1rem; border-top: 1px solid var(--vien); padding-top: 1.25rem; }
+.ct-form legend { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; margin-bottom: 0.75rem; padding: 0; }
+.ct-form .bienthe { display: flex; flex-direction: column; gap: 0.625rem; }
+.ct-form .dong-mau { grid-template-columns: 6rem 1fr; }
+.ct-form .ten-mau { font-size: 0.875rem; }
+.ct-form .chip { min-width: 3rem; padding: 0.5rem 0.75rem; font-size: 0.875rem; }
+.ct-form .them button, .ct-form .nut-chinh { padding: 0.9375rem 1rem; }
+.ct-chinhsach { list-style: none; margin: 0.5rem 0 0; padding: 1rem 0 0; border-top: 1px solid var(--vien); display: grid; gap: 0.5rem; font-size: 0.875rem; }
+.ct-chinhsach a { color: var(--chu-phu); }
+.ct-chinhsach a:hover { color: var(--chu); }
+@media (max-width: 48rem) {
+    .ct-sp { grid-template-columns: 1fr; gap: 1.5rem; }
+    .ct-thongtin { position: static; }
+}

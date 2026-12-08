@@ -15,13 +15,13 @@
     return;
 }
 
-@if (Model.Dm is null && Model.Tab is null)
+@if (Model.LaTrangChu)
 {
     <section class="hero" aria-labelledby="hero-tieude">
         <p class="hero-nho">@(Model.TenSaleDangChay is null ? "Bộ sưu tập mới" : "Đang diễn ra")</p>
         <h1 id="hero-tieude">@(Model.TenSaleDangChay ?? "Mặc đẹp mỗi ngày")</h1>
         <p class="hero-phu">@(Model.TenSaleDangChay is null ? "Áo, quần, đầm và phụ kiện cho mọi phong cách." : "Giảm giá cho nhiều mẫu đang có — số lượng có hạn.")</p>
-        <a class="nut-hero" asp-page="/Index" asp-route-tab="@(Model.TenSaleDangChay is null ? null : "sale")">Mua ngay</a>
+        <a class="nut-hero" asp-page="/Index" asp-route-tab="@(Model.TenSaleDangChay is null ? "moi" : "sale")">Mua ngay</a>
     </section>
 }
 else
@@ -46,14 +46,17 @@ else
     </section>
 }
 
-<nav class="tabs" aria-label="Bộ lọc sản phẩm">
-    <a asp-page="/Index" asp-route-dm="@Model.Dm" aria-current="@TabHienTai(null)">New Arrivals</a>
-    <a asp-page="/Index" asp-route-dm="@Model.Dm" asp-route-tab="banchay" aria-current="@TabHienTai("banchay")">Best Seller</a>
-    <a asp-page="/Index" asp-route-dm="@Model.Dm" asp-route-tab="sale" aria-current="@TabHienTai("sale")">On Sale</a>
-</nav>
+@if (!Model.LaTrangChu)
+{
+    <nav class="tabs" aria-label="Bộ lọc sản phẩm">
+        <a asp-page="/Index" asp-route-dm="@Model.Dm" asp-route-tab="moi" aria-current="@(Model.Tab is null or "moi" ? "page" : null)">New Arrivals</a>
+        <a asp-page="/Index" asp-route-dm="@Model.Dm" asp-route-tab="banchay" aria-current="@TabHienTai("banchay")">Best Seller</a>
+        <a asp-page="/Index" asp-route-dm="@Model.Dm" asp-route-tab="sale" aria-current="@TabHienTai("sale")">On Sale</a>
+    </nav>
+}
 
 <nav class="loc" aria-label="Lọc theo danh mục">
-    <a asp-page="/Index" asp-route-tab="@Model.Tab" aria-current="@(Model.Dm is null ? "page" : null)">Tất cả</a>
+    <a asp-page="/Index" asp-route-tab="@(Model.Tab ?? "moi")" aria-current="@(Model.Dm is null && !Model.LaTrangChu ? "page" : null)">Tất cả</a>
     @foreach (var dm in Model.DsDanhMuc)
     {
         <a asp-page="/Index" asp-route-dm="@dm" asp-route-tab="@Model.Tab" aria-current="@(Model.Dm == dm ? "page" : null)">@dm</a>
@@ -65,21 +68,22 @@ else
     <p class="goiy"><a asp-page="/DangNhap">Đăng nhập</a> hoặc <a asp-page="/DangKy">đăng ký thành viên</a> để mua hàng và tích điểm.</p>
 }
 
-@if (Model.DsSanPham.Count == 0)
+@if (!Model.LaTrangChu && Model.DsSanPham.Count == 0)
 {
-    <p class="trong">Chưa có sản phẩm nào ở mục này. <a asp-page="/Index">Xem tất cả</a></p>
+    <p class="trong">Chưa có sản phẩm nào ở mục này. <a asp-page="/Index" asp-route-tab="moi">Xem tất cả</a></p>
 }
 
-<div class="luoi">
-    @foreach (var sp in Model.DsSanPham)
+@{
+    // Một thẻ sản phẩm; k = tiền tố id, vì ở trang chủ một sản phẩm có thể nằm ở nhiều khu
+    async Task TheSP(IGrouping<int, BienThe> sp, string k)
     {
         var dau = sp.First();
         var macDinh = sp.FirstOrDefault(b => b.SoLuongTon > 0);
         var hien = macDinh ?? dau;
         var sale = sp.FirstOrDefault(b => b.DangSale);
         var phanTram = sale is null ? 0 : (int)Math.Round(100 - sale.GiaHienTai * 100 / sale.GiaBan);
-        <article class="the" aria-labelledby="sp-@dau.MaSP">
-            <div class="khung-anh">
+        <article class="the" aria-labelledby="@(k)sp-@dau.MaSP">
+            <a class="khung-anh" href="/sanpham/@dau.MaSP" tabindex="-1" aria-hidden="true">
                 <img class="anh" src="@(hien.DuongDanAnh ?? AnhThayThe)" alt="@dau.TenSP màu @hien.TenMau"
                      width="600" height="800" loading="lazy"
                      onerror="this.onerror=null;this.src='@AnhThayThe'" />
@@ -88,9 +92,9 @@ else
                     @if (Model.TopBanChay.Contains(dau.MaSP)) { <span class="nhan-best">Best Seller</span> }
                 </div>
                 @if (macDinh is null) { <span class="nhan-het">Hết hàng</span> }
-            </div>
+            </a>
             <p class="nhom">@dau.TenDM</p>
-            <h2 id="sp-@dau.MaSP">@dau.TenSP</h2>
+            @if (Model.LaTrangChu) { <h3 id="@(k)sp-@dau.MaSP"><a href="/sanpham/@dau.MaSP">@dau.TenSP</a></h3> } else { <h2 id="@(k)sp-@dau.MaSP"><a href="/sanpham/@dau.MaSP">@dau.TenSP</a></h2> }
             <p class="gia">
                 <span class="@(sale is null ? null : "gia-sale")">@KhoangGia(sp.Min(b => b.GiaHienTai), sp.Max(b => b.GiaHienTai))</span>
                 @if (sale is not null)
@@ -112,9 +116,9 @@ else
                                     @foreach (var bt in mau)
                                     {
                                         var het = bt.SoLuongTon == 0;
-                                        <input type="radio" class="radio-an" name="maBT" id="bt-@bt.MaBT" value="@bt.MaBT"
+                                        <input type="radio" class="radio-an" name="maBT" id="@(k)bt-@bt.MaBT" value="@bt.MaBT"
                                                checked="@(bt == macDinh)" disabled="@het" required />
-                                        <label for="bt-@bt.MaBT" class="chip" title="@(het ? "Hết hàng" : bt.TinhTrang == "Sắp hết" ? $"Còn {bt.SoLuongTon}" : null)">
+                                        <label for="@(k)bt-@bt.MaBT" class="chip" title="@(het ? "Hết hàng" : bt.TinhTrang == "Sắp hết" ? $"Còn {bt.SoLuongTon}" : null)">
                                             @bt.TenKichCo
                                             @if (het) { <span class="an">, hết hàng</span> }
                                         </label>
@@ -126,8 +130,8 @@ else
                     @if (daDangNhap)
                     {
                         <div class="them">
-                            <label for="sl-@dau.MaSP" class="an">Số lượng</label>
-                            <input id="sl-@dau.MaSP" type="number" name="soLuong" value="1" min="1" class="sl" />
+                            <label for="@(k)sl-@dau.MaSP" class="an">Số lượng</label>
+                            <input id="@(k)sl-@dau.MaSP" type="number" name="soLuong" value="1" min="1" class="sl" />
                             <button type="submit">Mua ngay</button>
                         </div>
                     }
@@ -139,4 +143,26 @@ else
             }
         </article>
     }
-</div>
+}
+
+@if (Model.LaTrangChu)
+{
+    foreach (var khu in Model.DsKhu)
+    {
+        <section class="khu" aria-labelledby="khu-@khu.Tab">
+            <div class="khu-dau">
+                <h2 id="khu-@khu.Tab">@khu.TieuDe</h2>
+                <a asp-page="/Index" asp-route-tab="@khu.Tab">Xem tất cả<span class="an"> @khu.TieuDe</span></a>
+            </div>
+            <div class="luoi">
+                @foreach (var sp in khu.SanPham) { await TheSP(sp, khu.Tab + "-"); }
+            </div>
+        </section>
+    }
+}
+else
+{
+    <div class="luoi">
+        @foreach (var sp in Model.DsSanPham) { await TheSP(sp, ""); }
+    </div>
+}

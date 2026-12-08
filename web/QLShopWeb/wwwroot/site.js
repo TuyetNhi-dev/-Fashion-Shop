@@ -134,3 +134,21 @@ document.addEventListener('submit', async e => {
         veLaiGio().catch(() => { });
     }
 });
+
+// ---------- Trang chi tiết sản phẩm: đổi ảnh chính theo màu đang chọn ----------
+function doiAnhChinh(nguon) {
+    const anh = document.getElementById('anh-chinh');
+    if (!anh || !nguon.dataset.anh) return;
+    anh.src = nguon.dataset.anh;
+    anh.alt = nguon.dataset.alt;
+}
+document.addEventListener('click', e => {
+    const nut = e.target.closest('.nut-anh');
+    if (nut) doiAnhChinh(nut);
+});
+document.addEventListener('change', e => {
+    if (!e.target.matches('.ct-form input[name="maBT"]')) return;
+    doiAnhChinh(e.target);
+    const tt = document.getElementById('tinh-trang');
+    if (tt) tt.textContent = e.target.dataset.ton;
+});
