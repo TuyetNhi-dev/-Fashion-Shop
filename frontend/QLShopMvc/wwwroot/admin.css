@@ -48,7 +48,7 @@
 .qt-trong { text-align:center; color:var(--chu-phu); padding:2rem; margin:0; }
 
 /* ---- Nhãn trạng thái ---- */
-.qt-nhan { display:inline-block; padding:.15rem .65rem; border-radius:999px; font-size:.78rem; font-weight:600; }
+.qt-nhan { display:inline-block; white-space:nowrap; padding:.15rem .65rem; border-radius:999px; font-size:.78rem; font-weight:600; }
 .qt-nhan.ok { background:var(--ok-nen); color:var(--ok); } .qt-nhan.loi { background:var(--loi-nen); color:var(--loi); }
 .qt-nhan.cho { background:var(--cho-nen); color:var(--cho); } .qt-nhan.xam { background:#eee; color:#444; }
 

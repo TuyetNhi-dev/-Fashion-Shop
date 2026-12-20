@@ -14,7 +14,7 @@ async function goiApi(method, url, body) {
         headers: body ? { 'Content-Type': 'application/json' } : {},
         body: body ? JSON.stringify(body) : undefined
     });
-    if (r.status === 401) { location.href = '/DangNhap'; throw new Error('Chưa đăng nhập.'); }
+    if (r.status === 401) { location.href = '/Account/Login'; throw new Error('Chưa đăng nhập.'); }
     const data = r.status === 204 ? null : await r.json().catch(() => null);
     if (!r.ok) throw new Error(data?.loi ?? 'Có lỗi xảy ra, vui lòng thử lại.');
     return data;

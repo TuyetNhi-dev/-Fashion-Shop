@@ -55,3 +55,6 @@ input[type="number"], input:not([type]), input[type="email"], input[type="text"]
 .uudai { background: #fff; border-radius: .75rem; }
 .chan { margin-top: 3rem; }
 @media (max-width: 64rem) { .luoi { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dau .menu { gap: 0 1.25rem; } }
+
+/* thông báo nằm trên banner: banner không được đè lên */
+.thongbao ~ .hero { margin-top: 0; }

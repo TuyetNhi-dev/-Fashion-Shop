@@ -7,7 +7,13 @@ using QLShopWeb;
 
 var b = WebApplication.CreateBuilder(args);
 b.Services.AddControllersWithViews();
-b.Services.AddRazorPages();           // trang bán hàng kiểu cũ (Pages/), dùng chung đăng nhập Cookie
+b.Services.AddRazorPages();
+// JSON giữ nguyên tiếng Việt có dấu; khóa của bảng đọc từ CSDL viết camelCase (cho site.js)
+b.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All);
+    o.SerializerOptions.DictionaryKeyPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+});           // trang bán hàng kiểu cũ (Pages/), dùng chung đăng nhập Cookie
 b.Services.AddDistributedMemoryCache();
 b.Services.AddSession(o => { o.IdleTimeout = TimeSpan.FromHours(8); o.Cookie.HttpOnly = true; o.Cookie.IsEssential = true; });
 b.Services.AddSingleton(new Db(b.Configuration.GetConnectionString("QLShop")
@@ -56,5 +62,6 @@ app.Use(async (ctx, next) =>
 });
 app.UseAuthorization();
 app.MapRazorPages();
+app.MapApi();   // /api/giohang... cho site.js (thêm giỏ, sửa giỏ, thanh toán)
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 app.Run();
