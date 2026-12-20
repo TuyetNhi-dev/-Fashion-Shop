@@ -1,0 +1,62 @@
+@model BangVM
+@{
+  Layout = "_AdminLayout"; ViewData["Title"] = Model.TieuDe;
+  // nhãn cột tiếng Việt; cột lạ giữ nguyên tên
+  var nhan = new Dictionary<string, string> {
+    ["MaSP"]="Mã SP", ["TenSP"]="Sản phẩm", ["MaDM"]="Mã DM", ["MaTH"]="Mã TH", ["ChatLieu"]="Chất liệu", ["DoiTuong"]="Đối tượng", ["MoTa"]="Mô tả", ["NgayTao"]="Ngày tạo",
+    ["MaBT"]="Mã BT", ["MaMau"]="Mã màu", ["MaKichCo"]="Mã cỡ", ["SKU"]="SKU", ["GiaBan"]="Giá bán", ["SoLuongTon"]="Tồn", ["TonToiThieu"]="Tồn tối thiểu", ["TenMau"]="Màu", ["TenKichCo"]="Size", ["TinhTrang"]="Tình trạng",
+    ["TrangThai"]="Trạng thái", ["MaKM"]="Mã KM", ["MaCode"]="Mã code", ["TenKM"]="Tên khuyến mãi", ["LoaiGiam"]="Loại giảm", ["GiaTriGiam"]="Giá trị giảm", ["DonToiThieu"]="Đơn tối thiểu", ["GiamToiDa"]="Giảm tối đa",
+    ["NgayBatDau"]="Bắt đầu", ["NgayKetThuc"]="Kết thúc", ["SoLuotToiDa"]="Lượt tối đa", ["SoLuotDaDung"]="Đã dùng", ["MaCoupon"]="Mã", ["MaKH"]="Mã KH", ["NgayPhat"]="Ngày phát", ["MaHD"]="Hóa đơn", ["NgaySuDung"]="Ngày dùng",
+    ["MaHang"]="Mã hạng", ["TenHang"]="Hạng", ["ChiTieuToiThieu"]="Chi tiêu tối thiểu", ["TyLeGiam"]="Giảm (%)", ["HoTen"]="Họ tên", ["SoDienThoai"]="Số điện thoại", ["Email"]="Email", ["DiaChi"]="Địa chỉ", ["MaSoThue"]="Mã số thuế",
+    ["DiemTichLuy"]="Điểm", ["TongChiTieu"]="Tổng chi tiêu", ["NgayLap"]="Ngày lập", ["KenhBan"]="Kênh", ["TongTienHang"]="Tiền hàng", ["ThanhTien"]="Thành tiền", ["PhuongThuc"]="Thanh toán",
+    ["MaNV"]="Mã NV", ["TenDangNhap"]="Tên đăng nhập", ["MaVaiTro"]="Mã VT", ["TenVaiTro"]="Vai trò", ["MaNCC"]="Mã NCC", ["TenNCC"]="Nhà cung cấp",
+    ["MaPKK"]="Mã phiếu", ["NgayKiemKe"]="Ngày kiểm", ["NgayChot"]="Ngày chốt", ["GhiChu"]="Ghi chú", ["TenNV"]="Nhân viên", ["SoDong"]="Số dòng", ["TongChenhLech"]="Chênh lệch",
+    ["Nam"]="Năm", ["Thang"]="Tháng", ["SoHoaDon"]="Số hóa đơn", ["DoanhThuBan"]="Doanh thu bán", ["TienHoan"]="Tiền hoàn", ["DoanhThuThuan"]="Doanh thu thuần",
+    ["Loai"]="Loại", ["DinhDanh"]="Định danh", ["Ngay"]="Ngày" };
+  var trangThai = new Dictionary<string, (string Ten, string Mau)> {
+    ["HOANTHANH"]=("Hoàn thành","ok"), ["DAHUY"]=("Đã hủy","loi"), ["DANGKIEM"]=("Đang kiểm","cho"), ["DACHOT"]=("Đã chốt","ok"),
+    ["DADATHANG"]=("Đã đặt","ok"), ["DANGGIAO"]=("Đang giao","cho"), ["CHOXACNHAN"]=("Chờ xác nhận","cho"),
+    ["TAIQUAY"]=("Tại quầy","xam"), ["ONLINE"]=("Online","xam"), ["TIENMAT"]=("Tiền mặt","xam"), ["CHUYENKHOAN"]=("Chuyển khoản","xam"),
+    ["THE"]=("Thẻ","xam"), ["VIDIENTU"]=("Ví điện tử","xam"), ["PHANTRAM"]=("Phần trăm","xam"), ["SOTIEN"]=("Số tiền","xam") };
+  string Nh(string c) => nhan.TryGetValue(c, out var n) ? n : c;
+  bool LaTien(string c, object? v) => v is decimal && (c.Contains("Gia") || c.Contains("Tien") || c.Contains("Thu") || c.Contains("Chi") || c.Contains("Don") || c.Contains("Giam") && c != "TyLeGiam");
+}
+@if (Model.GhiChu is not null) { <p class="qt-ghichu">@Model.GhiChu</p> }
+<div class="qt-the">
+  <div class="qt-thanh">
+    <input class="qt-loc" placeholder="Lọc nhanh trong bảng..." oninput="locBang(this.value)" @(Model.Dong.Count == 0 ? "hidden" : null) />
+    <span class="qt-dem">@Model.Dong.Count dòng</span>
+    @if (Model.Bang is not null) { <a class="qt-nut qt-nut-chinh" href="/Admin/Them?bang=@Model.Bang">+ Thêm mới</a> }
+  </div>
+  @if (Model.Dong.Count == 0) { <p class="qt-trong">Chưa có dữ liệu.</p> }
+  else
+  {
+    <div class="qt-cuon"><table class="qt-bang" id="bang">
+      <thead><tr>@foreach (var c in Model.Dong[0].Keys) { <th class="@(Model.Dong[0][c] is decimal or int or long ? "so" : null)">@Nh(c)</th> }@if (Model.Bang is not null) { <th></th> }</tr></thead>
+      <tbody>
+      @foreach (var d in Model.Dong)
+      {
+        <tr>
+        @foreach (var kv in d)
+        {
+          var v = kv.Value;
+          if (v is bool b) { <td><span class="qt-nhan @(b ? "ok" : "xam")">@(b ? "Đang dùng" : "Ngừng")</span></td> }
+          else if (v is string s && trangThai.TryGetValue(s, out var tt)) { <td><span class="qt-nhan @tt.Mau">@tt.Ten</span></td> }
+          else if (v is DateTime t) { <td class="ngay">@t.ToString("dd/MM/yyyy HH:mm")</td> }
+          else if (v is decimal n) { <td class="so">@n.ToString(LaTien(kv.Key, v) ? "N0" : "0.##")</td> }
+          else if (v is int or long) { <td class="so">@v</td> }
+          else { <td>@v</td> }
+        }
+        @if (Model.Bang is not null)
+        {
+          <td class="hanhdong">
+            @if (Model.Bang != "Coupon") { <a class="qt-nut" href="/Admin/Sua?bang=@Model.Bang&id=@d[Model.Khoa!]">Sửa</a> }
+            <form method="post" action="/Admin/Xoa?bang=@Model.Bang&id=@d[Model.Khoa!]" onsubmit="return confirm('Xóa dòng này?')"><button class="qt-nut qt-nut-xoa">Xóa</button></form>
+          </td>
+        }
+        </tr>
+      }
+      </tbody></table></div>
+  }
+</div>
+<script>function locBang(v){v=v.toLowerCase();document.querySelectorAll('#bang tbody tr').forEach(t=>t.style.display=t.innerText.toLowerCase().includes(v)?'':'none')}</script>

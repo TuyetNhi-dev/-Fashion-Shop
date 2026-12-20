@@ -144,8 +144,8 @@ GO
 
 /* =====================================================================
    3. DỮ LIỆU MẪU (một transaction)
-   Phiếu 1 (thukho.nam): kiểm nhóm áo thun MaBT 1-6, khớp hết, đã chốt.
-   Phiếu 2 (thukho.chi): kiểm MaBT 33-35, đang kiểm: MaBT 33 thiếu 1,
+   Phiếu 1 (ThuKho1): kiểm nhóm áo thun MaBT 1-6, khớp hết, đã chốt.
+   Phiếu 2 (ThuKho2): kiểm MaBT 33-35, đang kiểm: MaBT 33 thiếu 1,
    MaBT 34 thừa 1, MaBT 35 khớp. Chưa chốt nên tồn chưa đổi.
    SoLuongHeThong lấy tồn lúc chạy file (đúng quy tắc của TR14).
    ===================================================================== */

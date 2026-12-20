@@ -11,7 +11,7 @@
      - PhieuThuChi chỉ ghi các khoản NGOÀI bán hàng và nhập hàng: thuê mặt bằng,
        lương, điện nước, quảng cáo, thanh lý, chuyển tiền giữa các quỹ...
      - Tiền bán hàng, tiền hoàn cho khách và tiền trả nhà cung cấp ĐÃ có ở
-       ThanhToan, PhieuDoiTra, ThanhToanNCC. Không ghi lại lần hai (sẽ dư thừa và
+       HoaDon, PhieuDoiTra, ThanhToanNCC. Không ghi lại lần hai (sẽ dư thừa và
        dễ lệch); view vw_SoQuy gộp 4 nguồn thành một sổ quỹ.
      - Tiền tự động vào QUỸ CHÍNH theo phương thức: TIENMAT -> quỹ tiền mặt chính,
        THE / CHUYENKHOAN / VIDIENTU -> tài khoản ngân hàng chính (LaQuyChinh = 1,
@@ -20,7 +20,7 @@
        (fn_SoDuQuy), xem được số dư tại một ngày bất kỳ.
 
    Quy ước của sổ quỹ (shortcut, ghi trong báo cáo)
-     - ThanhToan DAHOAN (hóa đơn đã hủy) không tính: bảng không lưu lúc hoàn tiền,
+     - Hóa đơn DAHUY không tính: hệ thống không lưu lúc hoàn tiền,
        nên coi như tiền chưa từng vào quỹ.
      - Tiền hoàn của phiếu TRA chi từ quỹ tiền mặt chính (PhieuDoiTra không có
        phương thức hoàn).
@@ -118,17 +118,18 @@ AS
     JOIN dbo.DanhMucThuChi AS dm ON dm.MaDMTC = p.MaDMTC
     WHERE p.TrangThai = 'HOPLE'
     UNION ALL
-    -- 2. Tiền khách trả (hóa đơn đã hủy -> DAHOAN, không tính)
-    SELECT q.MaQuy, tt.NgayThanhToan, 'BANHANG', CONCAT('HD', tt.MaHD),
-           CONCAT(N'Thu tiền hóa đơn ', tt.MaHD, N' (', tt.PhuongThuc, N')'), tt.SoTien, 0
-    FROM dbo.ThanhToan AS tt
-    JOIN dbo.QuyTien AS q ON q.LaQuyChinh = 1 AND q.LoaiQuy = IIF(tt.PhuongThuc = 'TIENMAT', 'TIENMAT', 'NGANHANG')
-    WHERE tt.TrangThai = 'THANHCONG'
+    -- 2. Tiền khách trả (hóa đơn đã hủy không tính; hóa đơn 0đ không có khoản thu)
+    SELECT q.MaQuy, hd.NgayLap, 'BANHANG', CONCAT('HD', hd.MaHD),
+           CONCAT(N'Thu tiền hóa đơn ', hd.MaHD, N' (', hd.PhuongThuc, N')'), hd.ThanhTien, 0
+    FROM dbo.HoaDon AS hd
+    JOIN dbo.QuyTien AS q ON q.LaQuyChinh = 1 AND q.LoaiQuy = IIF(hd.PhuongThuc = 'TIENMAT', 'TIENMAT', 'NGANHANG')
+    WHERE hd.TrangThai = 'HOANTHANH' AND hd.ThanhTien > 0
     UNION ALL
     -- 3. Hoàn tiền phiếu trả hàng: chi từ quỹ tiền mặt chính
     SELECT q.MaQuy, p.NgayDoiTra, 'HOANTIEN', CONCAT('PDT', p.MaPDT),
-           CONCAT(N'Hoàn tiền trả hàng, hóa đơn ', p.MaHD), 0, p.TongTienHoan
+           CONCAT(N'Hoàn tiền trả hàng, hóa đơn ', g.MaHD), 0, p.TongTienHoan
     FROM dbo.PhieuDoiTra AS p
+    JOIN dbo.GioHang AS g ON g.MaGH = p.MaGH
     JOIN dbo.QuyTien AS q ON q.LaQuyChinh = 1 AND q.LoaiQuy = 'TIENMAT'
     WHERE p.TongTienHoan > 0
     UNION ALL
@@ -288,9 +289,8 @@ INSERT @Ca (KiemTra, MongDoi, Lenh) VALUES
      N'INSERT dbo.QuyTien (TenQuy, LoaiQuy, NgayMo) VALUES (N''TK thử'', ''NGANHANG'', ''2026-12-01'');'),
     (N'V5: bán 1 hóa đơn chuyển khoản thì tiền tự vào tài khoản ngân hàng chính', 0,
      N'DECLARE @Truoc DECIMAL(14,0) = (SELECT SoDu FROM dbo.fn_SoDuQuy(''9999-12-31'') WHERE MaQuy = 2);
-       INSERT dbo.ThanhToan (MaHD, PhuongThuc, SoTien, MaGiaoDich, NgayThanhToan)
-       VALUES (1, ''CHUYENKHOAN'', 123000, ''ZZTEST-QUY'', ''2026-12-01'');
-       IF (SELECT SoDu FROM dbo.fn_SoDuQuy(''9999-12-31'') WHERE MaQuy = 2) <> @Truoc + 123000
+       UPDATE dbo.HoaDon SET PhuongThuc = ''CHUYENKHOAN'', MaGiaoDich = ''ZZTEST-QUY'' WHERE MaHD = 1;
+       IF (SELECT SoDu FROM dbo.fn_SoDuQuy(''9999-12-31'') WHERE MaQuy = 2) <> @Truoc + (SELECT ThanhTien FROM dbo.HoaDon WHERE MaHD = 1)
            THROW 50699, N''Tiền bán hàng không vào quỹ ngân hàng chính'', 1;');
 
 DECLARE @i INT = 1, @Lenh NVARCHAR(MAX), @So INT;
@@ -323,18 +323,18 @@ FROM (
     -- mỗi dòng nguồn vào sổ quỹ đúng một lần (không mất, không nhân đôi khi JOIN quỹ chính)
     SELECT 101, N'Số dòng sổ quỹ = số dòng của 4 nguồn',
            CAST((SELECT COUNT(*) FROM dbo.PhieuThuChi WHERE TrangThai = 'HOPLE')
-              + (SELECT COUNT(*) FROM dbo.ThanhToan WHERE TrangThai = 'THANHCONG')
+              + (SELECT COUNT(*) FROM dbo.HoaDon WHERE TrangThai = 'HOANTHANH' AND ThanhTien > 0)
               + (SELECT COUNT(*) FROM dbo.PhieuDoiTra WHERE TongTienHoan > 0)
               + (SELECT COUNT(*) FROM dbo.ThanhToanNCC WHERE TrangThai = 'HOPLE') AS NVARCHAR(20)),
            CAST((SELECT COUNT(*) FROM dbo.vw_SoQuy) AS NVARCHAR(20))
     UNION ALL
-    SELECT 102, N'Tổng thu bán hàng trong sổ quỹ = tổng ThanhToan thành công',
-           FORMAT((SELECT SUM(SoTien) FROM dbo.ThanhToan WHERE TrangThai = 'THANHCONG'), 'N0'),
+    SELECT 102, N'Tổng thu bán hàng trong sổ quỹ = tổng ThanhTien hóa đơn hoàn thành',
+           FORMAT((SELECT SUM(ThanhTien) FROM dbo.HoaDon WHERE TrangThai = 'HOANTHANH'), 'N0'),
            FORMAT((SELECT SUM(Thu) FROM dbo.vw_SoQuy WHERE Nguon = 'BANHANG'), 'N0')
     UNION ALL
     SELECT 103, N'Tổng số dư các quỹ = đầu kỳ + thu - chi (tính thẳng từ nguồn)',
            FORMAT((SELECT SUM(SoDuDauKy) FROM dbo.QuyTien)
-                + (SELECT ISNULL(SUM(SoTien), 0) FROM dbo.ThanhToan WHERE TrangThai = 'THANHCONG')
+                + (SELECT ISNULL(SUM(ThanhTien), 0) FROM dbo.HoaDon WHERE TrangThai = 'HOANTHANH')
                 - (SELECT ISNULL(SUM(TongTienHoan), 0) FROM dbo.PhieuDoiTra)
                 - (SELECT ISNULL(SUM(SoTien), 0) FROM dbo.ThanhToanNCC WHERE TrangThai = 'HOPLE')
                 + (SELECT ISNULL(SUM(IIF(dm.Loai = 'THU', p.SoTien, -p.SoTien)), 0)

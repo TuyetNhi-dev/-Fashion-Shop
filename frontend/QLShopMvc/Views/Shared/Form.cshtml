@@ -1,0 +1,19 @@
+@model FormVM
+@{ Layout = "_AdminLayout"; ViewData["Title"] = Model.TieuDe; }
+<div class="qt-the qt-form">
+  @if (Model.GhiChu is not null) { <p class="qt-ghichu">@Model.GhiChu</p> }
+  <form method="post" action="@Model.Action">
+    @foreach (var t in Model.Truongs)
+    {
+      <div class="qt-truong"><label for="@t.Ten">@t.Nhan</label>
+      @if (t.Loai == "select")
+      {
+        <select id="@t.Ten" name="@t.Ten">@foreach (var o in (t.Goi ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)) { var kv = o.Split('=', 2); <option value="@kv[0]" selected="@(kv[0] == t.Gt)">@kv[1]</option> }</select>
+      }
+      else if (t.Loai == "area") { <textarea id="@t.Ten" name="@t.Ten" rows="4" placeholder="@t.Goi">@t.Gt</textarea> }
+      else { <input id="@t.Ten" type="@t.Loai" name="@t.Ten" placeholder="@t.Goi" value="@t.Gt" step="any" /> }
+      </div>
+    }
+    <div class="qt-hang"><button class="qt-nut qt-nut-chinh">Lưu</button><a class="qt-nut" href="javascript:history.back()">Quay lại</a></div>
+  </form>
+</div>

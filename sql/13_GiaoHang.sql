@@ -18,7 +18,7 @@
      GIAOTHATBAI -> DANGGIAO (giao lại), DAHUY
      DAGIAO, DAHUY: trạng thái cuối
    Chuyển sang DAHUY thì hóa đơn bị hủy theo (TR7 hoàn tồn, điểm, chi tiêu,
-   lượt khuyến mãi, chuyển ThanhToan sang DAHOAN).
+   lượt khuyến mãi).
 
    PhiShip là tiền shop trả cho đơn vị vận chuyển, KHÔNG cộng vào HoaDon.ThanhTien
    (giữ nguyên số liệu hóa đơn của các file trước).
@@ -138,7 +138,7 @@ BEGIN
                      WHERE b.Tu = d.TrangThai AND b.Den = i.TrangThai))
         THROW 50303, N'Bước chuyển trạng thái giao hàng không được phép (chỉ đi tới, xem đầu file 13).', 1;
 
-    -- Hủy giao thì hủy hóa đơn: TR7 hoàn tồn, điểm, chi tiêu, lượt KM và ThanhToan
+    -- Hủy giao thì hủy hóa đơn: TR7 hoàn tồn, điểm, chi tiêu, lượt KM
     UPDATE hd SET TrangThai = 'DAHUY'
     FROM dbo.HoaDon AS hd
     JOIN inserted AS i ON i.MaHD = hd.MaHD
@@ -226,13 +226,12 @@ INSERT @Ca (KiemTra, MongDoi, Lenh) VALUES
      N'UPDATE g SET MaDVVC = x.MaDVVC, MaVanDon = x.MaVanDon
        FROM dbo.GiaoHang AS g CROSS JOIN (SELECT MaDVVC, MaVanDon FROM dbo.GiaoHang WHERE MaHD = 6) AS x
        WHERE g.MaHD = 22;'),
-    (N'TR12: giao thất bại rồi hủy (HĐ22) thì hóa đơn bị hủy, tồn MaBT 12 +1, ThanhToan DAHOAN', 0,
+    (N'TR12: giao thất bại rồi hủy (HĐ22) thì hóa đơn bị hủy, tồn MaBT 12 +1', 0,
      N'DECLARE @Ton INT = (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 12);
        UPDATE dbo.GiaoHang SET TrangThai = ''GIAOTHATBAI'', GhiChu = N''Sai địa chỉ'' WHERE MaHD = 22;
        UPDATE dbo.GiaoHang SET TrangThai = ''DAHUY'',       GhiChu = N''Hoàn về shop'' WHERE MaHD = 22;
        IF (SELECT TrangThai FROM dbo.HoaDon WHERE MaHD = 22) <> ''DAHUY''
           OR (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 12) <> @Ton + 1
-          OR EXISTS (SELECT 1 FROM dbo.ThanhToan WHERE MaHD = 22 AND TrangThai <> ''DAHOAN'')
            THROW 50399, N''Hủy giao hàng không hủy hóa đơn'', 1;'),
     (N'TR12: hóa đơn đã hủy thì giao hàng không đi tiếp được', 50304,
      N'UPDATE dbo.HoaDon SET TrangThai = ''DAHUY'' WHERE MaHD = 22;

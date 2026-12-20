@@ -1,0 +1,23 @@
+@model List<Dictionary<string, object?>>
+@{ Layout = "_AdminLayout"; ViewData["Title"] = "Bán hàng tại quầy"; }
+<form method="post" action="BanHang">
+  <div class="qt-the qt-luoi-nhap">
+    <div class="qt-truong"><label for="MaKH">Mã khách (trống = khách lẻ)</label><input id="MaKH" type="number" name="MaKH" /></div>
+    <div class="qt-truong"><label for="PhuongThuc">Phương thức thanh toán</label>
+      <select id="PhuongThuc" name="PhuongThuc">@foreach (var p in NghiepVu.DsPhuongThuc) { <option value="@p.Ma">@p.Ten</option> }</select></div>
+    <div class="qt-truong"><label for="MaCode">Mã khuyến mãi</label><input id="MaCode" name="MaCode" /></div>
+    <div class="qt-truong"><label for="DiemSuDung">Điểm sử dụng</label><input id="DiemSuDung" type="number" name="DiemSuDung" value="0" min="0" /></div>
+    <div class="qt-truong"><button class="qt-nut qt-nut-chinh">Lập hóa đơn</button></div>
+  </div>
+  <div class="qt-the" style="margin-top:1.25rem">
+    <div class="qt-thanh"><input class="qt-loc" placeholder="Lọc theo tên / SKU..." oninput="loc(this.value)" /><span class="qt-dem">Điền số lượng ở món cần bán</span></div>
+    <div class="qt-cuon"><table class="qt-bang" id="ds"><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Màu</th><th>Size</th><th class="so">Giá</th><th class="so">Tồn</th><th style="width:7rem">Số lượng</th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+      <tr><td>@r["SKU"]</td><td>@r["TenSP"]</td><td>@r["TenMau"]</td><td>@r["TenKichCo"]</td><td class="so">@(((decimal)r["GiaBan"]!).ToString("N0"))</td><td class="so">@r["SoLuongTon"]</td>
+        <td><input class="qt-in" type="number" min="0" name="sl_@r["MaBT"]" /></td></tr>
+    }
+    </tbody></table></div>
+  </div>
+</form>
+<script>function loc(v){v=v.toLowerCase();document.querySelectorAll('#ds tbody tr').forEach(t=>t.style.display=t.innerText.toLowerCase().includes(v)?'':'none')}</script>

@@ -1,0 +1,57 @@
+/* Giao diện kiểu cửa hàng thời trang hiện đại: nền xám nhạt, thẻ trắng bo tròn, nút viên thuốc.
+   Chồng lên site.css (nạp sau), chỉ đổi kiểu dáng, không đổi bố cục trang. */
+:root { --nen: #f5f5f5; --xanh-nhan: #7ac943; }
+body { background: var(--nen); }
+main { max-width: 90rem; }
+
+/* ---- Đầu trang: logo trái, menu giữa, tiện ích phải ---- */
+.dau { box-shadow: 0 1px 6px rgba(0,0,0,.06); border-bottom: 0; }
+.dau-trong { max-width: 90rem; grid-template-columns: auto 1fr auto; gap: 1rem 2rem; padding: .75rem 1.5rem; }
+.dau .logo { font-size: 1.5rem; letter-spacing: .1em; }
+.dau .menu { justify-content: center; gap: 0 3rem; }
+.dau nav a, .dau nav button.link { text-transform: none; letter-spacing: 0; font-size: 1.0625rem; font-weight: 500; border-bottom: 0; }
+.dau nav a[aria-current="page"] { font-weight: 700; }
+.dau nav a:hover { color: var(--chu-phu); }
+.dau nav a.menu-sale { color: #e8546b; }
+.co-con { position: relative; }
+.co-con > a::after { content: "▾"; margin-left: .35rem; font-size: .75rem; }
+.con { display: none; position: absolute; top: 100%; left: 0; min-width: 15rem; background: #fff; border-radius: .5rem;
+       box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: .25rem 0; z-index: 10; }
+.co-con:hover .con, .co-con:focus-within .con { display: block; }
+.dau nav .con a { display: block; padding: .75rem 1.25rem; font-size: .875rem; text-transform: uppercase; letter-spacing: .02em;
+                  border-bottom: 1px solid var(--vien); font-weight: 400; }
+.dau nav .con a:last-child { border-bottom: 0; }
+.dau nav .con a:hover { background: var(--nen); }
+.dau nav a.nut-vien { background: #333; color: #fff; border-radius: 999px; padding: .5rem 1.1rem; display: inline-flex; gap: .5rem; align-items: center; }
+.dau nav a.nut-vien:hover { background: #000; color: #fff; }
+
+/* ---- Nút và ô nhập ---- */
+button, .nut-chinh, .nut-hero { border-radius: 999px; text-transform: none; letter-spacing: 0; font-size: 1rem; font-weight: 600; }
+.nut-hero { padding: .9rem 2.5rem; }
+input[type="number"], input:not([type]), input[type="email"], input[type="text"], input[type="password"] { border-radius: .5rem; }
+.bieumau, .o-nho form { background: #fff; }
+
+/* ---- Tiêu đề khu và "Xem tất cả" ---- */
+.khu { background: transparent; }
+.khu-dau { border-bottom: 0; }
+.khu-dau h2 { font-size: 2rem; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.khu-dau a { border: 1px solid var(--chu); border-radius: 999px; padding: .5rem 1.5rem; text-decoration: none; text-transform: none;
+             letter-spacing: 0; font-size: .9375rem; background: #fff; }
+.khu-dau a:hover { background: var(--chu); color: #fff; }
+.tieude-trang, .tabs a { text-transform: none; letter-spacing: 0; }
+
+/* ---- Thẻ sản phẩm ---- */
+.luoi { gap: 1.5rem; }
+.the { background: #fff; border-radius: 1.25rem; padding: 1rem; box-shadow: 0 1px 4px rgba(0,0,0,.05); gap: .35rem; }
+.khung-anh { border-radius: 1rem; }
+.the .nhom { display: none; }
+.the h2, .the h3 { font-size: 1rem; font-weight: 400; min-height: 3rem; }
+.the .gia { font-size: 1.125rem; font-weight: 700; }
+.nhan-sale, .nhan-best, .nhan-het { border-radius: .375rem; }
+.nhan-best { background: var(--xanh-nhan); color: #fff; }
+.chip { border-radius: 999px; }
+.the .them button, .the form > button, .the .nut-chinh.rong { width: 100%; padding: .85rem 1rem; }
+.loc a { border-radius: 999px; background: #fff; }
+.uudai { background: #fff; border-radius: .75rem; }
+.chan { margin-top: 3rem; }
+@media (max-width: 64rem) { .luoi { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dau .menu { gap: 0 1.25rem; } }

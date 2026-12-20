@@ -217,7 +217,7 @@ GO
 /* =====================================================================
    TR5. trg_CTDoiTra_XuLy: CT_DoiTra AFTER INSERT
    Kiểm tra (chốt chặn ở mức dữ liệu, kể cả khi không đi qua sp_DoiTraHang):
-     - hóa đơn gốc chưa hủy                                       (50108)
+     - hóa đơn gốc (GioHang.MaHD của phiếu) chưa hủy                (50108)
      - QT14 hàng trả có trong hóa đơn gốc                          (50104)
      - QT15 phiếu DOI có MaBTDoi cùng sản phẩm, phiếu TRA không có (50107)
      - QT14 tổng số lượng đổi trả của (hóa đơn, biến thể) qua MỌI phiếu,
@@ -246,7 +246,8 @@ BEGIN
     SELECT TOP (1) @MaHDLoi = hd.MaHD
     FROM inserted AS i
     JOIN dbo.PhieuDoiTra AS p  ON p.MaPDT = i.MaPDT
-    JOIN dbo.HoaDon      AS hd ON hd.MaHD = p.MaHD
+    JOIN dbo.GioHang     AS g  ON g.MaGH  = p.MaGH
+    JOIN dbo.HoaDon      AS hd ON hd.MaHD = g.MaHD
     WHERE hd.TrangThai = 'DAHUY'
     ORDER BY hd.MaHD;
     IF @MaHDLoi IS NOT NULL
@@ -256,10 +257,11 @@ BEGIN
     END
 
     -- QT14: hàng trả phải có trong hóa đơn gốc
-    SELECT TOP (1) @MaBTLoi = i.MaBT, @MaHDLoi = p.MaHD
+    SELECT TOP (1) @MaBTLoi = i.MaBT, @MaHDLoi = g.MaHD
     FROM inserted AS i
     JOIN dbo.PhieuDoiTra AS p ON p.MaPDT = i.MaPDT
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.CT_HoaDon AS ct WHERE ct.MaHD = p.MaHD AND ct.MaBT = i.MaBT)
+    JOIN dbo.GioHang     AS g ON g.MaGH  = p.MaGH
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.CT_HoaDon AS ct WHERE ct.MaHD = g.MaHD AND ct.MaBT = i.MaBT)
     ORDER BY i.MaPDT, i.MaBT;
     IF @MaBTLoi IS NOT NULL
     BEGIN
@@ -285,15 +287,17 @@ BEGIN
 
     -- QT14: tổng đã đổi trả (mọi phiếu của hóa đơn) <= số đã mua
     SELECT TOP (1) @SKULoi = bt.SKU, @MaHDLoi = c.MaHD, @DaMua = ct.SoLuong, @TongDoiTra = k.TongDoiTra
-    FROM (SELECT DISTINCT p.MaHD, i.MaBT
+    FROM (SELECT DISTINCT g.MaHD, i.MaBT
           FROM inserted AS i
-          JOIN dbo.PhieuDoiTra AS p ON p.MaPDT = i.MaPDT) AS c
+          JOIN dbo.PhieuDoiTra AS p ON p.MaPDT = i.MaPDT
+          JOIN dbo.GioHang     AS g ON g.MaGH  = p.MaGH) AS c
     JOIN dbo.CT_HoaDon AS ct ON ct.MaHD = c.MaHD AND ct.MaBT = c.MaBT
     JOIN dbo.BienThe   AS bt ON bt.MaBT = c.MaBT
     CROSS APPLY (SELECT SUM(dt.SoLuong) AS TongDoiTra
                  FROM dbo.CT_DoiTra   AS dt
                  JOIN dbo.PhieuDoiTra AS p2 ON p2.MaPDT = dt.MaPDT
-                 WHERE p2.MaHD = c.MaHD AND dt.MaBT = c.MaBT) AS k
+                 JOIN dbo.GioHang     AS g2 ON g2.MaGH  = p2.MaGH
+                 WHERE g2.MaHD = c.MaHD AND dt.MaBT = c.MaBT) AS k
     WHERE k.TongDoiTra > ct.SoLuong
     ORDER BY c.MaHD, c.MaBT;
     IF @SKULoi IS NOT NULL
@@ -363,7 +367,7 @@ GO
           - hoàn tồn kho theo CT_HoaDon
           - khách: + điểm đã dùng, - điểm đã tích, - chi tiêu (không để âm nếu
             khách đã tiêu điểm của hóa đơn này); TR4 xét lại hạng
-          - ThanhToan THANHCONG -> DAHOAN
+          - khoản thanh toán trên hóa đơn coi như đã hoàn (không có cột riêng)
           - KhuyenMai: trả lại lượt dùng
         Hóa đơn đã có phiếu đổi trả thì không hủy được (50111), kể cả khi
         UPDATE trực tiếp không qua sp_HuyHoaDon.
@@ -410,7 +414,7 @@ BEGIN
 
     SELECT TOP (1) @MaHDLoi = h.MaHD
     FROM @Huy AS h
-    WHERE EXISTS (SELECT 1 FROM dbo.PhieuDoiTra AS p WHERE p.MaHD = h.MaHD)
+    WHERE EXISTS (SELECT 1 FROM dbo.PhieuDoiTra AS p JOIN dbo.GioHang AS g ON g.MaGH = p.MaGH WHERE g.MaHD = h.MaHD)
     ORDER BY h.MaHD;
     IF @MaHDLoi IS NOT NULL
     BEGIN
@@ -438,13 +442,6 @@ BEGIN
           FROM @Huy
           WHERE MaKH IS NOT NULL
           GROUP BY MaKH) AS c ON c.MaKH = kh.MaKH;
-
-    -- Thanh toán đã hoàn
-    UPDATE tt
-    SET TrangThai = 'DAHOAN'
-    FROM dbo.ThanhToan AS tt
-    JOIN @Huy AS h ON h.MaHD = tt.MaHD
-    WHERE tt.TrangThai = 'THANHCONG';
 
     -- Trả lại lượt khuyến mãi
     UPDATE km
@@ -495,7 +492,7 @@ GO
                                               điểm 116 - 32 = 84                   (TR5, TR4)
      DOI HĐ1 M×1 sang L                    -> tồn M 9, L 3; TongTienHoan 0           (TR5)
      Hủy HĐ2                               -> tồn M 10, L 4; điểm 84 + 10 - 61 = 33;
-                                              chi tiêu 329.000; KM còn 0 lượt; ThanhToan DAHOAN (TR7)
+                                              chi tiêu 329.000; KM còn 0 lượt; HĐ2 DAHUY (TR7)
      Đối chiếu tồn = nhập - bán + hàng trả về - hàng đổi ra: 0 dòng lệch
      DELETE nhân viên                      -> vẫn còn, TrangThai = 0                 (TR8)
    ===================================================================== */
@@ -555,8 +552,11 @@ BEGIN
 
         /* ---------- TR1, TR4: bán hàng ---------- */
         INSERT @Ban (MaBT, SoLuong) VALUES (@M, 2);
-        EXEC dbo.sp_BanHang @MaNV = @NV, @MaKH = @KH, @DanhSach = @Ban,
+        -- HĐ1 là đơn online có giỏ: phiếu đổi trả bên dưới phải thuộc một giỏ hàng
+        EXEC dbo.sp_BanHang @MaKH = @KH, @DanhSach = @Ban, @KenhBan = 'ONLINE',
                             @NgayLap = '2026-06-15T10:00:00', @MaHD = @HD1 OUTPUT;
+        INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
+        VALUES (@KH, '2026-06-15T09:50:00', '2026-06-15T10:00:00', 'DADATHANG', @HD1);
         INSERT @Ca (TenCa, ThucTe, MongDoi) VALUES
             (N'TR1 tồn M sau HĐ1 (bán 2)',           (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = @M), 8),
             (N'HĐ1 ThanhTien (hạng Thường 0%)',      (SELECT ThanhTien FROM dbo.HoaDon WHERE MaHD = @HD1), 658000);
@@ -610,7 +610,7 @@ BEGIN
             (N'TR7 điểm: 84 + 10 - 61',              (SELECT DiemTichLuy FROM dbo.KhachHang WHERE MaKH = @KH), 33),
             (N'TR7 chi tiêu: 947.000 - 618.000',     (SELECT TongChiTieu FROM dbo.KhachHang WHERE MaKH = @KH), 329000),
             (N'TR7 trả lại lượt KM',                 (SELECT SoLuotDaDung FROM dbo.KhuyenMai WHERE MaCode = 'ZZTEST_KM'), 0),
-            (N'TR7 số dòng ThanhToan DAHOAN của HĐ2',(SELECT COUNT(*) FROM dbo.ThanhToan WHERE MaHD = @HD2 AND TrangThai = 'DAHOAN'), 1);
+            (N'TR7 HĐ2 chuyển DAHUY',                (SELECT COUNT(*) FROM dbo.HoaDon WHERE MaHD = @HD2 AND TrangThai = 'DAHUY'), 1);
 
         /* ---------- Đối chiếu tồn kho (mục 2.4) ---------- */
         INSERT @Ca (TenCa, ThucTe, MongDoi)

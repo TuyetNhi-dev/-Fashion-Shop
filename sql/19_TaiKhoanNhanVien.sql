@@ -7,7 +7,7 @@
    Đăng nhập bằng NhanVien.TenDangNhap. Nhân viên đã nghỉ (TrangThai = 0) không
    đăng nhập được (website kiểm tra). Quyền theo NhanVien.MaVaiTro, khớp ma trận file 09.
 
-   MẬT KHẨU MẶC ĐỊNH CỦA MỌI NHÂN VIÊN MẪU: NhanVien@2026
+   MẬT KHẨU NHÂN VIÊN MẪU = TÊN ĐĂNG NHẬP + 123 (ví dụ Admin / Admin123, ThuNgan1 / ThuNgan1123)
    (chỉ để chấm đồ án; đăng nhập xong đổi qua API /api/admin/doimatkhau hoặc nút
     "Đổi mật khẩu" trên trang quản trị). Chuỗi dưới đây là chuỗi băm, không phải mật khẩu.
    ===================================================================== */
@@ -35,18 +35,18 @@ GO
 INSERT dbo.TaiKhoanNhanVien (MaNV, MatKhauHash)
 SELECT v.MaNV, v.MatKhauHash
 FROM (VALUES
-(1, 'PBKDF2$100000$CDGAAe7/XUI6KYeJ6FZw3A==$qO+eEQ6Taz5e0lsIbr3Q6fXnKtK4o2JkT/f1n8edr+A='),
-(2, 'PBKDF2$100000$bzhX1XRKRSK2S1iCeyhA3A==$09lbBTZvS8KatRcVbNoJEvYqoaqPrxDgnjGYEPLT6cg='),
-(3, 'PBKDF2$100000$tniJdrzWONumKVmI+t5brw==$+Amk5/3F63p8ayF8vCdyjn8xt+BAgPRDUphSJnSA0Ig='),
-(4, 'PBKDF2$100000$UvRWghdMfCFHw7EtGNLPKg==$Si1GOCsSTLec5ZzaKEwbabgPYGiLaUFJXeml1+QWyYM='),
-(5, 'PBKDF2$100000$U0R6MM7c3zZL4CsAY6lzWg==$W94O1C5xeG4CA6NIB9DRXw4OcPK6WhSKbbA5O5MuCpo='),
-(6, 'PBKDF2$100000$6dopwQVIsEtZnzWk7dE2JA==$xp6Rk89xsZg9b2Y9XBger2/E2EA8ZUVdmKP3sQ5ZJi8='),
-(7, 'PBKDF2$100000$NpuMmRxEvAjZpUhmo5uEJw==$yHAw5N/cE2dXegMMUB4VpvdhXAy+ammBNV47NAbbeKc='),
-(8, 'PBKDF2$100000$c8cyYvLuIOKZnUvonpVvag==$iFh+6n327hCTPyifQH3yogZaEOKyLkToeM1Ye09lPLk='),
-(9, 'PBKDF2$100000$1RlfK0EpGVIRMw+kwQwjbg==$yXbg6ou7PCNxBBPOXEMcUtaxciDY6nRjdwfJos4AYzk='),
-(10, 'PBKDF2$100000$Ocn4TUBsM0wYlP7afD/XWA==$UcppSXkYUOKnLdLfyonQjUzgwpN3EMeZLP1k7ZXI3A8='),
-(11, 'PBKDF2$100000$dY5Oyu/FevfQ6/2eanIe3g==$qziU6bxS8vJZIat0AuMsRYjlFoKLqMpUYLYBGcqB4lo='),
-(12, 'PBKDF2$100000$KWskdQ0SIpqBgNbKU/1lKg==$XMGMqyMKG0EVxDVsgsu+pLloAeRyFxQ/VtccxuyEN2I=')
+(1, 'PBKDF2$100000$cQEs0fc7OdMYNuN7ISqRlA==$PCNKeNyRiB7SNRn5yXxw7e3FdRmRW5MZVgDgjmG8K3g='),
+(2, 'PBKDF2$100000$wCYQRfvgTJbnEq3rI0rzwA==$y6oI3ncB+frmUV2Oj99A/UOPqWi0fKtYByY/+gSMs6U='),
+(3, 'PBKDF2$100000$5+6UENAZUCiI30OzJAxWGQ==$fDab8yfZwc+RpFilTng94qs5NJ2loxN/eowoMrEgPq4='),
+(4, 'PBKDF2$100000$wS61p8X4wWSqqvRU085oig==$t/MLhuxykO6Am16F1RvpZOkiPbw7n3BaevxHn9p8axU='),
+(5, 'PBKDF2$100000$8qs0pHpWWaeQoxmux13Q5g==$aeiGig+cpqhhUDP8Arnew9xnYhhpZBsUsi5PL1IVp1Q='),
+(6, 'PBKDF2$100000$xBL1MCc9RcE39H8qmFbiEA==$ODn4nlfpzckoRx704VO0x4qcrvZHqAVT7gQPGPHsKDY='),
+(7, 'PBKDF2$100000$yrwr1Qshzp6BHPKydYdYBQ==$utfku/5Fvcnzqow7ryh7hGIkDXjoK2ZQOMvML+xghUI='),
+(8, 'PBKDF2$100000$j/Q3Lt+WBpmyEl8OfcWX0g==$Mtfiyfz+qLw5O0rNhMssy6wmzlbh6BXlXfogUrwb1p0='),
+(9, 'PBKDF2$100000$UYmJnQV2ZoyzrRJ6R1Y8Fw==$MChEVyWzDFFlvF8P4aC/HoMd+vyuoiorx9JvZ7plnPo='),
+(10, 'PBKDF2$100000$VFhdznL6xedoZGogaVwpzA==$Z10gEFkc9c2xxqSfYx4VBWxHGUGvqy02ZLWiDd5KgNo='),
+(11, 'PBKDF2$100000$5+cdyL/mkKuZ+xAtWbwe1A==$x7L3G65Cx1rBwRAqu/yBAjFt4CmAg/AG8PJ/VNQbj1E='),
+(12, 'PBKDF2$100000$EDHYOXk8imNBNmv/Z9XYGg==$rvpuqJGyPw6oa6v618D71wAIjgRfvW5j0qv6WmQUnZk=')
 ) AS v (MaNV, MatKhauHash)
 WHERE EXISTS (SELECT 1 FROM dbo.NhanVien nv WHERE nv.MaNV = v.MaNV);
 GO

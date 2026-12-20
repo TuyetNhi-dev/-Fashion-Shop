@@ -1,6 +1,6 @@
 ﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
-   File 01: Tạo CSDL QLShopThoiTrang và 22 bảng
+   File 01: Tạo CSDL QLShopThoiTrang và 21 bảng
             (PK, FK, CHECK, UNIQUE, DEFAULT, filtered unique index)
    Chạy lại được nhiều lần: nếu CSDL đã có thì DROP rồi tạo lại.
    Quy ước tên ràng buộc: PK_, FK_, CK_, UQ_, DF_ (+ IX_ ở file 08).
@@ -286,7 +286,7 @@ CREATE TABLE dbo.KhuyenMai (
 GO
 
 /* =====================================================================
-   7. BÁN HÀNG: HoaDon, CT_HoaDon, ThanhToan
+   7. BÁN HÀNG: HoaDon (đã gồm thông tin thanh toán), CT_HoaDon
    ===================================================================== */
 CREATE TABLE dbo.HoaDon (
     MaHD          INT IDENTITY(1,1) NOT NULL,
@@ -303,12 +303,19 @@ CREATE TABLE dbo.HoaDon (
     -- QT8: Tổng tiền hàng - giảm KM - giảm hạng - điểm (1 điểm = 1.000đ)
     ThanhTien     AS CAST(TongTienHang - GiamGiaKM - GiamGiaTV - DiemSuDung * CAST(1000 AS DECIMAL(14,0)) AS DECIMAL(14,0)) PERSISTED,
     TrangThai     VARCHAR(10)       NOT NULL CONSTRAINT DF_HoaDon_TrangThai DEFAULT ('HOANTHANH'),
+    -- Thanh toán nằm ngay trên hóa đơn: một hóa đơn trả bằng một phương thức, số tiền = ThanhTien,
+    -- thời điểm = NgayLap, hóa đơn DAHUY thì khoản thanh toán coi như đã hoàn
+    PhuongThuc    VARCHAR(15)       NOT NULL CONSTRAINT DF_HoaDon_PhuongThuc DEFAULT ('TIENMAT'),  -- TIENMAT | THE | CHUYENKHOAN | VIDIENTU
+    MaGiaoDich    VARCHAR(50)       NULL,  -- mã của ngân hàng/ví; tiền mặt không có
     CONSTRAINT PK_HoaDon PRIMARY KEY (MaHD),
     CONSTRAINT FK_HoaDon_KhachHang FOREIGN KEY (MaKH) REFERENCES dbo.KhachHang (MaKH),
     CONSTRAINT FK_HoaDon_NhanVien FOREIGN KEY (MaNV) REFERENCES dbo.NhanVien (MaNV),
     CONSTRAINT FK_HoaDon_KhuyenMai FOREIGN KEY (MaKM) REFERENCES dbo.KhuyenMai (MaKM),
     CONSTRAINT CK_HoaDon_KenhBan CHECK (KenhBan IN ('TAIQUAY', 'ONLINE')),
     CONSTRAINT CK_HoaDon_TrangThai CHECK (TrangThai IN ('HOANTHANH', 'DAHUY')),
+    CONSTRAINT CK_HoaDon_PhuongThuc CHECK (PhuongThuc IN ('TIENMAT', 'THE', 'CHUYENKHOAN', 'VIDIENTU')),
+    -- Thẻ, chuyển khoản, ví điện tử bắt buộc có mã giao dịch; tiền mặt thì không có
+    CONSTRAINT CK_HoaDon_MaGiaoDich CHECK ((PhuongThuc = 'TIENMAT' AND MaGiaoDich IS NULL) OR (PhuongThuc <> 'TIENMAT' AND MaGiaoDich IS NOT NULL)),
     -- Mục 2.3: đơn tại quầy phải có thu ngân, đơn online phải có khách
     CONSTRAINT CK_HoaDon_TaiQuayCoThuNgan CHECK (KenhBan <> 'TAIQUAY' OR MaNV IS NOT NULL),
     CONSTRAINT CK_HoaDon_OnlineCoKhach CHECK (KenhBan <> 'ONLINE' OR MaKH IS NOT NULL),
@@ -337,26 +344,9 @@ CREATE TABLE dbo.CT_HoaDon (
 );
 GO
 
--- Mục 1.2 "Thanh toán lưu ở đâu?": 1 hóa đơn có thể có nhiều dòng thanh toán (1NF, mục 2.4)
-CREATE TABLE dbo.ThanhToan (
-    MaTT           INT IDENTITY(1,1) NOT NULL,
-    MaHD           INT               NOT NULL,
-    PhuongThuc     VARCHAR(15)       NOT NULL,  -- TIENMAT | THE | CHUYENKHOAN | VIDIENTU
-    SoTien         DECIMAL(14,0)     NOT NULL,
-    MaGiaoDich     VARCHAR(50)       NULL,      -- mã của ngân hàng/ví; tiền mặt không có
-    NgayThanhToan  DATETIME2(0)      NOT NULL CONSTRAINT DF_ThanhToan_NgayThanhToan DEFAULT (SYSDATETIME()),
-    TrangThai      VARCHAR(10)       NOT NULL CONSTRAINT DF_ThanhToan_TrangThai DEFAULT ('THANHCONG'),
-    CONSTRAINT PK_ThanhToan PRIMARY KEY (MaTT),
-    CONSTRAINT FK_ThanhToan_HoaDon FOREIGN KEY (MaHD) REFERENCES dbo.HoaDon (MaHD),
-    CONSTRAINT CK_ThanhToan_PhuongThuc CHECK (PhuongThuc IN ('TIENMAT', 'THE', 'CHUYENKHOAN', 'VIDIENTU')),
-    CONSTRAINT CK_ThanhToan_SoTien CHECK (SoTien > 0),
-    CONSTRAINT CK_ThanhToan_TrangThai CHECK (TrangThai IN ('THANHCONG', 'DAHOAN'))
-);
-GO
-
--- Mã giao dịch duy nhất khi có; nhiều dòng tiền mặt được để NULL
-CREATE UNIQUE NONCLUSTERED INDEX UQ_ThanhToan_MaGiaoDich
-    ON dbo.ThanhToan (MaGiaoDich) WHERE MaGiaoDich IS NOT NULL;
+-- Mã giao dịch duy nhất khi có; nhiều hóa đơn tiền mặt được để NULL
+CREATE UNIQUE NONCLUSTERED INDEX UQ_HoaDon_MaGiaoDich
+    ON dbo.HoaDon (MaGiaoDich) WHERE MaGiaoDich IS NOT NULL;
 GO
 
 /* =====================================================================
@@ -409,14 +399,14 @@ GO
    ===================================================================== */
 CREATE TABLE dbo.PhieuDoiTra (
     MaPDT         INT IDENTITY(1,1) NOT NULL,
-    MaHD          INT               NOT NULL,
+    MaGH          INT               NOT NULL,  -- phiếu thuộc giỏ hàng (đơn online) nào; hóa đơn gốc = GioHang.MaHD
     MaNV          INT               NOT NULL,
     NgayDoiTra    DATETIME2(0)      NOT NULL CONSTRAINT DF_PhieuDoiTra_NgayDoiTra DEFAULT (SYSDATETIME()),
     LoaiPhieu     VARCHAR(3)        NOT NULL,  -- QT15: DOI | QT16: TRA
     LyDo          NVARCHAR(200)     NULL,
     TongTienHoan  DECIMAL(14,0)     NOT NULL CONSTRAINT DF_PhieuDoiTra_TongTienHoan DEFAULT (0),  -- trigger TR5 tự tính
     CONSTRAINT PK_PhieuDoiTra PRIMARY KEY (MaPDT),
-    CONSTRAINT FK_PhieuDoiTra_HoaDon FOREIGN KEY (MaHD) REFERENCES dbo.HoaDon (MaHD),
+    CONSTRAINT FK_PhieuDoiTra_GioHang FOREIGN KEY (MaGH) REFERENCES dbo.GioHang (MaGH),
     CONSTRAINT FK_PhieuDoiTra_NhanVien FOREIGN KEY (MaNV) REFERENCES dbo.NhanVien (MaNV),
     CONSTRAINT CK_PhieuDoiTra_LoaiPhieu CHECK (LoaiPhieu IN ('DOI', 'TRA')),
     CONSTRAINT CK_PhieuDoiTra_TongTienHoan CHECK (TongTienHoan >= 0),
@@ -443,10 +433,10 @@ CREATE TABLE dbo.CT_DoiTra (
 GO
 
 /* =====================================================================
-   KIỂM TRA SAU KHI TẠO: phải đủ 22 bảng
+   KIỂM TRA SAU KHI TẠO: phải đủ 21 bảng
    ===================================================================== */
-IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0) <> 22
-    THROW 50000, N'Số bảng tạo ra khác 22, kiểm tra lại script.', 1;
+IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0) <> 21
+    THROW 50000, N'Số bảng tạo ra khác 21, kiểm tra lại script.', 1;
 
 SELECT t.name AS TenBang,
        (SELECT COUNT(*) FROM sys.columns c WHERE c.object_id = t.object_id) AS SoCot,

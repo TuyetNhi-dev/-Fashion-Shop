@@ -89,7 +89,7 @@ GO
 
 /* =====================================================================
    W3. sp_Web_DonHangCuaToi: hóa đơn của khách (cả tại quầy lẫn online), mới nhất trước
-   Không trả ThanhToan (r_WebApp bị DENY SELECT ThanhToan vì có mã giao dịch).
+   Không trả MaGiaoDich (r_WebApp bị DENY SELECT cột HoaDon.MaGiaoDich vì là mã giao dịch của mọi khách).
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_Web_DonHangCuaToi
     @MaKH INT

@@ -6,23 +6,26 @@
 ```
 .
 ├── BaoCao_ThietKe_CSDL.md      Báo cáo thiết kế CSDL (các mục được nhắc trong file SQL)
-├── ERD_QLShopThoiTrang.png     Sơ đồ ERD toàn bộ CSDL
+├── ERD_QLShopThoiTrang.png     ERD toàn hệ thống (N–N là hình thoi, không có bảng chi tiết)
 ├── hinh/                       Hình minh họa cho báo cáo
 │   ├── erd_*.png               ERD theo từng nhóm nghiệp vụ
 │   ├── class_*.png             Sơ đồ lớp
 │   ├── act_*.png               Sơ đồ hoạt động
 │   └── seq_*.png               Sơ đồ tuần tự
+├── QLShop.sln                  Solution gồm 2 project backend + frontend
 ├── sql/                        Script SQL, chạy theo thứ tự số
-└── web/
+├── backend/
+│   └── QLShopApi/              Thư viện C#: truy cập CSDL (tham số hóa), nghiệp vụ, băm mật khẩu
+└── frontend/
     ├── design/                 Ghi chú thiết kế giao diện (tokens, bố cục trang sản phẩm)
-    └── QLShopWeb/              Website ASP.NET Core (.NET 10)
+    └── QLShopMvc/              Website ASP.NET Core MVC (.NET 10): cổng khách hàng và cổng nhân viên; chạy kèm backend
 ```
 
 ### `sql/`
 
 | File | Nội dung |
 |------|----------|
-| `01_TaoCSDL_Bang.sql` | Tạo CSDL `QLShopThoiTrang` và 22 bảng |
+| `01_TaoCSDL_Bang.sql` | Tạo CSDL `QLShopThoiTrang` và 21 bảng |
 | `02_Function_View.sql` | 4 function, 4 view |
 | `03_StoredProcedure.sql` | Kiểu bảng (TVP) và 9 stored procedure |
 | `04_Trigger.sql` | 8 trigger |
@@ -46,29 +49,45 @@
 | `21_Web_ChinhSach.sql` | Quyền đọc cho trang chính sách khách hàng |
 | `22_AI_DuBao_GoiY.sql` | Dự báo số lượng bán (hồi quy tuyến tính) và gợi ý sản phẩm mua cùng (luật kết hợp) |
 
-### Dataset ảnh sản phẩm
+### `backend/QLShopApi/` (backend)
 
-Dataset Kaggle Fashion Product Images (Small) nằm trong `dataset/fashion-product-images-small/`. Mapping 26 ảnh cho 13 sản phẩm mẫu và hướng dẫn nối vào SQL/web được ghi tại `dataset/README.md`; chạy thêm `sql/24_AnhDatasetKaggle.sql` sau khi tạo schema và dữ liệu mẫu.
+| Thư mục | Nội dung |
+|---------|----------|
+| `DuLieu/` | Truy cập CSDL (`Db.cs`), model, nghiệp vụ gọi procedure |
+| `TienIch/` | Định dạng, băm mật khẩu, phiên đăng nhập |
 
-### `web/QLShopWeb/`
+### `frontend/QLShopMvc/` (frontend, project chạy)
 
 | Thư mục / file | Nội dung |
 |----------------|----------|
-| `Program.cs` | Khởi tạo ứng dụng, đăng ký trang và API |
-| `Api/` | REST API: `Api.cs` cho khách, `ApiQuanLy.cs` cho trang quản trị (kiểm tra quyền theo vai trò) |
-| `DuLieu/` | Truy cập CSDL (`Db.cs`), model, nghiệp vụ gọi procedure |
-| `Pages/` | Razor Pages: trang chủ, giỏ hàng, đơn hàng, đăng ký, đăng nhập, chính sách |
-| `TienIch/` | Định dạng, băm mật khẩu, phiên đăng nhập |
-| `wwwroot/` | CSS/JS của website, trang quản trị `quanly/`, tài liệu API `api.html` |
-| `appsettings.json` | Chuỗi kết nối `QLShop` (mặc định `localhost\SQLEXPRESS`, Windows Authentication) |
+| `Program.cs` | Khởi tạo ứng dụng, đăng nhập Cookie, chuyển hướng về cổng đăng nhập phù hợp |
+| `Controllers/` | Home, Account, Shop (khách hàng), Admin (nhân viên, phân quyền `[Authorize(Roles=...)]`) |
+| `Views/` | Giao diện Bootstrap 5 tiếng Việt: layout cho khách, layout quản trị có menu theo vai trò, trang 403 |
+| `appsettings.json` | Chuỗi kết nối `QLShop` (`Server=.`, Windows Authentication) |
+
+Frontend dùng lại lớp truy cập CSDL, băm mật khẩu của `backend/QLShopApi`.
 
 ## Cách chạy
 
-1. Mở SSMS, chạy các file trong `sql/` theo thứ tự số (01 → 22; `07_TranhChap` là phần thử nghiệm, chạy riêng).
-2. Sửa chuỗi kết nối trong `web/QLShopWeb/appsettings.json` nếu tên server khác.
+1. Mở SSMS, chạy các file trong `sql/` theo thứ tự số (01 → 23; `07_TranhChap` là phần thử nghiệm, chạy riêng).
+2. Sửa chuỗi kết nối trong `frontend/QLShopMvc/appsettings.json` nếu tên server khác.
 3. Chạy website:
    ```
-   cd web/QLShopWeb
-   dotnet run
+   cd frontend/QLShopMvc
+   dotnet run --urls http://localhost:5090
    ```
-   Mở http://localhost:5080 (trang quản trị: `/quanly/`).
+   Mở http://localhost:5090 (khách hàng) và http://localhost:5090/Admin/Login (nhân viên).
+
+### Tài khoản nhân viên mẫu (file `sql/19_TaiKhoanNhanVien.sql`)
+
+Mật khẩu = tên đăng nhập + `123`. Khách hàng không có tài khoản mẫu, tự bấm **Đăng ký** trên website.
+
+| Tên đăng nhập | Mật khẩu | Vai trò |
+|---|---|---|
+| `Admin` | `Admin123` | Admin |
+| `QuanLy1`, `QuanLy2` | `QuanLy1123`, `QuanLy2123` | Quản lý |
+| `ThuNgan1` … `ThuNgan4` | `ThuNgan1123` … `ThuNgan4123` | Thu ngân |
+| `ThuKho1`, `ThuKho2` | `ThuKho1123`, `ThuKho2123` | Thủ kho |
+| `KeToan` | `KeToan123` | Kế toán |
+| `CSKH` | `CSKH123` | Chăm sóc khách hàng |
+| `Marketing` | `Marketing123` | Marketing |

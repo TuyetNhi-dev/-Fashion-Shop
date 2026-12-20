@@ -1,0 +1,33 @@
+@model List<Dictionary<string, object?>>
+@{ Layout = "_AdminLayout"; ViewData["Title"] = "Nhân viên & tài khoản";
+   var toi = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value); }
+<p class="qt-ghichu">Admin cấp tài khoản cho nhân viên. Tài khoản chỉ có thể <strong>khóa</strong> (nhân viên không đăng nhập được) hoặc <strong>mở lại</strong>, không xóa. Mọi dữ liệu và lịch sử của nhân viên được giữ nguyên.</p>
+<div class="qt-the">
+  <div class="qt-thanh">
+    <input class="qt-loc" placeholder="Lọc theo tên / tên đăng nhập / vai trò..." oninput="locBang(this.value)" />
+    <span class="qt-dem">@Model.Count nhân viên · @Model.Count(r => (bool)r["TrangThai"]!) đang hoạt động</span>
+    <a class="qt-nut qt-nut-chinh" asp-action="CapTaiKhoan">+ Cấp tài khoản</a>
+  </div>
+  <div class="qt-cuon"><table class="qt-bang" id="bang">
+    <thead><tr><th>Mã</th><th>Họ tên</th><th>Tên đăng nhập</th><th>Số điện thoại</th><th>Vai trò</th><th>Vào làm</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+      var bat = (bool)r["TrangThai"]!; var ma = (int)r["MaNV"]!;
+      <tr class="@(bat ? null : "qt-mo")">
+        <td>@ma</td><td><strong>@r["HoTen"]</strong></td><td>@r["TenDangNhap"]</td><td>@r["SoDienThoai"]</td><td>@r["TenVaiTro"]</td>
+        <td class="ngay">@(((DateTime)r["NgayVaoLam"]!).ToString("dd/MM/yyyy"))</td>
+        <td><span class="qt-nhan @(bat ? "ok" : "xam")">@(bat ? "Hoạt động" : "Đã khóa")</span></td>
+        <td class="hanhdong">
+          <a class="qt-nut" href="/Admin/SuaNV?id=@ma">Sửa</a>
+          @if (bat)
+          {
+            @if (ma != toi) { <form method="post" action="/Admin/DoiTrangThai?id=@ma&bat=0" onsubmit="return confirm('Khóa tài khoản @r["TenDangNhap"]? Nhân viên sẽ không đăng nhập được nữa.')"><button class="qt-nut qt-nut-xoa">Khóa</button></form> }
+          }
+          else { <form method="post" action="/Admin/DoiTrangThai?id=@ma&bat=1"><button class="qt-nut qt-nut-chinh">Mở lại</button></form> }
+        </td>
+      </tr>
+    }
+    </tbody></table></div>
+</div>
+<script>function locBang(v){v=v.toLowerCase();document.querySelectorAll('#bang tbody tr').forEach(t=>t.style.display=t.innerText.toLowerCase().includes(v)?'':'none')}</script>

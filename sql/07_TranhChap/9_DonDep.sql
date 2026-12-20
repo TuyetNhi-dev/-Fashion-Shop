@@ -1,9 +1,9 @@
 ﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
    File 07_TranhChap/9_DonDep.sql: trả CSDL về dữ liệu mẫu sau các kịch bản tranh chấp
-   - Xóa hóa đơn demo (MaHD > 23) cùng chi tiết, thanh toán; đảo phần điểm,
+   - Xóa hóa đơn demo (MaHD > 23) cùng chi tiết; đảo phần điểm,
      chi tiêu và lượt khuyến mãi các hóa đơn đó đã cộng (giống TR7).
-   - Xóa giỏ hàng demo (MaGH > 10) cùng chi tiết.
+   - Xóa giỏ hàng demo (MaGH > 18) cùng chi tiết.
    - Tính lại tồn MỌI biến thể = nhập - bán (HOANTHANH) + hàng trả về - hàng đổi ra
      (sửa luôn các lần ghi thẳng tồn của 0_ChuanBi, kịch bản 1, 2, 4).
    - Đặt lại IDENTITY về MAX: hóa đơn tiếp theo là MaHD 24.
@@ -21,11 +21,11 @@ GO
 SET XACT_ABORT ON;
 
 DECLARE @MaHDCuoi INT = 23,   -- hóa đơn cuối của file 05
-        @MaGHCuoi INT = 10,   -- giỏ hàng cuối của file 05
+        @MaGHCuoi INT = 18,   -- giỏ hàng cuối của file 05
         @Loi NVARCHAR(2048), @m INT;
 
 BEGIN TRY
-    IF EXISTS (SELECT 1 FROM dbo.PhieuDoiTra WHERE MaHD > @MaHDCuoi)
+    IF EXISTS (SELECT 1 FROM dbo.PhieuDoiTra WHERE MaGH > @MaGHCuoi)
         THROW 50000, N'Có phiếu đổi trả trên hóa đơn demo (chi tiết đổi trả không xóa được, TR6): chạy lại từ file 01 đến 05.', 1;
     -- Sau file 08: xóa MaHD > 23 sẽ xóa cả 200.000 hóa đơn thử nhưng còn phiếu nhập bù và khách thử tải
     IF EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE GhiChu = N'Phiếu nhập bù cho dữ liệu thử tải (file 08)')
@@ -57,7 +57,6 @@ BEGIN TRY
 
     -- 3. Xóa hóa đơn demo. Tắt TR1 trong lúc xóa chi tiết: TR1 chặn sửa chi tiết hóa đơn đã hủy,
     --    và tồn kho được tính lại toàn bộ ở bước 4. DISABLE/ENABLE nằm trong transaction.
-    DELETE dbo.ThanhToan WHERE MaHD > @MaHDCuoi;
     DISABLE TRIGGER dbo.trg_CTHoaDon_TonKho ON dbo.CT_HoaDon;
     DELETE dbo.CT_HoaDon WHERE MaHD > @MaHDCuoi;
     ENABLE TRIGGER dbo.trg_CTHoaDon_TonKho ON dbo.CT_HoaDon;
@@ -81,8 +80,6 @@ BEGIN TRY
     -- 5. IDENTITY về MAX (mã tiếp theo = MAX + 1)
     SELECT @m = ISNULL(MAX(MaHD), 0) FROM dbo.HoaDon;
     DBCC CHECKIDENT (N'dbo.HoaDon', RESEED, @m) WITH NO_INFOMSGS;
-    SELECT @m = ISNULL(MAX(MaTT), 0) FROM dbo.ThanhToan;
-    DBCC CHECKIDENT (N'dbo.ThanhToan', RESEED, @m) WITH NO_INFOMSGS;
     SELECT @m = ISNULL(MAX(MaGH), 0) FROM dbo.GioHang;
     DBCC CHECKIDENT (N'dbo.GioHang', RESEED, @m) WITH NO_INFOMSGS;
 END TRY
@@ -97,9 +94,8 @@ SELECT [Kiểm tra], [Mong đợi], [Thực tế], IIF([Mong đợi] = [Thực t
 FROM (VALUES
     (N'Số hóa đơn',           23, (SELECT COUNT(*) FROM dbo.HoaDon)),
     (N'Số dòng CT_HoaDon',    47, (SELECT COUNT(*) FROM dbo.CT_HoaDon)),
-    (N'Số dòng ThanhToan',    23, (SELECT COUNT(*) FROM dbo.ThanhToan)),
-    (N'Số giỏ hàng',          10, (SELECT COUNT(*) FROM dbo.GioHang)),
-    (N'Số dòng CT_GioHang',   15, (SELECT COUNT(*) FROM dbo.CT_GioHang)),
+    (N'Số giỏ hàng',          18, (SELECT COUNT(*) FROM dbo.GioHang)),
+    (N'Số dòng CT_GioHang',   32, (SELECT COUNT(*) FROM dbo.CT_GioHang)),
     (N'Hóa đơn tiếp theo',    24, (SELECT CAST(IDENT_CURRENT(N'dbo.HoaDon') AS INT) + 1)),
     (N'KH4, KH6 có giỏ đang mua', 0, (SELECT COUNT(*) FROM dbo.GioHang WHERE MaKH IN (4, 6) AND TrangThai = 'DANGMUA')),
     (N'Số biến thể lệch tồn (nhập - bán + trả về - đổi ra)', 0,

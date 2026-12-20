@@ -1,0 +1,59 @@
+@using QLShopMvc
+@model List<Dictionary<string, object?>>
+@{
+  Layout = "_AdminLayout"; ViewData["Title"] = "Tổng quan";
+  var coSoLieu = Model.Count > 0;
+  decimal D(Dictionary<string, object?> r, string k) => Convert.ToDecimal(r[k]);
+  var thang = coSoLieu ? Model[0] : null;
+  var truoc = Model.Count > 1 ? Model[1] : null;
+  string Tien(decimal v) => v.ToString("N0") + " ₫";
+  string So(decimal v) => v >= 1_000_000 ? (v / 1_000_000).ToString("0.#") + " tr" : v.ToString("N0");
+  string Doi(decimal a, decimal b) => b == 0 ? "" : $"{(a - b) / b:+0%;-0%} so với tháng trước";
+  var cot = Model.AsEnumerable().Reverse().ToList();
+  var max = coSoLieu ? Math.Max(1m, cot.Max(r => D(r, "DoanhThuThuan"))) : 1m;
+  var tenNguoi = (User.Identity?.Name ?? "").Split(' ').LastOrDefault();
+}
+<p class="qt-chao">Xin chào, <strong>@tenNguoi</strong>. @(coSoLieu ? "Đây là tình hình kinh doanh của cửa hàng." : "Chọn chức năng bên dưới để bắt đầu.")</p>
+
+@if (coSoLieu)
+{
+  <section class="qt-kpi">
+    <div class="qt-the"><span>Doanh thu thuần · tháng @thang!["Thang"]/@thang["Nam"]</span><strong>@Tien(D(thang, "DoanhThuThuan"))</strong>
+      <small class="@(truoc is not null && D(thang, "DoanhThuThuan") < D(truoc, "DoanhThuThuan") ? "xau" : "tot")">@(truoc is null ? "" : Doi(D(thang, "DoanhThuThuan"), D(truoc, "DoanhThuThuan")))</small></div>
+    <div class="qt-the"><span>Số hóa đơn</span><strong>@thang["SoHoaDon"]</strong><small>@(truoc is null ? "" : Doi(D(thang, "SoHoaDon"), D(truoc, "SoHoaDon")))</small></div>
+    <div class="qt-the"><span>Doanh thu bán</span><strong>@Tien(D(thang, "DoanhThuBan"))</strong><small>Trước khi trừ hoàn tiền</small></div>
+    <div class="qt-the"><span>Tiền hoàn trả</span><strong>@Tien(D(thang, "TienHoan"))</strong><small>Do khách đổi / trả hàng</small></div>
+  </section>
+
+  <section class="qt-the">
+    <h2 class="qt-h2">Doanh thu thuần theo tháng</h2>
+    <div class="qt-cot">
+      @foreach (var r in cot)
+      {
+        var v = D(r, "DoanhThuThuan");
+        <div class="qt-cot-mot" title="@Tien(v) · @r["SoHoaDon"] hóa đơn">
+          <span class="qt-cot-so">@So(v)</span>
+          <span class="qt-cot-thanh" style="height:@((int)(v / max * 100))%"></span>
+          <span class="qt-cot-nhan">T@(r["Thang"])</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="qt-the">
+    <h2 class="qt-h2">Chi tiết 12 tháng gần nhất</h2>
+    <div class="qt-cuon"><table class="qt-bang">
+      <thead><tr><th>Tháng</th><th class="so">Số hóa đơn</th><th class="so">Doanh thu bán</th><th class="so">Tiền hoàn</th><th class="so">Doanh thu thuần</th></tr></thead>
+      <tbody>@foreach (var r in Model) { <tr><td>@r["Thang"]/@r["Nam"]</td><td class="so">@r["SoHoaDon"]</td><td class="so">@D(r, "DoanhThuBan").ToString("N0")</td><td class="so">@D(r, "TienHoan").ToString("N0")</td><td class="so"><strong>@D(r, "DoanhThuThuan").ToString("N0")</strong></td></tr> }</tbody>
+    </table></div>
+  </section>
+}
+else
+{
+  <section class="qt-loi-tat">
+    @foreach (var m in AdminMenu.Ds.Where(m => m.Act != "Index" && m.Roles.Any(User.IsInRole)))
+    {
+      <a class="qt-the" asp-controller="Admin" asp-action="@m.Act"><small>@m.Nhom</small><strong>@m.Ten</strong></a>
+    }
+  </section>
+}

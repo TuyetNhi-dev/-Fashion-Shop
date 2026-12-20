@@ -1,0 +1,14 @@
+@{ ViewData["Title"] = "Đăng nhập nhân viên"; }
+<div class="o-nho">
+    <h1>Nhân viên</h1>
+    <p class="phu">Đăng nhập bằng tên đăng nhập được cấp.</p>
+    @if (ViewBag.Loi is string l) { <p class="thongbao loi" role="alert">@l</p> }
+    <form method="post" class="bieumau">
+        <div class="truong"><label for="tk">Tên đăng nhập</label>
+            <input id="tk" name="tenDangNhap" required maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus /></div>
+        <div class="truong"><label for="mk">Mật khẩu</label>
+            <input id="mk" name="matKhau" type="password" required maxlength="64" autocomplete="current-password" /></div>
+        <button type="submit" class="nut-chinh">Đăng nhập</button>
+    </form>
+    <p class="phu duoi">Bạn là khách hàng? <a href="/Account/Login">Đăng nhập khách hàng</a></p>
+</div>
