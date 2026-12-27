@@ -1,0 +1,42 @@
+@using QLShopMvc
+@{
+  var act = ViewContext.RouteData.Values["action"]?.ToString();
+  var vaiTro = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+  var ten = User.Identity?.Name ?? "";
+  var chuCai = ten.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Substring(0, 1).ToUpper() ?? "?";
+  var nhom = AdminMenu.Ds.Where(m => m.Roles.Any(User.IsInRole)).GroupBy(m => m.Nhom);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@(ViewData["Title"] ?? "Quản trị") · Shop Thời Trang</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="~/admin.css" asp-append-version="true" />
+</head>
+<body class="qt">
+<aside class="qt-menu">
+  <a class="qt-logo" asp-controller="Admin" asp-action="Index">SHOP THỜI TRANG<small>Quản trị cửa hàng</small></a>
+  <nav>
+    @foreach (var g in nhom)
+    {
+      @if (g.Key != "") { <p class="qt-nhom">@g.Key</p> }
+      @foreach (var m in g) { <a class="@(act == m.Act ? "dang-chon" : null)" asp-controller="Admin" asp-action="@m.Act">@m.Ten</a> }
+    }
+  </nav>
+  <a class="qt-ve" href="/" target="_blank">↗ Xem trang bán hàng</a>
+</aside>
+<div class="qt-chinh">
+  <header class="qt-dau">
+    <h1>@(ViewData["Title"] ?? "Quản trị")</h1>
+    <div class="qt-nguoi"><span class="qt-avatar">@chuCai</span><span><strong>@ten</strong><small>@vaiTro</small></span>
+      <a class="qt-thoat" asp-controller="Admin" asp-action="Logout">Đăng xuất</a></div>
+  </header>
+  <main class="qt-noidung">
+    <partial name="_Thongbao" />
+    @RenderBody()
+  </main>
+</div>
+</body>
+</html>

@@ -10,7 +10,7 @@
       - 200.000 hóa đơn từ 02/05 đến 24/11/2026, 8:00 - 22:00; 30% khách lẻ,
         10% online; thu ngân MaNV 4, 5, 6. MaHD tăng theo NgayLap (từ 24).
       - 400.000 dòng chi tiết (2 biến thể khác nhau mỗi hóa đơn, giá = GiaBan hiện tại)
-      - 200.000 dòng ThanhToan (TIENMAT, đúng bằng ThanhTien)
+      - mỗi hóa đơn trả TIENMAT (PhuongThuc mặc định, không có mã giao dịch)
       - 1 phiếu nhập bù đúng bằng số hàng đã bán ra trong dữ liệu thử, để tồn kho
         vẫn khớp công thức nhập - bán + trả về - đổi ra (tồn hiện tại không đổi)
       Giá trị "ngẫu nhiên" tính bằng công thức theo số thứ tự (không dùng NEWID),
@@ -131,12 +131,6 @@ BEGIN TRY
     SELECT MaHD, MaBT, SoLuong, DonGia FROM #CT ORDER BY MaHD, MaBT;
     ENABLE TRIGGER dbo.trg_CTHoaDon_TonKho ON dbo.CT_HoaDon;
 
-    RAISERROR(N'  - ghi ThanhToan', 0, 1) WITH NOWAIT;
-    INSERT dbo.ThanhToan (MaHD, PhuongThuc, SoTien, MaGiaoDich, NgayThanhToan, TrangThai)
-    SELECT MaHD, 'TIENMAT', ThanhTien, NULL, NgayLap, 'THANHCONG'
-    FROM dbo.HoaDon WHERE MaHD > @HDGoc
-    ORDER BY MaHD;
-
     /* ---- Điểm và tổng chi tiêu của khách thử tải (TR4 xét lại hạng) ---- */
     UPDATE kh
     SET TongChiTieu = kh.TongChiTieu + c.ChiTieu,
@@ -187,15 +181,10 @@ SELECT [Kiểm tra], [Mong đợi], [Thực tế], IIF([Mong đợi] = [Thực t
 FROM (VALUES
     (N'Số hóa đơn (23 mẫu + 200.000)',                 CAST(200023 AS BIGINT), (SELECT COUNT_BIG(*) FROM dbo.HoaDon)),
     (N'Số dòng CT_HoaDon (47 mẫu + 400.000)',          400047, (SELECT COUNT_BIG(*) FROM dbo.CT_HoaDon)),
-    (N'Số dòng ThanhToan (23 mẫu + 200.000)',          200023, (SELECT COUNT_BIG(*) FROM dbo.ThanhToan)),
     (N'Số khách thử tải',                              2000,   (SELECT COUNT_BIG(*) FROM dbo.KhachHang WHERE HoTen LIKE N'Khách thử tải %')),
     (N'Hóa đơn có TongTienHang khác SUM chi tiết',     0,
         (SELECT COUNT_BIG(*) FROM dbo.HoaDon AS hd
          WHERE hd.TongTienHang <> (SELECT SUM(ct.ThanhTien) FROM dbo.CT_HoaDon AS ct WHERE ct.MaHD = hd.MaHD))),
-    (N'Hóa đơn có ThanhTien khác SUM thanh toán',      0,
-        (SELECT COUNT_BIG(*) FROM dbo.HoaDon AS hd
-         WHERE hd.TrangThai = 'HOANTHANH'
-           AND hd.ThanhTien <> ISNULL((SELECT SUM(SoTien) FROM dbo.ThanhToan AS tt WHERE tt.MaHD = hd.MaHD), 0))),
     (N'Khách thử tải có TongChiTieu khác lịch sử',     0,
         (SELECT COUNT_BIG(*) FROM dbo.KhachHang AS kh
          WHERE kh.HoTen LIKE N'Khách thử tải %'
@@ -267,7 +256,7 @@ BEGIN
         DROP INDEX IF EXISTS IX_BienThe_MaSP               ON dbo.BienThe;
         DROP INDEX IF EXISTS IX_SanPham_MaDM               ON dbo.SanPham;
         DROP INDEX IF EXISTS IX_CTPhieuNhap_MaBT           ON dbo.CT_PhieuNhap;
-        DROP INDEX IF EXISTS IX_PhieuDoiTra_MaHD           ON dbo.PhieuDoiTra;
+        DROP INDEX IF EXISTS IX_PhieuDoiTra_MaGH           ON dbo.PhieuDoiTra;
         DROP INDEX IF EXISTS IX_LichSuGia_MaBT_NgayThayDoi ON dbo.LichSuGia;
     END
     ELSE
@@ -286,7 +275,7 @@ BEGIN
         CREATE INDEX IX_BienThe_MaSP               ON dbo.BienThe (MaSP);
         CREATE INDEX IX_SanPham_MaDM               ON dbo.SanPham (MaDM);
         CREATE INDEX IX_CTPhieuNhap_MaBT           ON dbo.CT_PhieuNhap (MaBT);
-        CREATE INDEX IX_PhieuDoiTra_MaHD           ON dbo.PhieuDoiTra (MaHD);
+        CREATE INDEX IX_PhieuDoiTra_MaGH           ON dbo.PhieuDoiTra (MaGH);
         CREATE INDEX IX_LichSuGia_MaBT_NgayThayDoi ON dbo.LichSuGia (MaBT, NgayThayDoi DESC);
     END
 

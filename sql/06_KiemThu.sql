@@ -7,8 +7,8 @@
    - Mỗi ca: BEGIN TRANSACTION -> thao tác -> bắt lỗi -> ROLLBACK, nên dữ liệu
      mẫu không đổi. Procedure gặp lỗi tự ROLLBACK luôn transaction ngoài rồi
      THROW lại lỗi gốc; CATCH của ca ghi lại số lỗi và thông báo.
-   - ROLLBACK không trả lại số IDENTITY đã cấp (ca 4 cấp MaPDT, ca 11 cấp MaHD,
-     MaTT). Cuối file đặt lại IDENTITY về MAX hiện có, nên hóa đơn tiếp theo
+   - ROLLBACK không trả lại số IDENTITY đã cấp (ca 4 cấp MaPDT, ca 11 cấp MaHD).
+     Cuối file đặt lại IDENTITY về MAX hiện có, nên hóa đơn tiếp theo
      vẫn là MaHD 24 (mục 5.4).
    - Ngày lập hóa đơn và ngày đổi trả đều CỐ ĐỊNH (không dùng ngày hiện tại),
      nên kết quả không phụ thuộc ngày chạy, miễn là đồng hồ máy chủ đã qua
@@ -29,7 +29,8 @@
    3  | KH3 dùng 9999 điểm                              | 50015 "Khách chỉ có 63 điểm."
    4  | Trả 5 cái MaBT 12 của HĐ22 (chỉ mua 1)          | 50105 (trigger TR5)
    5  | Trả hàng HĐ3 ngày 15/06/2026 (sau 42 ngày)      | 50037
-   6  | Đổi đầm MaBT 33 sang túi MaBT 40 (HĐ23)         | 50034
+   6  | Đổi đầm MaBT 33 sang túi MaBT 40 (HĐ22)         | 50034
+   6b | Đổi trả HĐ23 (đơn tại quầy, không có giỏ hàng)  | 50032
    7a | Thu ngân MaNV 4 hủy HĐ22                        | 50040
    7b | Quản lý MaNV 2 hủy lại HĐ14 (đã hủy)            | 50042
    8  | Đăng ký trùng SĐT 0938100001                    | 50060
@@ -225,7 +226,7 @@ VALUES (N'5. Trả hàng HĐ3 sau 42 ngày',
 GO
 
 /* =====================================================================
-   CA 6. Đổi sang sản phẩm khác (QT15): HĐ23 đổi đầm MaBT 33 sang túi MaBT 40
+   CA 6. Đổi sang sản phẩm khác (QT15): HĐ22 (online, có giỏ) đổi đầm MaBT 33 sang túi MaBT 40
    Túi còn bán và còn hàng, chỉ sai ở chỗ khác sản phẩm.
    ===================================================================== */
 DECLARE @So INT, @Msg NVARCHAR(2048), @DT dbo.KieuDanhSachDoiTra, @PDT INT;
@@ -233,7 +234,7 @@ INSERT @DT (MaBT, SoLuong, MaBTDoi) VALUES (33, 1, 40);
 
 BEGIN TRY
     BEGIN TRANSACTION;
-    EXEC dbo.sp_DoiTraHang @MaHD = 23, @MaNV = 4, @LoaiPhieu = 'DOI', @DanhSach = @DT,
+    EXEC dbo.sp_DoiTraHang @MaHD = 22, @MaNV = 4, @LoaiPhieu = 'DOI', @DanhSach = @DT,
                            @LyDo = N'Kiểm thử ca 6', @NgayDoiTra = '2026-11-25T10:00:00', @MaPDT = @PDT OUTPUT;
 END TRY
 BEGIN CATCH
@@ -242,10 +243,34 @@ END CATCH;
 IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
 INSERT #KetQua (Ca, MongDoi, ThucTe, Dat)
-VALUES (N'6. Đổi đầm sang túi (HĐ23)',
+VALUES (N'6. Đổi đầm sang túi (HĐ22)',
         N'50034',
         IIF(@So IS NULL, N'Không có lỗi', CONCAT(@So, N': ', @Msg)),
         IIF(@So = 50034, 1, 0));
+GO
+
+/* =====================================================================
+   CA 6b. Đổi trả đơn tại quầy: HĐ23 không có giỏ hàng nên không lập được phiếu
+   (PhieuDoiTra.MaGH bắt buộc)
+   ===================================================================== */
+DECLARE @So INT, @Msg NVARCHAR(2048), @DT dbo.KieuDanhSachDoiTra, @PDT INT;
+INSERT @DT (MaBT, SoLuong, MaBTDoi) VALUES (33, 1, NULL);
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+    EXEC dbo.sp_DoiTraHang @MaHD = 23, @MaNV = 4, @LoaiPhieu = 'TRA', @DanhSach = @DT,
+                           @LyDo = N'Kiểm thử ca 6b', @NgayDoiTra = '2026-11-25T10:00:00', @MaPDT = @PDT OUTPUT;
+END TRY
+BEGIN CATCH
+    SELECT @So = ERROR_NUMBER(), @Msg = ERROR_MESSAGE();
+END CATCH;
+IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+
+INSERT #KetQua (Ca, MongDoi, ThucTe, Dat)
+VALUES (N'6b. Đổi trả HĐ23 (đơn tại quầy, không có giỏ)',
+        N'50032',
+        IIF(@So IS NULL, N'Không có lỗi', CONCAT(@So, N': ', @Msg)),
+        IIF(@So = 50032, 1, 0));
 GO
 
 /* =====================================================================
@@ -473,7 +498,7 @@ WHERE a.Bang IS NULL OR b.Bang IS NULL
 
 INSERT #KetQua (Ca, MongDoi, ThucTe, Dat)
 VALUES (N'Dữ liệu mẫu không đổi sau 12 ca',
-        N'22 bảng giữ nguyên số dòng, nội dung và IDENTITY',
+        N'21 bảng giữ nguyên số dòng, nội dung và IDENTITY',
         ISNULL(N'Bảng bị đổi: ' + @BangDoi,
                CONCAT((SELECT COUNT(*) FROM #VanTay WHERE Lan = 2), N' bảng giữ nguyên; hóa đơn tiếp theo là MaHD ',
                       IDENT_CURRENT(N'dbo.HoaDon') + 1)),

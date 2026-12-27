@@ -36,7 +36,7 @@
                        50022 nhân viên không hợp lệ 50023 biến thể không tồn tại
                        50024 giá nhập >= giá bán (QT5)   50025 ngày nhập ở tương lai
    sp_DoiTraHang       50030 danh sách rỗng       50031 loại phiếu không phải DOI/TRA
-                       50032 hóa đơn không tồn tại hoặc đã hủy
+                       50032 hóa đơn không tồn tại, đã hủy hoặc không có giỏ hàng (đơn tại quầy)
                        50033 nhân viên không hợp lệ
                        50034 đổi sang sản phẩm khác (QT15)
                        50035 MaBTDoi thiếu (phiếu DOI) hoặc thừa (phiếu TRA)
@@ -119,11 +119,9 @@ GO
    QT10 DiemTichDuoc = FLOOR(ThanhTien / 10000); TongChiTieu += ThanhTien.
    QT12 Khách lẻ: không điểm, không giảm giá thành viên.
    QT13 Mã KM qua fn_TinhGiamGiaKM; NULL = không áp dụng được -> 50017.
-   Ghi 1 dòng ThanhToan với SoTien = ThanhTien (bỏ qua nếu ThanhTien = 0,
-   vì CK_ThanhToan_SoTien bắt buộc > 0).
-   Chưa hỗ trợ trả một hóa đơn bằng nhiều phương thức (ví dụ một phần tiền mặt,
-   một phần thẻ): procedure chỉ nhận 1 phương thức. Bảng ThanhToan vẫn cho phép
-   nhiều dòng; muốn hỗ trợ thì thêm một TVP danh sách thanh toán.
+   Thanh toán ghi ngay trên hóa đơn (PhuongThuc, MaGiaoDich); số tiền = ThanhTien.
+   Một hóa đơn chỉ trả bằng một phương thức (ví dụ không chia một phần tiền mặt,
+   một phần thẻ); muốn chia thì phải tách lại bảng thanh toán riêng.
    @NgayLap: để NULL = bây giờ; truyền ngày quá khứ để nạp dữ liệu mẫu.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_BanHang
@@ -311,19 +309,17 @@ BEGIN
 
         /* ---------- Ghi hóa đơn ---------- */
         INSERT dbo.HoaDon (NgayLap, MaKH, MaNV, KenhBan, MaKM,
-                           TongTienHang, GiamGiaKM, GiamGiaTV, DiemSuDung, DiemTichDuoc, TrangThai)
+                           TongTienHang, GiamGiaKM, GiamGiaTV, DiemSuDung, DiemTichDuoc, TrangThai,
+                           PhuongThuc, MaGiaoDich)
         VALUES (@Ngay, @MaKH, @MaNV, @KenhBan, @MaKM,
-                @TongTienHang, @GiamGiaKM, @GiamGiaTV, @DiemSuDung, @DiemTichDuoc, 'HOANTHANH');
+                @TongTienHang, @GiamGiaKM, @GiamGiaTV, @DiemSuDung, @DiemTichDuoc, 'HOANTHANH',
+                @PhuongThuc, @MaGiaoDich);
         SET @MaHD = SCOPE_IDENTITY();
 
         -- QT7: chép giá tại thời điểm bán. TR1 trừ tồn và tính lại TongTienHang.
         INSERT dbo.CT_HoaDon (MaHD, MaBT, SoLuong, DonGia)
         SELECT @MaHD, MaBT, SoLuong, GiaBan
         FROM @Hang;
-
-        IF @ThanhTien > 0
-            INSERT dbo.ThanhToan (MaHD, PhuongThuc, SoTien, MaGiaoDich, NgayThanhToan, TrangThai)
-            VALUES (@MaHD, @PhuongThuc, @ThanhTien, @MaGiaoDich, @Ngay, 'THANHCONG');
 
         -- QT10, QT11: trừ điểm đã dùng, cộng điểm mới, cộng chi tiêu; TR4 xét lại hạng
         IF @MaKH IS NOT NULL
@@ -463,6 +459,7 @@ BEGIN
     DECLARE @Ngay          DATETIME2(0) = ISNULL(@NgayDoiTra, SYSDATETIME()),
             @Loi           NVARCHAR(2048),
             @MaKH          INT,
+            @MaGH          INT,
             @NgayLap       DATETIME2(0),
             @TrangThaiHD   VARCHAR(10),
             @TongTienHang  DECIMAL(14,0),
@@ -503,6 +500,14 @@ BEGIN
         IF @@ROWCOUNT = 0
         BEGIN
             SET @Loi = CONCAT(N'Hóa đơn ', @MaHD, N' không tồn tại.');
+            THROW 50032, @Loi, 1;
+        END
+
+        -- Phiếu đổi trả thuộc giỏ hàng: chỉ đơn có giỏ (đơn online) mới đổi trả được
+        SELECT @MaGH = MaGH FROM dbo.GioHang WHERE MaHD = @MaHD;
+        IF @MaGH IS NULL
+        BEGIN
+            SET @Loi = CONCAT(N'Hóa đơn ', @MaHD, N' không có giỏ hàng (đơn tại quầy), không lập phiếu đổi trả được.');
             THROW 50032, @Loi, 1;
         END
 
@@ -601,8 +606,8 @@ BEGIN
 
         /* ---------- Ghi phiếu ---------- */
         -- TongTienHoan để mặc định 0, TR5 tính lại từ chi tiết
-        INSERT dbo.PhieuDoiTra (MaHD, MaNV, NgayDoiTra, LoaiPhieu, LyDo)
-        VALUES (@MaHD, @MaNV, @Ngay, @LoaiPhieu, @LyDo);
+        INSERT dbo.PhieuDoiTra (MaGH, MaNV, NgayDoiTra, LoaiPhieu, LyDo)
+        VALUES (@MaGH, @MaNV, @Ngay, @LoaiPhieu, @LyDo);
         SET @MaPDT = SCOPE_IDENTITY();
 
         -- QT16: hoàn theo giá khách đã thực trả; QT15: phiếu đổi không hoàn
@@ -641,7 +646,7 @@ GO
    P4. sp_HuyHoaDon: hủy hóa đơn (QT9)
    Chỉ Quản lý hoặc Admin đang làm việc. Hóa đơn đã có phiếu đổi trả thì không hủy.
    Procedure chỉ đổi TrangThai sang DAHUY; TR7 hoàn tồn, điểm, chi tiêu,
-   lượt khuyến mãi và chuyển ThanhToan sang DAHOAN.
+   lượt khuyến mãi; khoản thanh toán trên hóa đơn coi như đã hoàn.
    Khóa trước BienThe và KhachHang mà TR7 sẽ sửa, để giữ đúng thứ tự khóa
    BienThe -> KhachHang -> HoaDon như sp_BanHang, sp_DoiTraHang.
    ===================================================================== */
@@ -698,7 +703,7 @@ BEGIN
             THROW 50042, @Loi, 1;
         END
 
-        IF EXISTS (SELECT 1 FROM dbo.PhieuDoiTra WHERE MaHD = @MaHD)
+        IF EXISTS (SELECT 1 FROM dbo.PhieuDoiTra AS p JOIN dbo.GioHang AS g ON g.MaGH = p.MaGH WHERE g.MaHD = @MaHD)
         BEGIN
             SET @Loi = CONCAT(N'Hóa đơn ', @MaHD, N' đã có phiếu đổi trả, không hủy được.');
             THROW 50043, @Loi, 1;
@@ -986,7 +991,7 @@ GO
      Bước 1  khóa giỏ DANGMUA của khách (UPDLOCK): khách không sửa giỏ được
              trong lúc đang thanh toán.
      Bước 2-4 gọi sp_BanHang (transaction lồng): khóa BienThe UPDLOCK, kiểm tra
-             tồn, tạo HoaDon + CT_HoaDon (TR1 trừ tồn), ghi ThanhToan.
+             tồn, tạo HoaDon (kèm phương thức thanh toán) + CT_HoaDon (TR1 trừ tồn).
      Bước 5  chuyển giỏ sang DADATHANG, gắn MaHD.
    QT-GH4: lỗi ở bất kỳ bước nào (ví dụ 50012 hết hàng) thì sp_BanHang ROLLBACK
    toàn bộ: không hóa đơn, không thanh toán, giỏ vẫn DANGMUA để khách sửa.
@@ -1125,7 +1130,7 @@ BEGIN
             (N'HĐ1 GiamGiaTV 0,5% × 628.000 -> 3.000',  (SELECT GiamGiaTV    FROM dbo.HoaDon WHERE MaHD = @HD1), 3000),
             (N'HĐ1 ThanhTien',                          (SELECT ThanhTien    FROM dbo.HoaDon WHERE MaHD = @HD1), 625000),
             (N'HĐ1 DiemTichDuoc',                       (SELECT DiemTichDuoc FROM dbo.HoaDon WHERE MaHD = @HD1), 62),
-            (N'HĐ1 ThanhToan.SoTien',                   (SELECT SUM(SoTien)  FROM dbo.ThanhToan WHERE MaHD = @HD1), 625000),
+            (N'HĐ1 PhuongThuc mặc định TIENMAT',         (SELECT COUNT(*)     FROM dbo.HoaDon WHERE MaHD = @HD1 AND PhuongThuc = 'TIENMAT' AND MaGiaoDich IS NULL), 1),
             (N'KM SoLuotDaDung sau HĐ1',                (SELECT SoLuotDaDung FROM dbo.KhuyenMai WHERE MaCode = 'ZZTEST_KM'), 1),
             (N'HĐ2 GiamGiaTV 0,5% × 329.000 -> 1.000',  (SELECT GiamGiaTV    FROM dbo.HoaDon WHERE MaHD = @HD2), 1000),
             (N'HĐ2 ThanhTien (trừ 10 điểm)',            (SELECT ThanhTien    FROM dbo.HoaDon WHERE MaHD = @HD2), 318000),

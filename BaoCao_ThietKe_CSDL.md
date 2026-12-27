@@ -7,7 +7,7 @@
 
 | File | Nội dung | Mục |
 |---|---|---|
-| `01_TaoCSDL_Bang.sql` | Tạo CSDL, 22 bảng, đầy đủ PK, FK, CHECK, UNIQUE, DEFAULT | 2, 3 |
+| `01_TaoCSDL_Bang.sql` | Tạo CSDL, 21 bảng, đầy đủ PK, FK, CHECK, UNIQUE, DEFAULT | 2, 3 |
 | `02_Function_View.sql` | 4 function, 4 view | 4 |
 | `03_StoredProcedure.sql` | 3 kiểu bảng (TVP) và 9 stored procedure (có thêm vào giỏ, thanh toán giỏ) | 4 |
 | `04_Trigger.sql` | 8 trigger | 4 |
@@ -30,7 +30,6 @@
 | `20_DanhMuc.sql` | Thêm danh mục bằng tay hoặc nhập từ file CSV (tất cả hoặc không) | 8 |
 | `21_Web_ChinhSach.sql` | Quyền đọc mức cột cho trang "Chính sách khách hàng" | 7 |
 | `22_AI_DuBao_GoiY.sql` | **AI:** 2 bảng AI_LanHuanLuyen, AI_LuatMuaCung; function F8 dự báo số lượng bán (hồi quy tuyến tính); procedure đề xuất nhập hàng, huấn luyện và gợi ý "thường được mua cùng" (luật kết hợp); tự kiểm tra và đánh giá mô hình | 9 |
-| `ERD_QLShopThoiTrang.png` | Sơ đồ mức vật lý của 35 bảng (22 bảng của file 01, 4 của file 12, 3 của file 13, 2 của file 14, 1 của file 15, 3 của file 16), đủ cột, PK và FK. Chưa có 4 bảng của file 17, 19, 22: xem ERD mức khái niệm ở `hinh/erd_*.png` | 2 |
 | `hinh/*.png` | 14 sơ đồ: 4 ERD mức khái niệm theo phân hệ, 3 sơ đồ lớp, 4 sơ đồ tuần tự, 3 sơ đồ hoạt động | 2, 8 |
 
 **Thứ tự chạy:** 01 → 02 → 03 → 04 → 05 → 06 → 09 → 10 → 07 → 08 → 12 → 13 → 14 → 15 → 16 → 11 → 17 → 18 → 19 → 20 → 21 → 22. Các file từ 02 đến 22 đều có phần tự kiểm tra, in bảng Đạt/SAI.
@@ -78,14 +77,14 @@
 **c') Bán online: giỏ hàng → thanh toán.**
 - QT-GH1: Mỗi khách có tối đa **một** giỏ đang mua (`TrangThai = 'DANGMUA'`). Giỏ có các dòng `CT_GioHang` (biến thể, số lượng).
 - QT-GH2: **Bỏ vào giỏ không trừ tồn kho và không giữ hàng.** Lúc thêm vào giỏ, hệ thống chỉ kiểm tra xem số lượng có vượt tồn hiện tại hay không. Vì vậy hai khách có thể cùng bỏ món cuối cùng vào giỏ.
-- QT-GH3: **Tồn kho chỉ bị trừ khi thanh toán**, trong một transaction duy nhất. Bước 1: khóa giỏ. Bước 2: khóa các dòng `BienThe` bằng `UPDLOCK` rồi kiểm tra tồn. Bước 3: tạo `HoaDon` (kênh ONLINE) và `CT_HoaDon`; trigger trừ tồn ở bước này. Bước 4: ghi `ThanhToan`. Bước 5: chuyển giỏ sang `DADATHANG` và gắn `MaHD`.
-- QT-GH4: Nếu có món không đủ hàng, **toàn bộ** giao dịch thanh toán bị ROLLBACK. Khi đó không có hóa đơn, không có dòng thanh toán, và giỏ vẫn còn nguyên để khách sửa số lượng. Khi hai khách cùng thanh toán món cuối cùng, chỉ một người thành công (xem mục 5.4).
+- QT-GH3: **Tồn kho chỉ bị trừ khi thanh toán**, trong một transaction duy nhất. Bước 1: khóa giỏ. Bước 2: khóa các dòng `BienThe` bằng `UPDLOCK` rồi kiểm tra tồn. Bước 3: tạo `HoaDon` (kênh ONLINE, kèm phương thức thanh toán và mã giao dịch) và `CT_HoaDon`; trigger trừ tồn ở bước này. Bước 4: chuyển giỏ sang `DADATHANG` và gắn `MaHD`.
+- QT-GH4: Nếu có món không đủ hàng, **toàn bộ** giao dịch thanh toán bị ROLLBACK. Khi đó không có hóa đơn và giỏ vẫn còn nguyên để khách sửa số lượng. Khi hai khách cùng thanh toán món cuối cùng, chỉ một người thành công (xem mục 5.4).
 - QT-GH5: Giỏ không cập nhật quá 7 ngày được chuyển sang `DABO`. Việc chuyển diễn ra khi khách thêm vào giỏ hoặc bấm thanh toán lại, không cần tác vụ quét định kỳ. Giỏ đã chuyển `DABO` thì không thanh toán được nữa (lỗi 50090).
 - QT-GH6 (file 13): Mỗi đơn online có một phiếu giao hàng ghi người nhận, SĐT, địa chỉ nhận (có thể khác chủ tài khoản), phí ship, đơn vị vận chuyển và mã vận đơn. Trạng thái giao chỉ đi tới: Chờ xác nhận → Đã xác nhận → Đang giao → Đã giao; đang giao có thể Giao thất bại, rồi giao lại hoặc hủy. Hủy giao thì hóa đơn bị hủy theo (hoàn tồn, điểm, chi tiêu, lượt khuyến mãi). Mỗi lần đổi trạng thái được ghi vào lịch sử giao hàng.
 
-**Thanh toán lưu ở đâu?** Mọi hóa đơn, cả tại quầy lẫn online, đều có dòng trong bảng **`ThanhToan`**. Ngoại lệ duy nhất là hóa đơn thành tiền 0đ (trả hết bằng điểm), vì `CK_ThanhToan_SoTien` yêu cầu số tiền > 0; dữ liệu mẫu không có hóa đơn nào như vậy. Mỗi dòng ghi phương thức (tiền mặt, thẻ, chuyển khoản, ví điện tử), số tiền, **mã giao dịch** của ngân hàng hoặc ví (duy nhất), thời điểm và trạng thái (`THANHCONG` / `DAHOAN`). Thẻ, chuyển khoản và ví điện tử bắt buộc có mã giao dịch; tiền mặt thì không có (lỗi 50018). Khi hủy hóa đơn, trigger chuyển các dòng thanh toán của hóa đơn đó sang `DAHOAN`.
+**Thanh toán lưu ở đâu?** Thông tin thanh toán nằm ngay trên bảng **`HoaDon`** qua hai cột `PhuongThuc` (`TIENMAT` | `THE` | `CHUYENKHOAN` | `VIDIENTU`, mặc định `TIENMAT`) và `MaGiaoDich` (mã của ngân hàng hoặc ví, duy nhất qua filtered unique index `UQ_HoaDon_MaGiaoDich`). Số tiền thu bằng `ThanhTien`, thời điểm thu là `NgayLap`. Thẻ, chuyển khoản và ví điện tử bắt buộc có mã giao dịch; tiền mặt thì không có (`CK_HoaDon_MaGiaoDich`, lỗi 50018). Khi hóa đơn chuyển sang `DAHUY`, khoản thanh toán của hóa đơn đó coi như đã hoàn.
 
-Bảng cho phép một hóa đơn có nhiều dòng thanh toán, ví dụ trả một phần tiền mặt, một phần thẻ. Tuy nhiên `sp_BanHang` hiện chỉ nhận một phương thức và ghi đúng một dòng `SoTien = ThanhTien`. Đây là giới hạn của procedure, không phải của thiết kế bảng; muốn hỗ trợ thì thêm một TVP danh sách thanh toán.
+Mỗi hóa đơn chỉ trả bằng một phương thức (`sp_BanHang` nhận một `@PhuongThuc`); nếu sau này cần chia nhiều phương thức cho một hóa đơn (ví dụ một phần tiền mặt, một phần thẻ) thì tách lại bảng thanh toán riêng.
 
 **d) Khách hàng thành viên.**
 - QT10: Thành viên được định danh bằng số điện thoại (duy nhất). Cứ 10.000đ thành tiền khách được 1 điểm.
@@ -96,7 +95,7 @@ Bảng cho phép một hóa đơn có nhiều dòng thanh toán, ví dụ trả 
 - QT13: Mã chỉ áp dụng khi đang bật, đang trong thời hạn, đơn đạt `DonToiThieu` và mã còn lượt dùng. Mỗi hóa đơn dùng tối đa một mã.
 
 **f) Đổi trả.**
-- QT14: Chỉ đổi trả trong vòng 30 ngày kể từ ngày mua, và chỉ với hàng có trong hóa đơn gốc. Tổng số lượng đổi trả không vượt số lượng đã mua.
+- QT14: Chỉ đổi trả trong vòng 30 ngày kể từ ngày mua, và chỉ với hàng có trong hóa đơn gốc. Tổng số lượng đổi trả không vượt số lượng đã mua. Phiếu đổi trả gắn với giỏ hàng (`PhieuDoiTra.MaGH`), nên chỉ đơn online (có giỏ hàng `DADATHANG`) mới lập phiếu đổi trả được (lỗi 50032 với đơn tại quầy).
 - QT15: *Đổi* là đổi sang size hoặc màu khác **của cùng sản phẩm**, không hoàn tiền. Hàng khách trả được nhập lại kho, hàng đổi sang được xuất kho.
 - QT16: *Trả* là hoàn tiền theo giá khách đã thực trả (đơn giá × ThanhTien/TongTienHang). Tổng chi tiêu và điểm của khách bị trừ tương ứng.
 
@@ -116,7 +115,7 @@ Bảng cho phép một hóa đơn có nhiều dòng thanh toán, ví dụ trả 
 
 #### 2.1.1. ERD mức khái niệm (ký hiệu Chen/Merise, chia theo phân hệ)
 
-Hệ thống có 39 bảng: 32 thực thể và 7 quan hệ có thuộc tính. Vẽ chung một hình thì chữ quá nhỏ, nên ERD được chia thành 4 phân hệ. Thực thể dùng chung (BienThe, HoaDon, NhanVien, …) vẽ đủ thuộc tính ở một sơ đồ; ở các sơ đồ khác nó có viền nét đứt và chỉ ghi khóa, kèm dấu "…".
+Hệ thống có 38 bảng: 31 thực thể và 7 quan hệ có thuộc tính. Vẽ chung một hình thì chữ quá nhỏ, nên ERD được chia thành 4 phân hệ. Thực thể dùng chung (BienThe, HoaDon, NhanVien, …) vẽ đủ thuộc tính ở một sơ đồ; ở các sơ đồ khác nó có viền nét đứt và chỉ ghi khóa, kèm dấu "…".
 
 **Ký hiệu:**
 - **Hình chữ nhật** là thực thể: tên ở trên, thuộc tính ở dưới, **khóa gạch chân**. Ở mức khái niệm **không ghi khóa ngoại**, vì liên kết giữa hai thực thể đã thể hiện bằng quan hệ (ví dụ SanPham không có MaDM).
@@ -130,11 +129,11 @@ ERD 1: sản phẩm thuộc một danh mục (danh mục tự tham chiếu thàn
 
 ![ERD 2 – Bán hàng và khách hàng](hinh/erd_2_banhang_khachhang.png)
 
-ERD 2: hóa đơn có (0,1) ở các quan hệ Mua, Lập hóa đơn, Áp dụng, vì khách lẻ không có MaKH, đơn online không có thu ngân, và một hóa đơn dùng tối đa một mã khuyến mãi. Giỏ hàng "chốt thành" tối đa một hóa đơn. Coupon do một khuyến mãi phát hành, cấp cho một khách và dùng cho tối đa một hóa đơn.
+ERD 2: hóa đơn có (0,1) ở các quan hệ Mua, Lập hóa đơn, Áp dụng, vì khách lẻ không có MaKH, đơn online không có thu ngân, và một hóa đơn dùng tối đa một mã khuyến mãi. Giỏ hàng "chốt thành" tối đa một hóa đơn. Thông tin thanh toán (`PhuongThuc`, `MaGiaoDich`) là thuộc tính của hóa đơn, không có thực thể thanh toán riêng. Coupon do một khuyến mãi phát hành, cấp cho một khách và dùng cho tối đa một hóa đơn.
 
 ![ERD 3 – Giao hàng, đổi trả và tài chính](hinh/erd_3_giaohang_doitra_taichinh.png)
 
-ERD 3: GiaoHang là thực thể yếu của HoaDon (quan hệ xác định "Giao", 1–0..1). "Trả / đổi" là quan hệ **3 ngôi**: phiếu đổi trả, biến thể khách trả và biến thể đổi sang. Phiếu chi trả nhà cung cấp gắn với phiếu nhập. Phiếu thu chi thuộc một quỹ và một danh mục thu chi.
+ERD 3: GiaoHang là thực thể yếu của HoaDon (quan hệ xác định "Giao", 1–0..1). Phiếu đổi trả thuộc đúng một giỏ hàng (quan hệ "Thuộc giỏ", phiếu (1,1), giỏ (0,N)); hóa đơn gốc suy ra từ giỏ. "Trả / đổi" là quan hệ **3 ngôi**: phiếu đổi trả, biến thể khách trả và biến thể đổi sang. Phiếu chi trả nhà cung cấp gắn với phiếu nhập. Phiếu thu chi thuộc một quỹ và một danh mục thu chi.
 
 ![ERD 4 – Nhân sự, tài khoản và AI](hinh/erd_4_taikhoan_ai.png)
 
@@ -152,371 +151,13 @@ ERD 4: tài khoản web và tài khoản nhân viên là thực thể yếu, qua
 | Quan hệ (0,1)–(0,1) | Khóa ngoại cho phép NULL + filtered unique index | GioHang.MaHD; Coupon.MaHD |
 | Quan hệ đệ quy | Khóa ngoại tự tham chiếu | DanhMuc.MaDMCha |
 
-#### 2.1.2. ERD mức vật lý
+#### 2.1.2. ERD toàn hệ thống
 
-Ảnh sơ đồ đầy đủ cột của 35 bảng (chưa có TaiKhoanWeb, TaiKhoanNhanVien và 2 bảng AI; các bảng này có trong ERD 4 ở trên và trong mục 2.2): [ERD_QLShopThoiTrang.png](ERD_QLShopThoiTrang.png)
+Một ảnh gồm cả 4 phân hệ, vẽ đủ cột, khóa chính (PK) và khóa ngoại (FK): [ERD_QLShopThoiTrang.png](ERD_QLShopThoiTrang.png)
 
-![ERD](ERD_QLShopThoiTrang.png)
+![ERD toàn hệ thống](ERD_QLShopThoiTrang.png)
 
-Bản Mermaid (rút gọn):
-
-```mermaid
-erDiagram
-    VaiTro ||--o{ NhanVien : "có"
-    HangThanhVien ||--o{ KhachHang : "xếp hạng"
-    DanhMuc ||--o{ DanhMuc : "là cha của"
-    DanhMuc ||--o{ SanPham : "phân loại"
-    ThuongHieu ||--o{ SanPham : "sản xuất"
-    SanPham ||--|{ BienThe : "có biến thể"
-    MauSac ||--o{ BienThe : "màu"
-    KichCo ||--o{ BienThe : "size"
-    BienThe ||--o{ LichSuGia : "lịch sử giá"
-    NhaCungCap ||--o{ PhieuNhap : "cung cấp"
-    NhanVien ||--o{ PhieuNhap : "lập"
-    PhieuNhap ||--|{ CT_PhieuNhap : "gồm"
-    BienThe ||--o{ CT_PhieuNhap : "được nhập"
-    KhachHang |o--o{ HoaDon : "mua"
-    NhanVien |o--o{ HoaDon : "lập (NULL nếu online)"
-    KhuyenMai |o--o{ HoaDon : "áp dụng"
-    HoaDon ||--|{ CT_HoaDon : "gồm"
-    HoaDon ||--o{ ThanhToan : "được thanh toán"
-    KhachHang ||--o{ GioHang : "có giỏ"
-    GioHang ||--o{ CT_GioHang : "gồm"
-    BienThe ||--o{ CT_GioHang : "trong giỏ"
-    HoaDon |o--o| GioHang : "sinh ra từ"
-    BienThe ||--o{ CT_HoaDon : "được bán"
-    HoaDon ||--o{ PhieuDoiTra : "đổi trả"
-    NhanVien ||--o{ PhieuDoiTra : "xử lý"
-    PhieuDoiTra ||--|{ CT_DoiTra : "gồm"
-    BienThe ||--o{ CT_DoiTra : "hàng trả"
-    BienThe |o--o{ CT_DoiTra : "hàng đổi sang"
-
-    VaiTro {
-        int MaVaiTro PK
-        nvarchar TenVaiTro UK
-    }
-    NhanVien {
-        int MaNV PK
-        nvarchar HoTen
-        varchar SoDienThoai UK
-        varchar TenDangNhap UK
-        decimal LuongCoBan
-        int MaVaiTro FK
-        bit TrangThai
-    }
-    HangThanhVien {
-        int MaHang PK
-        nvarchar TenHang UK
-        decimal ChiTieuToiThieu UK
-        decimal TyLeGiam
-    }
-    KhachHang {
-        int MaKH PK
-        nvarchar HoTen
-        varchar SoDienThoai UK
-        int DiemTichLuy
-        decimal TongChiTieu
-        int MaHang FK
-    }
-    DanhMuc {
-        int MaDM PK
-        nvarchar TenDM UK
-        int MaDMCha FK
-    }
-    ThuongHieu {
-        int MaTH PK
-        nvarchar TenTH UK
-    }
-    MauSac {
-        int MaMau PK
-        nvarchar TenMau UK
-        char MaHex
-    }
-    KichCo {
-        int MaKichCo PK
-        varchar TenKichCo UK
-        tinyint ThuTu
-    }
-    SanPham {
-        int MaSP PK
-        nvarchar TenSP
-        int MaDM FK
-        int MaTH FK
-        nvarchar ChatLieu
-        nvarchar DoiTuong
-    }
-    BienThe {
-        int MaBT PK
-        int MaSP FK
-        int MaMau FK
-        int MaKichCo FK
-        varchar SKU UK
-        decimal GiaBan
-        int SoLuongTon
-        int TonToiThieu
-        rowversion PhienBan
-    }
-    LichSuGia {
-        int MaLS PK
-        int MaBT FK
-        decimal GiaCu
-        decimal GiaMoi
-        datetime2 NgayThayDoi
-    }
-    NhaCungCap {
-        int MaNCC PK
-        nvarchar TenNCC UK
-        varchar MaSoThue UK
-    }
-    PhieuNhap {
-        int MaPN PK
-        int MaNCC FK
-        int MaNV FK
-        datetime2 NgayNhap
-        decimal TongTien
-    }
-    CT_PhieuNhap {
-        int MaPN PK, FK
-        int MaBT PK, FK
-        int SoLuong
-        decimal DonGiaNhap
-    }
-    KhuyenMai {
-        int MaKM PK
-        varchar MaCode UK
-        varchar LoaiGiam
-        decimal GiaTriGiam
-        decimal DonToiThieu
-        decimal GiamToiDa
-        datetime2 NgayBatDau
-        datetime2 NgayKetThuc
-        int SoLuotToiDa
-        int SoLuotDaDung
-    }
-    HoaDon {
-        int MaHD PK
-        datetime2 NgayLap
-        int MaKH FK
-        int MaNV FK
-        varchar KenhBan
-        int MaKM FK
-        decimal TongTienHang
-        decimal GiamGiaKM
-        decimal GiamGiaTV
-        int DiemSuDung
-        int DiemTichDuoc
-        decimal ThanhTien "computed"
-        varchar TrangThai
-    }
-    CT_HoaDon {
-        int MaHD PK, FK
-        int MaBT PK, FK
-        int SoLuong
-        decimal DonGia
-        decimal ThanhTien "computed"
-    }
-    ThanhToan {
-        int MaTT PK
-        int MaHD FK
-        varchar PhuongThuc
-        decimal SoTien
-        varchar MaGiaoDich UK
-        datetime2 NgayThanhToan
-        varchar TrangThai
-    }
-    GioHang {
-        int MaGH PK
-        int MaKH FK
-        datetime2 NgayTao
-        varchar TrangThai
-        int MaHD FK
-    }
-    CT_GioHang {
-        int MaGH PK, FK
-        int MaBT PK, FK
-        int SoLuong
-        datetime2 NgayThem
-    }
-    PhieuDoiTra {
-        int MaPDT PK
-        int MaHD FK
-        int MaNV FK
-        varchar LoaiPhieu
-        nvarchar LyDo
-        decimal TongTienHoan
-    }
-    CT_DoiTra {
-        int MaPDT PK, FK
-        int MaBT PK, FK
-        int SoLuong
-        decimal DonGiaHoan
-        int MaBTDoi FK
-    }
-```
-
-**Bảng bổ sung ở file 12** (ảnh PNG ở trên đã có đủ; bản Mermaid rút gọn):
-
-```mermaid
-erDiagram
-    Sale ||--|{ CT_Sale : "gồm"
-    BienThe ||--o{ CT_Sale : "được sale"
-    KhuyenMai ||--o{ Coupon : "luật giảm của"
-    KhachHang ||--o{ Coupon : "được cấp"
-    HoaDon |o--o| Coupon : "đã dùng"
-    SanPham ||--o{ HinhAnh : "có ảnh"
-    MauSac |o--o{ HinhAnh : "ảnh theo màu"
-
-    Sale {
-        int MaSale PK
-        nvarchar TenSale UK
-        datetime2 NgayBatDau
-        datetime2 NgayKetThuc
-        bit TrangThai
-    }
-    CT_Sale {
-        int MaSale PK, FK
-        int MaBT PK, FK
-        decimal GiaSale
-    }
-    Coupon {
-        int MaCoupon PK
-        varchar MaCode UK
-        int MaKM FK
-        int MaKH FK
-        datetime2 NgayPhat
-        int MaHD FK "UK khi khác NULL"
-        datetime2 NgaySuDung
-    }
-    HinhAnh {
-        int MaHA PK
-        int MaSP FK
-        int MaMau FK
-        varchar DuongDan UK
-        tinyint ThuTu
-        bit LaAnhChinh
-    }
-```
-
-**Bảng bổ sung ở file 13** (giao hàng đơn online):
-
-```mermaid
-erDiagram
-    HoaDon ||--o| GiaoHang : "giao (chỉ đơn ONLINE)"
-    DonViVanChuyen |o--o{ GiaoHang : "vận chuyển"
-    GiaoHang ||--|{ LichSuGiaoHang : "lịch sử trạng thái"
-
-    DonViVanChuyen {
-        int MaDVVC PK
-        nvarchar TenDVVC UK
-        varchar SoDienThoai
-        bit TrangThai
-    }
-    GiaoHang {
-        int MaHD PK, FK
-        nvarchar TenNguoiNhan
-        varchar SoDienThoaiNhan
-        nvarchar DiaChiNhan
-        decimal PhiShip
-        int MaDVVC FK
-        varchar MaVanDon "UK cùng MaDVVC"
-        varchar TrangThai
-        nvarchar GhiChu
-    }
-    LichSuGiaoHang {
-        int MaLSGH PK
-        int MaHD FK
-        varchar TrangThaiCu
-        varchar TrangThaiMoi
-        datetime2 ThoiGian
-        sysname NguoiCapNhat
-        nvarchar GhiChu
-    }
-```
-
-**Bảng bổ sung ở file 14** (kiểm kê kho):
-
-```mermaid
-erDiagram
-    NhanVien ||--o{ PhieuKiemKe : "lập"
-    PhieuKiemKe ||--|{ CT_KiemKe : "gồm"
-    BienThe ||--o{ CT_KiemKe : "được kiểm"
-
-    PhieuKiemKe {
-        int MaPKK PK
-        int MaNV FK
-        datetime2 NgayKiemKe
-        varchar TrangThai
-        datetime2 NgayChot
-        nvarchar GhiChu
-    }
-    CT_KiemKe {
-        int MaPKK PK, FK
-        int MaBT PK, FK
-        int SoLuongHeThong
-        int SoLuongThucTe
-        int ChenhLech "computed"
-        nvarchar LyDo
-    }
-```
-
-**Bảng bổ sung ở file 15** (công nợ nhà cung cấp):
-
-```mermaid
-erDiagram
-    PhieuNhap ||--o{ ThanhToanNCC : "được trả tiền"
-    NhanVien ||--o{ ThanhToanNCC : "lập phiếu chi"
-
-    ThanhToanNCC {
-        int MaTTNCC PK
-        int MaPN FK
-        int MaNV FK
-        datetime2 NgayChi
-        decimal SoTien
-        varchar PhuongThuc
-        varchar MaGiaoDich "UK khi khác NULL"
-        varchar TrangThai
-        nvarchar GhiChu
-    }
-```
-
-**Bảng bổ sung ở file 16** (thu chi và quỹ):
-
-```mermaid
-erDiagram
-    QuyTien ||--o{ PhieuThuChi : "ghi vào"
-    DanhMucThuChi ||--o{ PhieuThuChi : "phân loại"
-    NhanVien ||--o{ PhieuThuChi : "lập"
-
-    QuyTien {
-        int MaQuy PK
-        nvarchar TenQuy UK
-        varchar LoaiQuy
-        varchar SoTaiKhoan
-        decimal SoDuDauKy
-        datetime2 NgayMo
-        bit LaQuyChinh "UK theo LoaiQuy khi = 1"
-        bit TrangThai
-    }
-    DanhMucThuChi {
-        int MaDMTC PK
-        nvarchar TenDMTC UK
-        varchar Loai
-    }
-    PhieuThuChi {
-        int MaPTC PK
-        int MaQuy FK
-        int MaDMTC FK
-        int MaNV FK
-        datetime2 NgayLap
-        decimal SoTien
-        nvarchar NoiDung
-        varchar TrangThai
-    }
-```
-
-Tiền bán hàng, tiền hoàn và tiền trả nhà cung cấp **không** có khóa ngoại tới `QuyTien`: view `vw_SoQuy` gán chúng vào quỹ chính theo phương thức thanh toán (mục 4.10).
-
-Mối quan hệ nhiều-nhiều **Hóa đơn – Biến thể**, **Phiếu nhập – Biến thể**, **Giỏ hàng – Biến thể**, **Phiếu đổi trả – Biến thể** và **Đợt sale – Biến thể** được tách thành các bảng chi tiết `CT_*`. Bảng chi tiết dùng khóa chính ghép từ hai khóa ngoại. Thuộc tính riêng của mối quan hệ (số lượng, đơn giá) nằm trong bảng chi tiết.
+Quan hệ N–N và quan hệ 3 ngôi vẽ bằng **hình thoi** kèm thuộc tính của quan hệ, nên ảnh không có bảng chi tiết `CT_*`. Thanh toán là hai cột `PhuongThuc`, `MaGiaoDich` của `HoaDon`. Phiếu đổi trả nối với `GioHang` qua `MaGH`. "Trả / đổi" là một quan hệ 3 ngôi duy nhất giữa phiếu đổi trả và hai vai của `BienThe` (hàng trả, đổi sang). Bảng chi tiết chỉ xuất hiện ở lược đồ quan hệ (mục 2.2).
 
 ### 2.2. Lược đồ quan hệ
 
@@ -537,12 +178,11 @@ Ký hiệu: **in đậm** là khóa chính, *in nghiêng* là khóa ngoại (→
 - PhieuNhap(**MaPN**, *MaNCC*→NhaCungCap, *MaNV*→NhanVien, NgayNhap, TongTien, GhiChu)
 - CT_PhieuNhap(***MaPN***→PhieuNhap, ***MaBT***→BienThe, SoLuong, DonGiaNhap)
 - KhuyenMai(**MaKM**, MaCode, TenKM, LoaiGiam, GiaTriGiam, DonToiThieu, GiamToiDa, NgayBatDau, NgayKetThuc, SoLuotToiDa, SoLuotDaDung, TrangThai)
-- HoaDon(**MaHD**, NgayLap, *MaKH*→KhachHang, *MaNV*→NhanVien, KenhBan, *MaKM*→KhuyenMai, TongTienHang, GiamGiaKM, GiamGiaTV, DiemSuDung, DiemTichDuoc, ThanhTien, TrangThai)
+- HoaDon(**MaHD**, NgayLap, *MaKH*→KhachHang, *MaNV*→NhanVien, KenhBan, *MaKM*→KhuyenMai, TongTienHang, GiamGiaKM, GiamGiaTV, DiemSuDung, DiemTichDuoc, ThanhTien, TrangThai, PhuongThuc, MaGiaoDich)
 - CT_HoaDon(***MaHD***→HoaDon, ***MaBT***→BienThe, SoLuong, DonGia, ThanhTien)
-- ThanhToan(**MaTT**, *MaHD*→HoaDon, PhuongThuc, SoTien, MaGiaoDich, NgayThanhToan, TrangThai)
 - GioHang(**MaGH**, *MaKH*→KhachHang, NgayTao, NgayCapNhat, TrangThai, *MaHD*→HoaDon)
 - CT_GioHang(***MaGH***→GioHang, ***MaBT***→BienThe, SoLuong, NgayThem)
-- PhieuDoiTra(**MaPDT**, *MaHD*→HoaDon, *MaNV*→NhanVien, NgayDoiTra, LoaiPhieu, LyDo, TongTienHoan)
+- PhieuDoiTra(**MaPDT**, *MaGH*→GioHang, *MaNV*→NhanVien, NgayDoiTra, LoaiPhieu, LyDo, TongTienHoan)
 - CT_DoiTra(***MaPDT***→PhieuDoiTra, ***MaBT***→BienThe, SoLuong, DonGiaHoan, *MaBTDoi*→BienThe)
 
 Bảng bổ sung ở file 12:
@@ -582,11 +222,11 @@ Bảng bổ sung ở file 17, 19 (tài khoản đăng nhập) và file 22 (AI):
   - `HoaDon.MaKH` cho phép NULL để biểu diễn khách lẻ (quan hệ 0..1). `HoaDon.MaNV` cho phép NULL với đơn online. Hai CHECK bảo đảm: đơn tại quầy phải có thu ngân, đơn online phải có khách.
   - `GioHang.MaHD` cho phép NULL và có **filtered unique index**, nên một hóa đơn ứng với tối đa một giỏ. Một filtered unique index khác trên `GioHang(MaKH) WHERE TrangThai = 'DANGMUA'` bảo đảm mỗi khách chỉ có một giỏ đang mua.
   - `DanhMuc.MaDMCha` là khóa ngoại tự tham chiếu, dùng để tạo cây danh mục.
-  - `CT_DoiTra` có **hai** khóa ngoại tới `BienThe`: hàng khách trả (`MaBT`) và hàng đổi sang (`MaBTDoi`).
+  - `PhieuDoiTra.MaGH` nối phiếu đổi trả với `GioHang` (hóa đơn gốc lấy qua `GioHang.MaHD`), nên chỉ đơn online mới đổi trả được. `CT_DoiTra` có **hai** khóa ngoại tới `BienThe`: hàng khách trả (`MaBT`) và hàng đổi sang (`MaBTDoi`).
   - Chỉ `CT_PhieuNhap` và `CT_Sale` (file 12) dùng `ON DELETE CASCADE`, vì chi tiết không tồn tại được khi không có phiếu hoặc đợt sale. Hóa đơn và đổi trả là chứng từ nên không cascade; hủy hóa đơn bằng cách đổi trạng thái chứ không xóa. `HinhAnh` không cascade theo `SanPham` vì sản phẩm chỉ xóa mềm.
   - `GiaoHang.MaHD` vừa là khóa chính vừa là khóa ngoại tới `HoaDon`, nên mỗi hóa đơn có tối đa một phiếu giao (quan hệ 1–0..1). Chỉ đơn ONLINE mới có phiếu giao; điều kiện này nằm ở bảng `HoaDon` nên CHECK không kiểm được, trigger TR12 kiểm tra. `MaDVVC` và `MaVanDon` cho phép NULL khi đơn chưa bàn giao; CHECK `CK_GiaoHang_CoVanDon` buộc có cả hai khi đơn đang giao, đã giao hoặc giao thất bại. Filtered unique index `(MaDVVC, MaVanDon) WHERE MaVanDon IS NOT NULL` chặn trùng mã vận đơn trong cùng một đơn vị.
   - `CT_KiemKe(MaPKK, MaBT)` là khóa ghép: một biến thể chỉ có một dòng trong một phiếu kiểm kê. Phiếu kiểm kê là chứng từ nên không cascade, và phiếu đã chốt không xóa dòng được (trigger TR14).
-  - `ThanhToanNCC.MaPN` nối phiếu chi với phiếu nhập (1–n): một phiếu nhập trả được nhiều lần. Không cascade vì phiếu chi là chứng từ. `MaGiaoDich` (số ủy nhiệm chi) cho phép NULL với tiền mặt và có filtered unique index, giống `ThanhToan.MaGiaoDich` bên bán hàng.
+  - `ThanhToanNCC.MaPN` nối phiếu chi với phiếu nhập (1–n): một phiếu nhập trả được nhiều lần. Không cascade vì phiếu chi là chứng từ. `MaGiaoDich` (số ủy nhiệm chi) cho phép NULL với tiền mặt và có filtered unique index, giống `HoaDon.MaGiaoDich` bên bán hàng.
   - `QuyTien`: filtered unique index `(LoaiQuy) WHERE LaQuyChinh = 1` bảo đảm mỗi loại quỹ có tối đa một quỹ chính, nên mỗi khoản tiền bán hàng được gán vào đúng một quỹ. CHECK `CK_QuyTien_SoTaiKhoan` buộc quỹ ngân hàng có số tài khoản, quỹ tiền mặt thì không; `CK_QuyTien_QuyChinhDangDung` không cho quỹ chính ở trạng thái ngừng dùng.
   - `Coupon.MaHD` cho phép NULL (coupon chưa dùng) và có filtered unique index, nên một hóa đơn dùng tối đa một coupon, và vì chỉ có một cột MaHD nên mỗi coupon chỉ dùng một lần. CHECK `CK_Coupon_DaDung` buộc `MaHD` và `NgaySuDung` cùng NULL hoặc cùng có giá trị. Filtered unique index `HinhAnh(MaSP) WHERE LaAnhChinh = 1` cho mỗi sản phẩm tối đa một ảnh chính.
   - `HinhAnh.MaMau` cho phép NULL (ảnh chung của sản phẩm). Không dùng được khóa ngoại ghép (MaSP, MaMau) → BienThe vì khóa của BienThe có thêm MaKichCo, nên trigger TR11 kiểm tra sản phẩm có biến thể mang màu đó.
@@ -606,7 +246,7 @@ Bảng bổ sung ở file 17, 19 (tài khoản đăng nhập) và file 22 (AI):
 | Nhóm bảng | Khóa (chính và ứng viên) | Phụ thuộc hàm | Dạng chuẩn |
 |---|---|---|---|
 | Danh mục khóa đơn: VaiTro, HangThanhVien, ThuongHieu, MauSac, KichCo, DanhMuc, NhaCungCap, DonViVanChuyen, DanhMucThuChi, QuyTien, Sale, KhuyenMai, AI_LanHuanLuyen | Mã (IDENTITY); khóa tự nhiên UNIQUE cũng là khóa ứng viên: TenDM, TenMau, MaSoThue, MaCode, TenQuy, … | Mã → các thuộc tính; TenX → Mã | **BCNF**: vế trái mọi PTH là khóa ứng viên |
-| Thực thể khóa đơn có khóa ngoại: NhanVien, KhachHang, SanPham, BienThe, LichSuGia, PhieuNhap, HoaDon, ThanhToan, GioHang, PhieuDoiTra, Coupon, HinhAnh, LichSuGiaoHang, PhieuKiemKe, ThanhToanNCC, PhieuThuChi | Mã; thêm khóa ứng viên: SoDienThoai (KhachHang), TenDangNhap (NhanVien), SKU và (MaSP, MaMau, MaKichCo) (BienThe), MaCode (Coupon) | Mã → thuộc tính của chính thực thể + khóa ngoại. Thuộc tính mô tả của bảng được tham chiếu (TenSP, TyLeGiam, TenVaiTro, …) **không** chép sang | Khóa đơn nên không có phụ thuộc bộ phận (2NF). Không có phụ thuộc bắc cầu (3NF). Vế trái đều là khóa ứng viên: **BCNF** |
+| Thực thể khóa đơn có khóa ngoại: NhanVien, KhachHang, SanPham, BienThe, LichSuGia, PhieuNhap, HoaDon, GioHang, PhieuDoiTra, Coupon, HinhAnh, LichSuGiaoHang, PhieuKiemKe, ThanhToanNCC, PhieuThuChi | Mã; thêm khóa ứng viên: SoDienThoai (KhachHang), TenDangNhap (NhanVien), SKU và (MaSP, MaMau, MaKichCo) (BienThe), MaCode (Coupon) | Mã → thuộc tính của chính thực thể + khóa ngoại. Thuộc tính mô tả của bảng được tham chiếu (TenSP, TyLeGiam, TenVaiTro, …) **không** chép sang | Khóa đơn nên không có phụ thuộc bộ phận (2NF). Không có phụ thuộc bắc cầu (3NF). Vế trái đều là khóa ứng viên: **BCNF** |
 | Thực thể yếu 1–1: GiaoHang, TaiKhoanWeb, TaiKhoanNhanVien | MaHD / MaKH / MaNV (vừa là khóa chính vừa là khóa ngoại) | Khóa → các thuộc tính | **BCNF** |
 | Quan hệ N–N và 3 ngôi: CT_HoaDon, CT_PhieuNhap, CT_GioHang, CT_DoiTra, CT_Sale, CT_KiemKe | Khóa ghép (Mã phiếu, MaBT) | (Mã phiếu, MaBT) → SoLuong, DonGia, …; không thuộc tính nào chỉ phụ thuộc một phần khóa | **BCNF** |
 | AI_LuatMuaCung | (MaLan, MaSPA, MaSPB) | Khóa → SoHDCung, DoTinCay, DoNang | **BCNF** nếu chỉ lưu SoHDCung; DoTinCay, DoNang là kết quả mô hình được lưu lại (xem bảng phi chuẩn) |
@@ -615,7 +255,7 @@ Phần dưới phân tích chi tiết từng dạng chuẩn.
 
 **1NF.** Mọi thuộc tính đều nguyên tố. Một thiết kế dễ mắc lỗi là lưu "size: S,M,L" hoặc "màu: đỏ, đen" thành chuỗi trong bảng SanPham. Thiết kế này tách mỗi tổ hợp màu × size thành một dòng `BienThe`, và tách nhiều mặt hàng trong một hóa đơn thành các dòng `CT_HoaDon`.
 
-Phương thức thanh toán **không** đặt trong `HoaDon`. Một hóa đơn có thể được trả bằng nhiều phương thức, nên nếu đặt trong HoaDon thì sẽ thành nhóm lặp, vi phạm 1NF. Vì vậy nó được tách sang bảng `ThanhToan` (quan hệ 1–n). Hiện `sp_BanHang` mới ghi một dòng thanh toán cho mỗi hóa đơn (xem mục 1.2).
+Thông tin thanh toán (`PhuongThuc`, `MaGiaoDich`) nằm ngay trên `HoaDon` dưới dạng thuộc tính đơn trị vì mỗi hóa đơn chỉ thanh toán bằng một phương thức, nên `HoaDon` vẫn đạt 1NF (nếu sau này cần chia nhiều phương thức cho một hóa đơn thì phải tách thành bảng thanh toán riêng để không tạo nhóm lặp).
 
 **2NF.** Chỉ các bảng có khóa ghép mới có thể vi phạm 2NF:
 - `CT_HoaDon(MaHD, MaBT)`: SoLuong và DonGia phụ thuộc vào **cả** hai thành phần khóa. Nếu đặt TenSP hay GiaBan hiện hành vào đây thì chúng chỉ phụ thuộc MaBT, tức là phụ thuộc bộ phận. Vì vậy TenSP và GiaBan nằm ở `SanPham` và `BienThe`.
@@ -633,7 +273,7 @@ Phương thức thanh toán **không** đặt trong `HoaDon`. Một hóa đơn c
 - **Thu chi và quỹ (file 16):**
   - `PhieuThuChi` không có cột "thu hay chi": điều này phụ thuộc vào danh mục (`MaDMTC → Loai`). Nếu lưu thêm trong phiếu thì thành phụ thuộc bắc cầu, và có thể lệch (danh mục "Lương" mà phiếu lại ghi THU).
   - Số dư quỹ không lưu thành cột, mà F6 `fn_SoDuQuy(@Ngay)` tính bằng số dư đầu kỳ + thu − chi.
-  - Tiền bán hàng, tiền hoàn và tiền trả nhà cung cấp **không** được chép thành phiếu thu chi. Chúng đã nằm ở `ThanhToan`, `PhieuDoiTra` và `ThanhToanNCC`; chép lại sẽ thành dữ liệu lặp và dễ lệch khi hủy hóa đơn hay hủy phiếu chi. View `vw_SoQuy` gộp các nguồn này khi cần xem.
+  - Tiền bán hàng, tiền hoàn và tiền trả nhà cung cấp **không** được chép thành phiếu thu chi. Chúng đã nằm ở `HoaDon`, `PhieuDoiTra` và `ThanhToanNCC`; chép lại sẽ thành dữ liệu lặp và dễ lệch khi hủy hóa đơn hay hủy phiếu chi. View `vw_SoQuy` gộp các nguồn này khi cần xem.
 
 - **Tài khoản đăng nhập (file 17, 19)** tách thành bảng riêng quan hệ 1–(0,1) chứ không thêm cột MatKhauHash vào KhachHang, NhanVien. Khách mua tại quầy không có tài khoản web, nên nếu đặt cột trong KhachHang thì sẽ có nhiều giá trị NULL. Bảng riêng cũng cho phép cấp quyền chặt hơn: `r_WebApp` chỉ đọc chuỗi băm của **một** khách qua `sp_Web_LayMatKhau`. Về chuẩn hóa thì cả hai cách đều BCNF, vì MaKH → MatKhauHash.
 - **AI (file 22)** tách thông tin của **lần huấn luyện** (khung dữ liệu, tổng số hóa đơn, ngưỡng) ra bảng `AI_LanHuanLuyen`. Nếu chép các cột này xuống từng dòng luật thì có phụ thuộc MaLan → (TuNgay, DenNgay, SoHoaDon), tức phụ thuộc vào một phần khóa (MaLan, MaSPA, MaSPB), vi phạm 2NF. Support của luật không lưu, vì nó bằng SoHDCung / AI_LanHuanLuyen.SoHoaDon.
@@ -676,10 +316,10 @@ Xem `01_TaoCSDL_Bang.sql` và `05_DuLieuMau.sql`. Tất cả ràng buộc đều
 | HangThanhVien | 10 | NhaCungCap | 10 |
 | KhachHang | 12 | PhieuNhap / CT_PhieuNhap | 13 / 42 |
 | DanhMuc | 14 | KhuyenMai | 10 |
-| ThuongHieu | 10 | HoaDon / CT_HoaDon | 23 / 47 (18 tại quầy, 5 online) |
-| MauSac | 12 | PhieuDoiTra / CT_DoiTra | 11 / 11 |
-| ThanhToan | 23 | GioHang / CT_GioHang | 10 / 15 |
-| KichCo | 12 | SanPham | 13 |
+| ThuongHieu | 10 | HoaDon / CT_HoaDon | 23 / 47 (10 tại quầy, 13 online) |
+| MauSac | 12 | PhieuDoiTra / CT_DoiTra | 10 / 10 |
+| KichCo | 12 | GioHang / CT_GioHang | 18 / 32 |
+| SanPham | 13 | | |
 | Sale / CT_Sale *(file 12)* | 3 / 11 | Coupon *(file 12)* | 6 |
 | HinhAnh *(file 12)* | 26 | DonViVanChuyen *(file 13)* | 3 |
 | GiaoHang *(file 13)* | 5 | LichSuGiaoHang *(file 13)* | 21 |
@@ -689,7 +329,7 @@ Xem `01_TaoCSDL_Bang.sql` và `05_DuLieuMau.sql`. Tất cả ràng buộc đều
 
 Các bảng danh mục được INSERT trực tiếp. Phiếu nhập, hóa đơn, đổi trả, hủy hóa đơn và đổi giá được nạp **qua stored procedure**, nên tồn kho, điểm, hạng thành viên và lịch sử giá đều do trigger tự tính. Sau khi nạp, truy vấn đối chiếu *tồn kho = nhập − bán + trả − đổi ra* cho kết quả 0 dòng lệch. Một số chi tiết của cách nạp:
 - **Bảng danh mục ghi kèm khóa** bằng `SET IDENTITY_INSERT … ON` (VaiTro, NhanVien, HangThanhVien, DanhMuc, ThuongHieu, MauSac, KichCo, SanPham, BienThe, NhaCungCap, KhuyenMai). Nhờ vậy các mã mà báo cáo và các file kiểm thử dùng luôn cố định, ví dụ MaBT 19 = SP005-M08-L, MaBT 40 = SP012-M02-FREE. Khách hàng vẫn nạp qua `sp_ThemKhachHang`.
-- **5 đơn online cũ được nạp bằng `sp_BanHang`** (`@KenhBan = 'ONLINE'`, `@NgayLap` là ngày trong quá khứ), vì `sp_ThanhToanGioHang` luôn lấy giờ hiện tại. `sp_BanHang` chính là procedure mà `sp_ThanhToanGioHang` gọi ở bước 2–4. Phần giỏ hàng của các đơn này (giỏ DADATHANG gắn MaHD, các dòng giỏ giống hệt CT_HoaDon) và hai giỏ bỏ (DABO) được ghi trực tiếp. Ba giỏ đang mua (KH1, KH3, KH10) tạo bằng `sp_ThemVaoGioHang` lúc chạy file.
+- **13 đơn online cũ được nạp bằng `sp_BanHang`** (`@KenhBan = 'ONLINE'`, `@NgayLap` là ngày trong quá khứ), vì `sp_ThanhToanGioHang` luôn lấy giờ hiện tại. `sp_BanHang` chính là procedure mà `sp_ThanhToanGioHang` gọi ở bước 2–4. Phần giỏ hàng của các đơn này (giỏ `DADATHANG` gắn `MaHD`, các dòng giỏ giống hệt `CT_HoaDon`), hai giỏ bỏ (`DABO`) được ghi trực tiếp, và ba giỏ đang mua (KH1, KH3, KH10) tạo bằng `sp_ThemVaoGioHang` lúc chạy file. Vì phiếu đổi trả gắn với `GioHang`, các hóa đơn có đổi trả trong dữ liệu mẫu (HĐ3, 5, 8, 9, 10, 13, 16, 17, 20, 21) đều là đơn online.
 - **`LichSuGia.NgayThayDoi` được sửa lại sau mỗi lần đổi giá:** TR3 ghi `SYSDATETIME()`, nên file 05 đặt lại cột này về đúng ngày đổi giá trong dòng thời gian mẫu (01/09, 15/10, 01/11, 20/11/2026).
 
 Dữ liệu của 4 bảng file 12 cũng INSERT trực tiếp, trong một transaction, và lấy số liệu từ dữ liệu mẫu nên không phải ghi tay:
@@ -725,7 +365,7 @@ Dữ liệu file 16 (kế toán MaNV 10 lập mọi phiếu):
   - Một cặp phiếu chuyển quỹ: nộp 20 triệu tiền mặt vào tài khoản (phiếu chi ở quỹ tiền mặt, phiếu thu ở tài khoản).
   - Một phiếu lập nhầm quỹ, đã hủy.
 
-Bảng số dòng ở trên là sau file 05 (và file 12 đến 16 cho các bảng bổ sung). Các file 06, 07, 09, 10 đều ROLLBACK hoặc tự dọn phần dữ liệu chúng ghi, nên số dòng không đổi. Sau file 08 thì HoaDon có 200.023 dòng, CT_HoaDon 400.047, ThanhToan 200.023 và KhachHang 2.012.
+Bảng số dòng ở trên là sau file 05 (và file 12 đến 16 cho các bảng bổ sung). Các file 06, 07, 09, 10 đều ROLLBACK hoặc tự dọn phần dữ liệu chúng ghi, nên số dòng không đổi. Sau file 08 thì HoaDon có 200.023 dòng, CT_HoaDon 400.047 và KhachHang 2.012.
 
 ---
 
@@ -754,9 +394,9 @@ Mã lỗi tự định nghĩa: 500xx cho procedure, 501xx cho trigger. Danh sác
 
 | Tên | Chức năng | Điểm kỹ thuật |
 |---|---|---|
-| `sp_BanHang` | Lập hóa đơn hoàn chỉnh (tại quầy hoặc online): kiểm tra tồn, áp khuyến mãi, giảm giá hạng, trừ và cộng điểm, cộng chi tiêu, **ghi `ThanhToan`** (một phương thức, một dòng) | `UPDLOCK, ROWLOCK` trên BienThe và KhachHang, chống bán vượt tồn khi có tranh chấp; TVP; tham số OUTPUT `@MaHD` |
+| `sp_BanHang` | Lập hóa đơn hoàn chỉnh (tại quầy hoặc online): kiểm tra tồn, áp khuyến mãi, giảm giá hạng, trừ và cộng điểm, cộng chi tiêu, **ghi `PhuongThuc` và `MaGiaoDich` trên `HoaDon`** | `UPDLOCK, ROWLOCK` trên BienThe và KhachHang, chống bán vượt tồn khi có tranh chấp; TVP; tham số OUTPUT `@MaHD` |
 | `sp_NhapHang` | Lập phiếu nhập nhiều dòng | Kiểm tra NCC, nhân viên, giá nhập < giá bán |
-| `sp_DoiTraHang` | Đổi size/màu hoặc trả hàng hoàn tiền | Khóa hóa đơn gốc bằng UPDLOCK, kiểm tra hạn 30 ngày và cùng sản phẩm, hoàn tiền theo tỷ lệ đã giảm, trừ điểm |
+| `sp_DoiTraHang` | Đổi size/màu hoặc trả hàng hoàn tiền | Kiểm tra hóa đơn có giỏ hàng (đơn online), khóa hóa đơn gốc bằng UPDLOCK, kiểm tra hạn 30 ngày và cùng sản phẩm, hoàn tiền theo tỷ lệ đã giảm, trừ điểm |
 | `sp_HuyHoaDon` | Hủy hóa đơn | Kiểm tra vai trò Quản lý/Admin của nhân viên `@MaNV` được truyền vào; chặn khi đã có phiếu đổi trả. Chặn chính là quyền DENY EXECUTE ở mục 7.1 |
 | `sp_CapNhatGiaBan` | Đổi giá một biến thể, hoặc ±% cho mọi biến thể của một sản phẩm | Trigger TR3 ghi lịch sử giá |
 | `sp_ThemKhachHang` | Đăng ký thành viên | `UPDLOCK, HOLDLOCK` khi kiểm tra trùng SĐT (tránh hai thu ngân đăng ký trùng cùng lúc) |
@@ -774,7 +414,7 @@ Mã lỗi tự định nghĩa: 500xx cho procedure, 501xx cho trigger. Danh sác
 | TR4 `trg_KhachHang_XetHang` | KhachHang AFTER I/U | Xét lại hạng theo `TongChiTieu`, cả hai chiều: tăng khi mua, hạ khi trả hàng hoặc hủy hóa đơn |
 | TR5 `trg_CTDoiTra_XuLy` | CT_DoiTra AFTER INSERT | Kiểm tra hóa đơn gốc chưa hủy, hàng thuộc hóa đơn, đúng loại phiếu (phiếu đổi phải cùng sản phẩm), tổng số lượng đổi trả qua mọi phiếu không vượt số đã mua; nhập lại hàng trả; xuất hàng đổi sang; tính `TongTienHoan` |
 | TR6 `trg_CTDoiTra_KhongSuaXoa` | CT_DoiTra AFTER U/D | Chứng từ đã lập không được sửa hoặc xóa |
-| TR7 `trg_HoaDon_Huy` | HoaDon AFTER UPDATE | Khi chuyển trạng thái sang DAHUY: hoàn tồn, hoàn điểm, hoàn chi tiêu, chuyển `ThanhToan` sang DAHOAN, hoàn lượt khuyến mãi; chặn khôi phục hóa đơn đã hủy |
+| TR7 `trg_HoaDon_Huy` | HoaDon AFTER UPDATE | Khi chuyển trạng thái sang DAHUY: hoàn tồn, hoàn điểm, hoàn chi tiêu, hoàn lượt khuyến mãi (khoản thanh toán trên hóa đơn coi như đã hoàn); chặn khôi phục hóa đơn đã hủy |
 | TR8 `trg_NhanVien_XoaMem` | NhanVien **INSTEAD OF** DELETE | Xóa mềm: chuyển `TrangThai = 0` |
 
 Mọi trigger đều xử lý theo **tập hợp** (JOIN với `inserted`/`deleted`, GROUP BY theo MaBT), nên vẫn đúng khi một câu lệnh tác động nhiều dòng.
@@ -828,7 +468,7 @@ File 15 có thêm function F5 `fn_CongNoPhieuNhap(@Ngay)`, xem mục 4.9. File 1
 | 3 | Dùng 9999 điểm | `50015: Khách chỉ có 63 điểm.` |
 | 4 | Trả 5 cái trong khi chỉ mua 1 | `50105` (trigger TR5) |
 | 5 | Đổi trả sau 30 ngày | `50037` |
-| 6 | Đổi đầm sang túi | `50034` |
+| 6 | Đổi đầm sang túi (HĐ22 online); đổi trả HĐ23 (tại quầy) | `50034`; `50032` |
 | 7 | Thu ngân hủy hóa đơn; hủy lại hóa đơn đã hủy | `50040`; `50042` |
 | 8 | Đăng ký trùng SĐT | `50060` |
 | 9 | `UPDATE GiaBan = -1` | Lỗi 547, vi phạm `CK_BienThe_GiaBan` |
@@ -842,15 +482,15 @@ Dữ liệu các ca dùng (ngày lập hóa đơn và ngày đổi trả trong f
 - Ca 3: KH3 (63 điểm).
 - Ca 4: HĐ22, MaBT 12, mua 1 trả 5.
 - Ca 5: HĐ3, ngày trả 15/06/2026, tức sau 42 ngày.
-- Ca 6: HĐ23, đổi MaBT 33 (đầm) sang MaBT 40 (túi).
+- Ca 6: HĐ22 (online, có giỏ), đổi MaBT 33 (đầm) sang MaBT 40 (túi) → `50034`. Ca 6b: HĐ23 (đơn tại quầy, không có giỏ) → `50032`.
 - Ca 7: thu ngân MaNV 4 hủy HĐ22, sau đó Quản lý MaNV 2 hủy lại HĐ14.
 - Ca 10: MaNV 12 (Marketing, đang làm).
 - Ca 11: KH3 mua 1 đầm (MaBT 33, 649.000đ), dùng 10 điểm; hóa đơn 639.000đ, được 63 điểm. Trong giao dịch KH3 có 116 điểm và tồn đầm còn 5; sau ROLLBACK quay về 63 điểm, tồn 6, không còn hóa đơn.
 - Ca 12: KH12 (không có giỏ nào), MaBT 33 tồn 6.
 
-Mọi ca chạy trong transaction rồi ROLLBACK. Trước và sau khi chạy, file chụp "vân tay" của 22 bảng (số dòng, `CHECKSUM_AGG(BINARY_CHECKSUM(*))`, `IDENT_CURRENT`) rồi so sánh. ROLLBACK không trả lại số IDENTITY đã cấp, nên trước khi chụp lần 2, file đặt lại IDENTITY của từng bảng về giá trị trước khi chạy (không thấp hơn MAX hiện có). Chạy file 06 bao nhiêu lần thì hóa đơn tiếp theo vẫn là **MaHD 24** (mục 5.4).
+Mọi ca chạy trong transaction rồi ROLLBACK. Trước và sau khi chạy, file chụp "vân tay" của 21 bảng (số dòng, `CHECKSUM_AGG(BINARY_CHECKSUM(*))`, `IDENT_CURRENT`) rồi so sánh. ROLLBACK không trả lại số IDENTITY đã cấp, nên trước khi chụp lần 2, file đặt lại IDENTITY của từng bảng về giá trị trước khi chạy (không thấp hơn MAX hiện có). Chạy file 06 bao nhiêu lần thì hóa đơn tiếp theo vẫn là **MaHD 24** (mục 5.4).
 
-Bảng kết quả có **15 dòng, tất cả đều Đạt**: 14 dòng cho 12 ca (ca 7 và ca 12 mỗi ca có hai thao tác) và 1 dòng "Dữ liệu mẫu không đổi sau 12 ca".
+Bảng kết quả có **16 dòng, tất cả đều Đạt**: 15 dòng cho các ca (ca 6, ca 7 và ca 12 mỗi ca có hai thao tác) và 1 dòng "Dữ liệu mẫu không đổi sau 12 ca".
 
 Ví dụ số liệu hóa đơn HĐ5 trong dữ liệu mẫu: tiền hàng 658.000 − mã FREESHIP30 30.000 − hạng Thân thiết 0,5% × 628.000 (3.140, làm tròn xuống 3.000) = **625.000đ**, khách được 62 điểm. Phần tự kiểm tra cuối file 03 và file 05 đều so đúng con số này.
 
@@ -925,7 +565,7 @@ File 13 thêm 3 bảng mà không sửa file 01–12. `HoaDon.TrangThai` giữ n
 | 50304 | Hóa đơn đã hủy mà giao hàng chuyển sang trạng thái khác DAHUY |
 
 Ngoài việc chặn lỗi, TR12 làm thêm hai việc:
-- **Hủy giao thì hủy hóa đơn:** khi giao hàng chuyển sang DAHUY, TR12 đổi `HoaDon.TrangThai` sang DAHUY. Trigger TR7 có sẵn (mục 4.3) sẽ hoàn tồn kho, điểm, tổng chi tiêu, lượt khuyến mãi và chuyển `ThanhToan` sang DAHOAN. Đây là trigger lồng nhau (nested trigger).
+- **Hủy giao thì hủy hóa đơn:** khi giao hàng chuyển sang DAHUY, TR12 đổi `HoaDon.TrangThai` sang DAHUY. Trigger TR7 có sẵn (mục 4.3) sẽ hoàn tồn kho, điểm, tổng chi tiêu và lượt khuyến mãi. Đây là trigger lồng nhau (nested trigger).
 - **Ghi lịch sử:** mỗi lần tạo phiếu hoặc đổi trạng thái, TR12 ghi một dòng `LichSuGiaoHang` (trạng thái cũ, mới, thời gian, người cập nhật, ghi chú). Đổi cột khác mà không đổi trạng thái thì không ghi.
 
 `PhiShip` là tiền shop trả cho đơn vị vận chuyển, không cộng vào `HoaDon.ThanhTien`.
@@ -946,7 +586,7 @@ Ngoài việc chặn lỗi, TR12 làm thêm hai việc:
 | 5 | HĐ22: DANGGIAO → DAGIAO, lịch sử có thêm đúng 1 dòng | Chạy được |
 | 6 | Đơn đang giao mà xóa mã vận đơn | 547 (`CK_GiaoHang_CoVanDon`) |
 | 7 | HĐ22 dùng lại mã vận đơn của HĐ6 cùng đơn vị | 2601 (`UQ_GiaoHang_DVVC_MaVanDon`) |
-| 8 | HĐ22 giao thất bại rồi hủy: hóa đơn DAHUY, tồn MaBT 12 tăng 1, thanh toán DAHOAN | Chạy được |
+| 8 | HĐ22 giao thất bại rồi hủy: hóa đơn DAHUY, tồn MaBT 12 tăng 1 | Chạy được |
 | 9 | Hủy HĐ22 trực tiếp, rồi chuyển giao hàng sang GIAOTHATBAI | 50304 |
 | 10 | Số dòng DonViVanChuyen / GiaoHang / LichSuGiaoHang | 3 / 5 / 21 |
 | 11 | Số đơn đã giao / đang giao | 4 / 1 |
@@ -1067,7 +707,7 @@ File 16 thêm 3 bảng, một trigger, một view và một function, không s�
 | Nguồn | Lấy từ | Vào / ra quỹ nào |
 |---|---|---|
 | `THUCHI` | `PhieuThuChi` hợp lệ; thu hay chi theo `DanhMucThuChi.Loai` | Quỹ ghi trên phiếu |
-| `BANHANG` | `ThanhToan` trạng thái `THANHCONG` | Tiền mặt vào quỹ tiền mặt chính; thẻ, chuyển khoản, ví điện tử vào tài khoản ngân hàng chính |
+| `BANHANG` | `HoaDon` trạng thái `HOANTHANH` (`ThanhTien > 0`) | Tiền mặt vào quỹ tiền mặt chính; thẻ, chuyển khoản, ví điện tử vào tài khoản ngân hàng chính |
 | `HOANTIEN` | `PhieuDoiTra` có `TongTienHoan > 0` | Chi từ quỹ tiền mặt chính |
 | `TRANCC` | `ThanhToanNCC` hợp lệ (file 15) | Chi từ quỹ chính theo phương thức của phiếu chi |
 
@@ -1085,7 +725,7 @@ File 16 thêm 3 bảng, một trigger, một view và một function, không s�
 **Chuyển tiền giữa hai quỹ** được ghi bằng hai phiếu: một phiếu "Chuyển quỹ đi" ở quỹ nguồn và một phiếu "Nhận chuyển quỹ" ở quỹ đích. Tổng tiền của shop không đổi (ca 17 bên dưới).
 
 **Giới hạn:**
-- Hóa đơn đã hủy (`ThanhToan` trạng thái `DAHOAN`) không tính vào sổ quỹ, vì bảng không lưu thời điểm hoàn tiền; coi như tiền chưa từng vào quỹ.
+- Hóa đơn đã hủy (`HoaDon.TrangThai = 'DAHUY'`) không tính vào sổ quỹ, vì bảng không lưu thời điểm hoàn tiền; coi như tiền chưa từng vào quỹ.
 - `PhieuDoiTra` không ghi cách hoàn tiền, nên mọi khoản hoàn đều tính là chi từ quỹ tiền mặt chính.
 - TR17 chỉ kiểm tra số dư **cuối sổ**, và chỉ khi lập hoặc hủy phiếu thu chi. Tiền bán hàng, tiền hoàn và tiền trả nhà cung cấp không đi qua trigger này. Lập phiếu lùi ngày có thể làm một ngày trong quá khứ bị âm trong khi cuối sổ vẫn dương.
 - Hai phiếu chuyển quỹ không được nối với nhau bằng khóa; hủy một phiếu thì phải tự hủy phiếu còn lại.
@@ -1110,7 +750,7 @@ File 16 thêm 3 bảng, một trigger, một view và một function, không s�
 | 13 | Thêm một khoản khách trả bằng chuyển khoản: tiền tự vào tài khoản ngân hàng chính | Chạy được |
 | 14 | Số dòng QuyTien / DanhMucThuChi / PhieuThuChi | 3 / 9 / 12 hợp lệ + 1 đã hủy |
 | 15 | Số dòng sổ quỹ bằng tổng số dòng của 4 nguồn (không mất, không nhân đôi) | Khớp |
-| 16 | Tổng thu bán hàng trong sổ quỹ bằng tổng `ThanhToan` thành công | Khớp |
+| 16 | Tổng thu bán hàng trong sổ quỹ bằng tổng `ThanhTien` hóa đơn hoàn thành | Khớp |
 | 17 | Tổng số dư các quỹ = đầu kỳ + thu − chi, tính thẳng từ các bảng nguồn | Khớp |
 | 18 | Chuyển quỹ không làm đổi tổng tiền của shop | 0 |
 | 19 | Không quỹ nào âm lúc 01/12/2026 và ở cuối sổ | 3 / 3 |
@@ -1131,7 +771,7 @@ Sau bảng Đạt/SAI, file in thêm hai bảng tham khảo: số dư từng qu�
 **Kết quả:** hai phiên ghi nhật ký vào bảng tạm toàn cục `##TC_NhatKy`. Nhờ vậy, phiên chạy trước in được dòng thời gian của cả hai phiên kèm bảng Đạt/SAI. Thời gian dưới đây là khoảng ước lượng theo cách dựng kịch bản: phiên giữ khóa chờ 5 giây, phiên kia chạy sau 1–2 giây. Bảng Đạt/SAI kiểm tra "bị chặn ≥ 1 giây" hay "không bị chặn".
 
 **Trả lại dữ liệu mẫu:** để dựng tình huống, một số file ghi thẳng tồn kho (MaBT 19 = 5, MaBT 40 = 1) và tạo hóa đơn thật. `9_DonDep.sql` làm các việc sau:
-- Xóa hóa đơn và giỏ của các kịch bản (MaHD > 23, MaGH > 10).
+- Xóa hóa đơn và giỏ của các kịch bản (MaHD > 23, MaGH > 18).
 - Trả lại điểm, chi tiêu và lượt khuyến mãi mà các hóa đơn đó đã cộng.
 - Tính lại tồn mọi biến thể theo *nhập − bán + trả về − đổi ra*.
 - Đặt lại IDENTITY.
@@ -1199,12 +839,12 @@ Cách chạy: `9_DonDep.sql` (để hóa đơn tiếp theo là HĐ 24), `4_GioHa
 
 | t | Khách A | Khách B |
 |---|---|---|
-| 0 | `sp_ThanhToanGioHang` → `sp_BanHang` đọc BienThe 40 **WITH (UPDLOCK)**: tồn = 1 ≥ 1. Tạo HĐ 24, trigger trừ tồn còn 0, ghi `ThanhToan`. Đang chờ cổng thanh toán (giữ khóa X) | |
+| 0 | `sp_ThanhToanGioHang` → `sp_BanHang` đọc BienThe 40 **WITH (UPDLOCK)**: tồn = 1 ≥ 1. Tạo HĐ 24, trigger trừ tồn còn 0, ghi phương thức thanh toán trên hóa đơn. Đang chờ cổng thanh toán (giữ khóa X) | |
 | 1 | | `sp_BanHang` xin khóa U trên **cùng dòng** BienThe 40 và bị **chặn, phải chờ** |
-| 5 | **COMMIT**: hóa đơn, thanh toán và giỏ DADATHANG được ghi | được cấp khóa, đọc tồn = **0** < 1, nên `THROW 50012` |
-| 5 | | **ROLLBACK toàn bộ**: không hóa đơn, không thanh toán, giỏ B vẫn `DANGMUA` |
+| 5 | **COMMIT**: hóa đơn và giỏ DADATHANG được ghi | được cấp khóa, đọc tồn = **0** < 1, nên `THROW 50012` |
+| 5 | | **ROLLBACK toàn bộ**: không hóa đơn, giỏ B vẫn `DANGMUA` |
 
-**Kết quả:** *Khách A: THANH TOÁN THÀNH CÔNG* sau khoảng 5 giây (thời gian chờ cổng thanh toán). *Khách B: bị từ chối sau khoảng 3–4 giây chờ khóa: Không đủ hàng cho SP012-M02-FREE: tồn 0, cần 1*. Tồn cuối bằng 0, không âm. Giỏ của B vẫn `DANGMUA`, và B không có hóa đơn hay dòng thanh toán mới.
+**Kết quả:** *Khách A: THANH TOÁN THÀNH CÔNG* sau khoảng 5 giây (thời gian chờ cổng thanh toán). *Khách B: bị từ chối sau khoảng 3–4 giây chờ khóa: Không đủ hàng cho SP012-M02-FREE: tồn 0, cần 1*. Tồn cuối bằng 0, không âm. Giỏ của B vẫn `DANGMUA`, và B không có hóa đơn mới.
 
 **Chạy đồng thời thật sự (không có WAITFOR giữ khóa)**, file `4_GioHang_15Lan_A/_B.sql`:
 - Hai phiên gọi `sp_ThanhToanGioHang` **cùng một lúc**, 15 vòng liên tiếp.
@@ -1256,8 +896,8 @@ Nếu không có lớp 1, tình huống sẽ giống lost update ở mục 5.1: 
 
 **Dữ liệu thử tải** (một transaction, chỉ sinh một lần):
 - 2.000 khách thử tải.
-- **200.000 hóa đơn** từ 02/05 đến 24/11/2026: 30% khách lẻ, 10% đơn online. MaHD tăng theo NgayLap, bắt đầu từ 24.
-- **400.000 dòng chi tiết** và 200.000 dòng thanh toán.
+- **200.000 hóa đơn** từ 02/05 đến 24/11/2026: 30% khách lẻ, 10% đơn online (trả `TIENMAT`). MaHD tăng theo NgayLap, bắt đầu từ 24.
+- **400.000 dòng chi tiết**.
 - 1 phiếu nhập bù đúng bằng số hàng đã bán ra trong dữ liệu thử.
 
 Dữ liệu được ghi thẳng vào bảng, tắt TR1 và TR2 trong lúc nạp, vì tồn đã được bù sẵn. Sau khi nạp, truy vấn đối chiếu tồn kho vẫn cho 0 dòng lệch, và tổng chi tiêu của khách thử tải khớp với lịch sử mua. Dữ liệu thử bỏ qua giảm giá khuyến mãi và giảm giá hạng. Các giá trị "ngẫu nhiên" tính bằng công thức theo số thứ tự, nên lần chạy nào cũng ra cùng một bộ dữ liệu.
@@ -1271,7 +911,7 @@ CREATE INDEX IX_HoaDon_MaKH_NgayLap ON HoaDon (MaKH, NgayLap DESC) INCLUDE (Than
 CREATE INDEX IX_HoaDon_NgayLap      ON HoaDon (NgayLap) INCLUDE (TrangThai, ThanhTien, MaNV);
 CREATE INDEX IX_CTHoaDon_MaBT       ON CT_HoaDon (MaBT) INCLUDE (SoLuong, DonGia);
 -- và index cho các khóa ngoại hay JOIN: BienThe(MaSP), SanPham(MaDM), CT_PhieuNhap(MaBT),
--- PhieuDoiTra(MaHD), LichSuGia(MaBT, NgayThayDoi DESC)
+-- PhieuDoiTra(MaGH), LichSuGia(MaBT, NgayThayDoi DESC)
 ```
 
 **Kết quả đo:**
@@ -1306,7 +946,7 @@ Bảng tự kiểm tra của file 08 xác nhận bốn điều, và cả bốn �
 
 Mô hình: **Login** (server) → **User** (CSDL) → **Role** (`r_Admin`, `r_QuanLy`, `r_ThuNgan`, `r_ThuKho`, và `r_WebApp` cho website bán online). Quyền được cấp cho role, không cấp cho từng user.
 
-Mỗi role có một user mẫu, tên trùng `NhanVien.TenDangNhap`:
+Mỗi role có một user SQL mẫu (khác với `NhanVien.TenDangNhap` dùng để đăng nhập trang quản trị như `Admin`, `QuanLy1`, `ThuNgan1`, `ThuKho1`):
 
 | User | Role | Ghi chú |
 |---|---|---|
@@ -1338,7 +978,7 @@ SQL Server Express thường chỉ bật Windows Authentication. Khi đó login 
 
 File 12 đến 16 chưa cấp quyền nào cho các bảng bổ sung. Vì vậy quản lý chỉ xem được (chưa thêm được đợt sale, phát coupon, cập nhật trạng thái giao, lập phiếu kiểm kê, phiếu chi hay phiếu thu chi), còn thu ngân, thủ kho và website không đọc được. Khi nối các bảng này vào bán hàng và website thì cấp quyền thêm, theo cách đang làm với `KhuyenMai`.
 
-Role **`r_WebApp`** (tài khoản website) chỉ có EXECUTE trên `sp_ThemVaoGioHang`, `sp_ThanhToanGioHang`, `sp_ThemKhachHang` và trên kiểu `KieuDanhSachHang`, cùng SELECT trên `vw_TonKho`, `KhuyenMai`. Role này bị **DENY** ghi trực tiếp vào `GioHang`, `CT_GioHang` và DENY đọc `ThanhToan`.
+Role **`r_WebApp`** (tài khoản website) chỉ có EXECUTE trên `sp_ThemVaoGioHang`, `sp_ThanhToanGioHang`, `sp_ThemKhachHang` và trên kiểu `KieuDanhSachHang`, cùng SELECT trên `vw_TonKho`, `KhuyenMai`. Role này bị **DENY** ghi trực tiếp vào `GioHang`, `CT_GioHang` và DENY đọc cột `HoaDon.MaGiaoDich`.
 
 **Ý tưởng chính:**
 - Thu ngân **không có quyền ghi** vào bảng nào. Họ chỉ ghi được thông qua procedure. Nhờ **ownership chaining** (procedure và bảng cùng chủ `dbo`), quyền EXECUTE là đủ, và mọi quy tắc nghiệp vụ trong procedure luôn được áp dụng.
@@ -1356,7 +996,7 @@ Role **`r_WebApp`** (tài khoản website) chỉ có EXECUTE trên `sp_ThemVaoGi
 - Thu ngân: bị chặn khi SELECT CT_PhieuNhap, UPDATE BienThe, SELECT cột Email, UPDATE trực tiếp HoaDon, và khi gọi `sp_HuyHoaDon` với mã của quản lý. Được xem vw_TonKho và vw_ChiTietHoaDon; `sp_BanHang` và `sp_ThemKhachHang` chạy được.
 - Thủ kho: bị chặn khi UPDATE cột GiaBan, SELECT HoaDon, SELECT KhachHang. Được cập nhật TonToiThieu; `sp_NhapHang` chạy được.
 - Quản lý: xem được báo cáo, hủy được hóa đơn, sửa được thông tin nhân viên. Bị chặn khi DELETE KhuyenMai và khi UPDATE cột LuongCoBan.
-- Website: thêm vào giỏ và thanh toán được. Bị chặn khi xóa trực tiếp CT_GioHang và khi đọc ThanhToan, KhachHang.
+- Website: thêm vào giỏ và thanh toán được. Bị chặn khi xóa trực tiếp CT_GioHang và khi đọc `HoaDon.MaGiaoDich`, `KhachHang`.
 
 Các ca có ghi dữ liệu đều ROLLBACK, rồi IDENTITY được đặt lại như trước khi kiểm thử.
 
@@ -1393,11 +1033,11 @@ Khi CSDL chính hỏng hẳn: backup **tail-log** trước (`BACKUP LOG … WITH
 
 ## 8. Mô hình hóa UML
 
-Website (`web/QLShopWeb`, ASP.NET Core .NET 10) gồm trang bán hàng cho khách, trang quản trị `/quanly/` cho nhân viên và REST API `/api`. Mọi quy tắc nghiệp vụ vẫn nằm trong CSDL: website chỉ gọi procedure, view và function, rồi hiển thị kết quả hoặc lỗi 50xxx. Vì vậy trong các sơ đồ dưới đây, phương thức của lớp và các bước xử lý đều ghi rõ procedure hoặc trigger hiện thực chúng.
+Website (`frontend/QLShopMvc` + `backend/QLShopApi`, ASP.NET Core MVC .NET 10) gồm trang bán hàng cho khách và trang quản trị `/Admin` cho nhân viên, đăng nhập bằng Cookie và phân quyền theo vai trò. Mọi quy tắc nghiệp vụ vẫn nằm trong CSDL: website chỉ gọi procedure, view và function, rồi hiển thị kết quả hoặc lỗi 50xxx. Vì vậy trong các sơ đồ dưới đây, phương thức của lớp và các bước xử lý đều ghi rõ procedure hoặc trigger hiện thực chúng.
 
 ### 8.1. Sơ đồ lớp (Class)
 
-Mỗi lớp ứng với một thực thể của ERD. Thuộc tính là cột của bảng (bỏ khóa ngoại, vì đã thể hiện bằng liên kết). Phương thức là thao tác nghiệp vụ, kèm tên đối tượng CSDL hiện thực nó trong dấu «…». Quan hệ **hợp thành** (◆) dùng khi phần không tồn tại được nếu thiếu toàn thể: HoaDon ◆ DongHoaDon, ThanhToan, GiaoHang; GioHang ◆ DongGioHang; PhieuNhap ◆ DongPhieuNhap; SanPham ◆ BienThe, HinhAnh; LanHuanLuyen ◆ LuatMuaCung. Các bảng `CT_*` thành lớp "Dòng…" (DongHoaDon, DongPhieuNhap, …).
+Mỗi lớp ứng với một thực thể của ERD. Thuộc tính là cột của bảng (bỏ khóa ngoại, vì đã thể hiện bằng liên kết). Phương thức là thao tác nghiệp vụ, kèm tên đối tượng CSDL hiện thực nó trong dấu «…». Quan hệ **hợp thành** (◆) dùng khi phần không tồn tại được nếu thiếu toàn thể: HoaDon ◆ DongHoaDon, GiaoHang; GioHang ◆ DongGioHang; PhieuNhap ◆ DongPhieuNhap; SanPham ◆ BienThe, HinhAnh; LanHuanLuyen ◆ LuatMuaCung. Các bảng `CT_*` thành lớp "Dòng…" (DongHoaDon, DongPhieuNhap, …). *(Lưu ý: các ảnh sơ đồ trong `hinh/` được xuất trước khi gộp `ThanhToan` vào `HoaDon` và chuyển `PhieuDoiTra` sang `GioHang`.)*
 
 ![Class 1 – Bán hàng](hinh/class_1_banhang.png)
 

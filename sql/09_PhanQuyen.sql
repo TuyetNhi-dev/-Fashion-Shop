@@ -185,7 +185,7 @@ GRANT SELECT ON dbo.KhuyenMai  TO r_WebApp;
 
 DENY INSERT, UPDATE, DELETE ON dbo.GioHang    TO r_WebApp;  -- giỏ chỉ sửa qua sp_ThemVaoGioHang
 DENY INSERT, UPDATE, DELETE ON dbo.CT_GioHang TO r_WebApp;
-DENY SELECT                 ON dbo.ThanhToan  TO r_WebApp;  -- mã giao dịch của mọi khách
+DENY SELECT (MaGiaoDich)    ON dbo.HoaDon     TO r_WebApp;  -- mã giao dịch của mọi khách
 GO
 
 /* =====================================================================
@@ -293,8 +293,8 @@ INSERT @Ca (VaiTro, NguoiDung, ThaoTac, Lenh, MongDoi, GiuLai) VALUES
  N'EXEC dbo.sp_ThemVaoGioHang @MaKH = 1, @MaBT = 22, @SoLuong = 1; EXEC dbo.sp_ThanhToanGioHang @MaKH = 1, @PhuongThuc = ''VIDIENTU'', @MaGiaoDich = ''ZZTEST-WEB-0001'';', N'Được', 0),
 (N'WebApp',   N'web.shop',    N'DELETE trực tiếp CT_GioHang',
  N'DELETE dbo.CT_GioHang WHERE MaGH = 1;', N'Bị chặn', 0),
-(N'WebApp',   N'web.shop',    N'SELECT ThanhToan',
- N'DECLARE @n INT; SELECT @n = COUNT(*) FROM dbo.ThanhToan;', N'Bị chặn', 0),
+(N'WebApp',   N'web.shop',    N'SELECT HoaDon.MaGiaoDich',
+ N'DECLARE @n INT; SELECT @n = COUNT(MaGiaoDich) FROM dbo.HoaDon;', N'Bị chặn', 0),
 (N'WebApp',   N'web.shop',    N'SELECT KhachHang',
  N'DECLARE @n INT; SELECT @n = COUNT(*) FROM dbo.KhachHang;', N'Bị chặn', 0);
 

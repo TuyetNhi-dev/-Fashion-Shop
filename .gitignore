@@ -4,3 +4,8 @@
 *.suo
 .vs/
 appsettings.*.json
+
+# Tệp tạm, sao lưu CSDL, ảnh sản phẩm tải lên khi chạy thử
+*.bak
+_tam/
+frontend/QLShopMvc/wwwroot/images/sp*-m*-*.*

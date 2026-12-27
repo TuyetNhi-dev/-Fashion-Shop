@@ -1,0 +1,605 @@
+using System.Data;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using QLShopWeb;
+using static QLShopWeb.Db;
+
+namespace QLShopMvc.Controllers;
+
+public record Truong(string Ten, string Nhan, string Loai = "text", string? Goi = null, string? Gt = null);
+public record FormVM(string TieuDe, string Action, Truong[] Truongs, string? GhiChu = null);
+public record BangVM(string TieuDe, List<Dictionary<string, object?>> Dong, string? GhiChu = null, string? Bang = null, string? Khoa = null);
+/// <summary>Một bảng sửa được qua trang quản trị. Tên bảng/cột là hằng trong mã (không lấy từ người dùng); giá trị luôn đi qua tham số.</summary>
+public record Cot(string Ten, string Nhan, string Loai = "text", bool ChiThem = false);
+public record BangCfg(string Bang, string Khoa, string TieuDe, string Sql, bool Sua, Cot[] Cot);
+
+/// <summary>Đăng nhập cookie, dùng chung cho 2 cổng. Vai trò lưu trong Claim Role.</summary>
+public abstract class CoSo(Db db) : Controller
+{
+    protected readonly Db db = db;
+    // MaVaiTro trong bảng VaiTro -> tên vai trò dùng trong [Authorize(Roles = "...")]
+    protected static readonly Dictionary<int, string> VaiTro = new()
+    {
+        [1] = "Admin", [2] = "QuanLy", [3] = "ThuNgan", [4] = "ThuKho", [5] = "KeToan",
+        [6] = "CSKH", [7] = "Marketing", [8] = "TuVan", [9] = "BaoVe", [10] = "GiaoHang",
+    };
+
+    protected Task DangNhap(int id, string ten, string vaiTro, string? sdt = null) => HttpContext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim(ClaimTypes.Name, ten), new Claim(ClaimTypes.Role, vaiTro),
+             new Claim("uid", Guid.NewGuid().ToString()), new Claim("sdt", sdt ?? "")],
+            CookieAuthenticationDefaults.AuthenticationScheme)));
+
+    /// <summary>Kiểm tra nhân viên; nhân viên nghỉ việc (TrangThai = 0) bị loại ngay trong câu truy vấn. Đúng thì đăng nhập cookie.</summary>
+    protected async Task<bool> DangNhapNhanVien(string tenDangNhap, string matKhau)
+    {
+        var kq = await db.BangAsync(
+            """
+            SELECT nv.MaNV, nv.HoTen, nv.MaVaiTro, tk.MatKhauHash
+            FROM dbo.TaiKhoanNhanVien tk
+            JOIN dbo.NhanVien nv ON nv.MaNV = tk.MaNV
+            JOIN dbo.VaiTro vt ON vt.MaVaiTro = nv.MaVaiTro
+            WHERE nv.TenDangNhap = @u AND nv.TrangThai = 1
+            """, P("@u", tenDangNhap));
+        var dung = MatKhau.Dung(matKhau, kq.Count == 1 ? (string)kq[0]["MatKhauHash"]! : NghiepVu.BamGia);
+        if (kq.Count != 1 || !dung) return false;
+        await DangNhap((int)kq[0]["MaNV"]!, (string)kq[0]["HoTen"]!, VaiTro[(int)kq[0]["MaVaiTro"]!]);
+        return true;
+    }
+
+    protected int MaDangNhap => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    protected IActionResult Bang(string tieuDe, List<Dictionary<string, object?>> dong, string? ghiChu = null, string? bang = null, string? khoa = null)
+        => View("~/Views/Shared/Bang.cshtml", new BangVM(tieuDe, dong, ghiChu, bang, khoa));
+
+    /// <summary>Gom các ô sl_{MaBT} (và dg_{MaBT} khi nhập hàng) của trang chọn hàng thành bảng cho TVP; ô trống / 0 bị bỏ qua.</summary>
+    protected DataTable Chon(bool coGia)
+    {
+        var t = new DataTable();
+        t.Columns.Add("MaBT", typeof(int)); t.Columns.Add("SoLuong", typeof(int));
+        if (coGia) t.Columns.Add("DonGiaNhap", typeof(int));
+        foreach (var k in Request.Form.Keys.Where(k => k.StartsWith("sl_")))
+        {
+            if (!int.TryParse(Request.Form[k], out var n) || n <= 0) continue;
+            var id = int.Parse(k[3..]);
+            var r = t.NewRow(); r[0] = id; r[1] = n;
+            if (coGia) r[2] = int.Parse(Request.Form["dg_" + id].ToString());
+            t.Rows.Add(r);
+        }
+        if (t.Rows.Count == 0) throw new FormatException();
+        return t;
+    }
+
+    protected async Task<List<Dictionary<string, object?>>> DsBienThe() => await db.BangAsync(
+        "SELECT MaBT, SKU, TenSP, TenMau, TenKichCo, GiaBan, SoLuongTon FROM dbo.vw_TonKho WHERE DangKinhDoanh = 1 ORDER BY TenSP, TenMau, ThuTuKichCo");
+
+    protected IActionResult Form(string tieuDe, string action, string? ghiChu, params Truong[] t)
+        => View("~/Views/Shared/Form.cshtml", new FormVM(tieuDe, action, t, ghiChu));
+
+    /// <summary>Chạy một thao tác ghi; lỗi nghiệp vụ của CSDL hiện lên thanh thông báo, rồi quay về trang <paramref name="quayLai"/>.</summary>
+    protected async Task<IActionResult> Chay(Func<Task<string>> thaoTac, string quayLai)
+    {
+        try { TempData["Msg"] = await thaoTac(); }
+        catch (SqlException ex) { TempData["Err"] = ThongBao(ex); }
+        catch (FormatException) { TempData["Err"] = "Dữ liệu nhập không hợp lệ, hoặc chưa chọn món nào."; }
+        return RedirectToAction(quayLai);
+    }
+
+    protected string? F(string k) => Request.Form[k].ToString() is { Length: > 0 } s ? s.Trim() : null;
+    protected int? FInt(string k) => F(k) is { } s ? int.Parse(s) : null;
+
+    /// <summary>Mỗi dòng "a,b,c" -> một dòng bảng số nguyên (cột đặt tên theo <paramref name="cot"/>).</summary>
+    protected DataTable Dong(string? text, params string[] cot)
+    {
+        var t = new DataTable();
+        foreach (var c in cot) t.Columns.Add(c, typeof(int));
+        foreach (var line in (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var p = line.Split(',', StringSplitOptions.TrimEntries);
+            var row = t.NewRow();
+            for (var i = 0; i < cot.Length; i++)
+                row[i] = i < p.Length && p[i].Length > 0 ? int.Parse(p[i]) : DBNull.Value;
+            t.Rows.Add(row);
+        }
+        if (t.Rows.Count == 0) throw new FormatException();
+        return t;
+    }
+}
+
+public class HomeController(Db db) : CoSo(db)
+{
+    [Route("Home/Forbidden")]
+    public IActionResult Forbidden() { Response.StatusCode = 403; return View(); }
+
+    [Route("Home/Loi")]
+    public IActionResult Loi(int ma) { Response.StatusCode = ma; return View(ma == 403 ? "Forbidden" : "Loi", ma); }
+}
+
+// ===================== Cổng khách hàng =====================
+public class AccountController(Db db) : CoSo(db)
+{
+    [HttpGet] public IActionResult Login() => View();
+
+    [HttpPost]
+    public async Task<IActionResult> Login(string soDienThoai, string matKhau, string? returnUrl)
+    {
+        soDienThoai = soDienThoai.Trim();
+        // có chữ cái = tên đăng nhập nhân viên (như trang đăng nhập cũ): vào luôn trang quản trị
+        if (!soDienThoai.All(char.IsAsciiDigit))
+        {
+            if (await DangNhapNhanVien(soDienThoai, matKhau)) return RedirectToAction("Index", "Admin");
+            ViewBag.Loi = "Tài khoản hoặc mật khẩu không đúng."; return View();
+        }
+        var kq = await db.ProcAsync("dbo.sp_Web_LayMatKhau", r => (MaKH: r.GetInt32(0), HoTen: r.GetString(1), Bam: r.GetString(2)),
+                                    P("@SoDienThoai", soDienThoai));
+        var dung = MatKhau.Dung(matKhau, kq.Count == 1 ? kq[0].Bam : NghiepVu.BamGia);
+        if (kq.Count != 1 || !dung) { ViewBag.Loi = "Tài khoản hoặc mật khẩu không đúng."; return View(); }
+        await DangNhap(kq[0].MaKH, kq[0].HoTen, "KhachHang", soDienThoai);
+        TempData["Msg"] = $"Xin chào {kq[0].HoTen}!";
+        return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : Redirect("/");
+    }
+
+    [HttpGet] public IActionResult Register() => View();
+
+    [HttpPost]
+    public async Task<IActionResult> Register(string hoTen, string soDienThoai, string? email, string matKhau, string nhapLai)
+    {
+        // KhachHang + TaiKhoanWeb(MaKH, MatKhauHash, NgayTao) được thêm trong sp_Web_DangKy; mật khẩu băm PBKDF2
+        var loi = await db.DangKyAsync(hoTen, soDienThoai, string.IsNullOrWhiteSpace(email) ? null : email, matKhau, nhapLai);
+        if (loi is not null) { ViewBag.Loi = loi; return View(); }
+        TempData["Msg"] = "Đăng ký thành công, mời đăng nhập.";
+        return RedirectToAction(nameof(Login));
+    }
+
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        HttpContext.Session.Clear();
+        return Redirect("/");
+    }
+}
+
+// ===================== Cổng nhân viên =====================
+[Route("Admin/[action]")]
+public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
+{
+    const string Chung = "Admin,QuanLy,ThuNgan,ThuKho,KeToan,CSKH,Marketing,TuVan,BaoVe,GiaoHang";
+
+    [HttpGet] public IActionResult Login() => View();
+
+    [HttpPost]
+    public async Task<IActionResult> Login(string tenDangNhap, string matKhau)
+    {
+        if (!await DangNhapNhanVien(tenDangNhap, matKhau)) { ViewBag.Loi = "Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa."; return View(); }
+        return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        HttpContext.Session.Clear();
+        return RedirectToAction(nameof(Login));
+    }
+
+    [Authorize(Roles = Chung)]
+    public async Task<IActionResult> Index() => View(
+        User.IsInRole("Admin") || User.IsInRole("QuanLy")
+            ? await db.BangAsync("SELECT TOP 12 Nam, Thang, SoHoaDon, DoanhThuBan, TienHoan, DoanhThuThuan FROM dbo.vw_DoanhThuThang ORDER BY Nam DESC, Thang DESC")
+            : new List<Dictionary<string, object?>>());
+
+    // ---------- Admin: cấp tài khoản nhân viên; chỉ khóa / mở lại, KHÔNG xóa ----------
+    async Task<string> DsVaiTro() => string.Join(";", (await db.BangAsync("SELECT MaVaiTro, TenVaiTro FROM dbo.VaiTro ORDER BY MaVaiTro"))
+        .Select(r => $"{r["MaVaiTro"]}={r["TenVaiTro"]}"));
+
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> NhanVien() => View(await db.BangAsync(
+        """
+        SELECT nv.MaNV, nv.HoTen, nv.TenDangNhap, nv.SoDienThoai, vt.TenVaiTro, nv.TrangThai, nv.NgayVaoLam,
+               CAST(IIF(EXISTS (SELECT 1 FROM dbo.TaiKhoanNhanVien tk WHERE tk.MaNV = nv.MaNV), 1, 0) AS BIT) AS CoTaiKhoan
+        FROM dbo.NhanVien nv JOIN dbo.VaiTro vt ON vt.MaVaiTro = nv.MaVaiTro ORDER BY nv.TrangThai DESC, nv.MaNV
+        """));
+
+    [Authorize(Roles = "Admin"), HttpGet]
+    public async Task<IActionResult> CapTaiKhoan() => Form("Cấp tài khoản nhân viên", "CapTaiKhoan",
+        "Tạo nhân viên mới kèm tài khoản đăng nhập. Tên đăng nhập phải có chữ cái (chỉ gồm chữ, số, dấu chấm, gạch dưới). Mật khẩu ban đầu: 8-64 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt; nhân viên nên đổi sau.",
+        new("HoTen", "Họ tên"), new("TenDangNhap", "Tên đăng nhập"), new("MatKhau", "Mật khẩu ban đầu", "password"),
+        new("MaVaiTro", "Vai trò", "select", await DsVaiTro(), "3"), new("NgaySinh", "Ngày sinh (đủ 18 tuổi)", "date"),
+        new("GioiTinh", "Giới tính", "select", "Nam=Nam;Nữ=Nữ", "Nam"), new("SoDienThoai", "Số điện thoại (10-11 chữ số)"),
+        new("Email", "Email (không bắt buộc)", "email"), new("LuongCoBan", "Lương cơ bản", "number", null, "0"));
+
+    [Authorize(Roles = "Admin"), HttpPost]
+    public Task<IActionResult> CapTaiKhoan(IFormCollection _) => Chay(async () =>
+    {
+        var ten = F("TenDangNhap") ?? "";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(ten, @"^(?=.*[A-Za-z])[A-Za-z0-9_.]{3,50}$"))
+            return "Tên đăng nhập 3-50 ký tự, gồm chữ, số, dấu chấm, gạch dưới và phải có ít nhất một chữ cái.";
+        var loi = MatKhau.LoiDoManh(F("MatKhau") ?? "", F("SoDienThoai") ?? "");
+        if (loi is not null) return loi;
+        await db.LenhAsync(
+            """
+            SET XACT_ABORT ON; BEGIN TRAN;
+            INSERT dbo.NhanVien (HoTen, NgaySinh, GioiTinh, SoDienThoai, Email, TenDangNhap, LuongCoBan, MaVaiTro)
+            VALUES (@hoten, @ns, @gt, @sdt, @email, @ten, @luong, @vt);
+            INSERT dbo.TaiKhoanNhanVien (MaNV, MatKhauHash) VALUES (SCOPE_IDENTITY(), @hash);
+            COMMIT; SELECT 1;
+            """, P("@hoten", F("HoTen")), P("@ns", DateTime.Parse(F("NgaySinh") ?? throw new FormatException())), P("@gt", F("GioiTinh")),
+                 P("@sdt", F("SoDienThoai")), P("@email", F("Email")), P("@ten", ten), P("@luong", decimal.Parse(F("LuongCoBan") ?? "0")),
+                 P("@vt", FInt("MaVaiTro")), P("@hash", MatKhau.Bam(F("MatKhau")!)));
+        return $"Đã cấp tài khoản '{ten}'.";
+    }, nameof(NhanVien));
+
+    /// <summary>Khóa (bat = 0) hoặc mở lại (bat = 1) tài khoản. Không có thao tác xóa tài khoản nhân viên.</summary>
+    [Authorize(Roles = "Admin"), HttpPost]
+    public Task<IActionResult> DoiTrangThai(int id, int bat) => Chay(async () =>
+    {
+        if (bat == 0 && id == MaDangNhap) return "Không thể tự khóa tài khoản đang đăng nhập.";
+        if (bat == 0)
+        {
+            var conLai = await db.LenhAsync(
+                "SELECT COUNT(*) FROM dbo.NhanVien WHERE MaVaiTro = 1 AND TrangThai = 1 AND MaNV <> @id", P("@id", id));
+            var laAdmin = await db.LenhAsync("SELECT COUNT(*) FROM dbo.NhanVien WHERE MaNV = @id AND MaVaiTro = 1 AND TrangThai = 1", P("@id", id));
+            if (laAdmin == 1 && conLai == 0) return "Phải còn ít nhất một Admin đang hoạt động.";
+        }
+        await db.LenhAsync("UPDATE dbo.NhanVien SET TrangThai = @b WHERE MaNV = @id; SELECT @@ROWCOUNT", P("@b", bat == 1), P("@id", id));
+        return bat == 1 ? "Đã mở lại tài khoản." : "Đã khóa tài khoản (nhân viên không đăng nhập được, dữ liệu vẫn giữ).";
+    }, nameof(NhanVien));
+
+    [Authorize(Roles = "Admin"), HttpGet]
+    public async Task<IActionResult> SuaNV(int id)
+    {
+        var nv = await db.BangAsync("SELECT HoTen, TenDangNhap, MaVaiTro FROM dbo.NhanVien WHERE MaNV = @id", P("@id", id));
+        if (nv.Count == 0) return NotFound();
+        return Form($"Sửa tài khoản {nv[0]["TenDangNhap"]} ({nv[0]["HoTen"]})", $"SuaNV?id={id}",
+            "Đổi vai trò và/hoặc đặt lại mật khẩu. Để trống mật khẩu thì giữ mật khẩu cũ.",
+            new("MaVaiTro", "Vai trò", "select", await DsVaiTro(), nv[0]["MaVaiTro"]!.ToString()),
+            new("MatKhauMoi", "Mật khẩu mới (không bắt buộc)", "password"));
+    }
+
+    [Authorize(Roles = "Admin"), HttpPost]
+    public Task<IActionResult> SuaNV(int id, IFormCollection _) => Chay(async () =>
+    {
+        var vt = FInt("MaVaiTro") ?? throw new FormatException();
+        if (id == MaDangNhap && vt != 1) return "Không thể tự bỏ vai trò Admin của chính mình.";
+        if (F("MatKhauMoi") is { } mk && MatKhau.LoiDoManh(mk, "") is { } loi) return loi;
+        await db.LenhAsync("UPDATE dbo.NhanVien SET MaVaiTro = @vt WHERE MaNV = @id; SELECT @@ROWCOUNT", P("@vt", vt), P("@id", id));
+        if (F("MatKhauMoi") is { } mk2)
+            await db.LenhAsync("UPDATE dbo.TaiKhoanNhanVien SET MatKhauHash = @h, NgayDoiMK = SYSDATETIME() WHERE MaNV = @id; SELECT @@ROWCOUNT", P("@h", MatKhau.Bam(mk2)), P("@id", id));
+        return "Đã cập nhật tài khoản.";
+    }, nameof(NhanVien));
+
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> VaiTroDs() => Bang("Vai trò", await db.BangAsync("SELECT MaVaiTro, TenVaiTro, MoTa FROM dbo.VaiTro ORDER BY MaVaiTro"));
+
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> TaiKhoan() => Bang("Tài khoản", await db.BangAsync(
+        """
+        SELECT N'Nhân viên' AS Loai, nv.TenDangNhap AS DinhDanh, nv.HoTen, tk.NgayDoiMK AS Ngay FROM dbo.TaiKhoanNhanVien tk JOIN dbo.NhanVien nv ON nv.MaNV = tk.MaNV
+        UNION ALL
+        SELECT N'Khách hàng', kh.SoDienThoai, kh.HoTen, tw.NgayTao FROM dbo.TaiKhoanWeb tw JOIN dbo.KhachHang kh ON kh.MaKH = tw.MaKH
+        ORDER BY 1, 2
+        """));
+
+    // ---------- Quản lý: danh mục, khuyến mãi, hạng ----------
+    const string QL = "Admin,QuanLy";
+
+    // ---------- Ảnh sản phẩm: tải lên từ web, lưu file vào wwwroot/images và ghi đường dẫn vào HinhAnh ----------
+    [Authorize(Roles = QL), HttpGet]
+    public async Task<IActionResult> AnhSanPham() => View(await db.BangAsync(
+        """
+        SELECT x.MaSP, sp.TenSP, x.MaMau, m.TenMau, h.DuongDan
+        FROM (SELECT DISTINCT MaSP, MaMau FROM dbo.BienThe) x
+        JOIN dbo.SanPham sp ON sp.MaSP = x.MaSP
+        JOIN dbo.MauSac m ON m.MaMau = x.MaMau
+        LEFT JOIN dbo.HinhAnh h ON h.MaSP = x.MaSP AND h.MaMau = x.MaMau
+        ORDER BY x.MaSP, x.MaMau
+        """));
+
+    [Authorize(Roles = QL), HttpPost, RequestSizeLimit(6_000_000)]
+    public async Task<IActionResult> AnhSanPham(int maSP, int maMau, IFormFile? file)
+    {
+        string? Loi()
+        {
+            if (file is null || file.Length == 0) return "Chưa chọn file ảnh.";
+            if (file.Length > 5_000_000) return "Ảnh tối đa 5 MB.";
+            return null;
+        }
+        if (Loi() is { } l) { TempData["Err"] = l; return RedirectToAction(nameof(AnhSanPham)); }
+
+        // đọc 12 byte đầu để nhận đúng định dạng thật của file, không tin phần đuôi tên file
+        var dau = new byte[12];
+        int doc;
+        await using (var s = file!.OpenReadStream()) doc = await s.ReadAsync(dau);
+        if (doc < 12) dau = new byte[12];
+        var duoi = dau is [0xFF, 0xD8, 0xFF, ..] ? ".jpg"
+                 : dau is [0x89, 0x50, 0x4E, 0x47, ..] ? ".png"
+                 : dau is [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50] ? ".webp" : null;
+        if (duoi is null) { TempData["Err"] = "Chỉ nhận ảnh JPG, PNG hoặc WEBP."; return RedirectToAction(nameof(AnhSanPham)); }
+
+        var ten = $"sp{maSP:000}-m{maMau:00}-{DateTime.Now:yyyyMMddHHmmss}{duoi}";  // tên mới mỗi lần tải để trình duyệt không giữ ảnh cũ
+        var thuMuc = Path.Combine(env.WebRootPath, "images");
+        Directory.CreateDirectory(thuMuc);
+        var duongDan = "/images/" + ten;
+        var cu = (await db.BangAsync("SELECT DuongDan FROM dbo.HinhAnh WHERE MaSP = @sp AND MaMau = @m", P("@sp", maSP), P("@m", maMau))).FirstOrDefault()?["DuongDan"] as string;
+        await using (var f = System.IO.File.Create(Path.Combine(thuMuc, ten))) await file.CopyToAsync(f);
+        try
+        {
+            await db.LenhAsync(
+                """
+                IF EXISTS (SELECT 1 FROM dbo.HinhAnh WHERE MaSP = @sp AND MaMau = @m)
+                    UPDATE dbo.HinhAnh SET DuongDan = @d WHERE MaSP = @sp AND MaMau = @m;
+                ELSE
+                    INSERT dbo.HinhAnh (MaSP, MaMau, DuongDan, ThuTu, LaAnhChinh)
+                    VALUES (@sp, @m, @d, ISNULL((SELECT MAX(ThuTu) FROM dbo.HinhAnh WHERE MaSP = @sp), 0) + 1,
+                            IIF(EXISTS (SELECT 1 FROM dbo.HinhAnh WHERE MaSP = @sp AND LaAnhChinh = 1), 0, 1));
+                SELECT 1;
+                """, P("@sp", maSP), P("@m", maMau), P("@d", duongDan));
+        }
+        catch (SqlException ex)
+        {
+            System.IO.File.Delete(Path.Combine(thuMuc, ten));
+            TempData["Err"] = ThongBao(ex);
+            return RedirectToAction(nameof(AnhSanPham));
+        }
+        // xóa file ảnh cũ do web tải lên (không đụng ảnh khác); lỗi xóa không quan trọng
+        if (cu is not null && cu.StartsWith("/images/sp") && Path.GetFileName(cu) is { } tenCu && tenCu != ten)
+            try { System.IO.File.Delete(Path.Combine(thuMuc, tenCu)); } catch (IOException) { }
+        TempData["Msg"] = "Đã lưu ảnh.";
+        return RedirectToAction(nameof(AnhSanPham));
+    }
+
+    static readonly Dictionary<string, BangCfg> Cfg = new()
+    {
+        ["SanPham"] = new("SanPham", "MaSP", "Sản phẩm", "SELECT * FROM dbo.SanPham ORDER BY MaSP", true,
+            [new("TenSP", "Tên sản phẩm"), new("MaDM", "Mã danh mục", "number"), new("MaTH", "Mã thương hiệu", "number"), new("ChatLieu", "Chất liệu"),
+             new("DoiTuong", "Đối tượng"), new("MoTa", "Mô tả"), new("TrangThai", "Đang bán (1/0)", "number")]),
+        ["BienThe"] = new("BienThe", "MaBT", "Biến thể", "SELECT MaBT, MaSP, MaMau, MaKichCo, SKU, GiaBan, SoLuongTon, TonToiThieu, TrangThai FROM dbo.BienThe ORDER BY MaBT", true,
+            [new("MaSP", "Mã sản phẩm", "number", true), new("MaMau", "Mã màu", "number", true), new("MaKichCo", "Mã kích cỡ", "number", true), new("SKU", "SKU", "text", true),
+             new("GiaBan", "Giá bán (đổi sau bằng Đổi giá)", "number", true), new("TonToiThieu", "Tồn tối thiểu", "number"), new("TrangThai", "Đang bán (1/0)", "number")]),
+        ["KhuyenMai"] = new("KhuyenMai", "MaKM", "Khuyến mãi", "SELECT * FROM dbo.KhuyenMai ORDER BY MaKM DESC", true,
+            [new("MaCode", "Mã code"), new("TenKM", "Tên khuyến mãi"), new("LoaiGiam", "Loại giảm (PHANTRAM/SOTIEN)"), new("GiaTriGiam", "Giá trị giảm", "number"),
+             new("DonToiThieu", "Đơn tối thiểu", "number"), new("GiamToiDa", "Giảm tối đa", "number"), new("NgayBatDau", "Bắt đầu", "datetime-local"),
+             new("NgayKetThuc", "Kết thúc", "datetime-local"), new("SoLuotToiDa", "Số lượt tối đa", "number"), new("TrangThai", "Đang chạy (1/0)", "number")]),
+        ["Coupon"] = new("Coupon", "MaCoupon", "Coupon", "SELECT TOP 500 * FROM dbo.Coupon ORDER BY MaCoupon DESC", false,
+            [new("MaCode", "Mã coupon"), new("MaKM", "Mã khuyến mãi", "number"), new("MaKH", "Mã khách hàng", "number"), new("NgayPhat", "Ngày phát", "datetime-local")]),
+        ["HangThanhVien"] = new("HangThanhVien", "MaHang", "Hạng thành viên", "SELECT * FROM dbo.HangThanhVien ORDER BY ChiTieuToiThieu", true,
+            [new("TenHang", "Tên hạng"), new("ChiTieuToiThieu", "Chi tiêu tối thiểu", "number"), new("TyLeGiam", "Tỷ lệ giảm (%)", "number")]),
+    };
+
+    async Task<IActionResult> Ds(string k) => Bang(Cfg[k].TieuDe, await db.BangAsync(Cfg[k].Sql), null, k, Cfg[k].Khoa);
+
+    [Authorize(Roles = QL)] public Task<IActionResult> SanPham() => Ds("SanPham");
+    [Authorize(Roles = QL)] public Task<IActionResult> BienThe() => Ds("BienThe");
+    [Authorize(Roles = QL)] public Task<IActionResult> KhuyenMai() => Ds("KhuyenMai");
+    [Authorize(Roles = QL)] public Task<IActionResult> Coupon() => Ds("Coupon");
+    [Authorize(Roles = QL)] public Task<IActionResult> HangThanhVien() => Ds("HangThanhVien");
+
+    [Authorize(Roles = QL), HttpGet]
+    public IActionResult Them(string bang) => Cfg.TryGetValue(bang, out var c)
+        ? Form("Thêm " + c.TieuDe.ToLower(), "Them?bang=" + bang, null, c.Cot.Select(x => new Truong(x.Ten, x.Nhan, x.Loai)).ToArray())
+        : NotFound();
+
+    [Authorize(Roles = QL), HttpPost]
+    public Task<IActionResult> Them(string bang, IFormCollection _) => !Cfg.ContainsKey(bang) ? Task.FromResult<IActionResult>(NotFound()) : Chay(async () =>
+    {
+        var c = Cfg[bang];
+        var cot = c.Cot;
+        await db.LenhAsync($"INSERT dbo.{c.Bang} ({string.Join(", ", cot.Select(x => x.Ten))}) VALUES ({string.Join(", ", cot.Select((_, i) => "@p" + i))}); SELECT 1",
+                           cot.Select((x, i) => P("@p" + i, GiaTri(x))).ToArray());
+        return "Đã thêm.";
+    }, bang);
+
+    [Authorize(Roles = QL), HttpGet]
+    public async Task<IActionResult> Sua(string bang, int id)
+    {
+        if (!Cfg.TryGetValue(bang, out var c) || !c.Sua) return NotFound();
+        var cot = c.Cot.Where(x => !x.ChiThem).ToArray();
+        var dong = await db.BangAsync($"SELECT {string.Join(", ", cot.Select(x => x.Ten))} FROM dbo.{c.Bang} WHERE {c.Khoa} = @id", P("@id", id));
+        if (dong.Count == 0) return NotFound();
+        return Form($"Sửa {c.TieuDe.ToLower()} số {id}", $"Sua?bang={bang}&id={id}", null,
+            cot.Select(x => new Truong(x.Ten, x.Nhan, x.Loai, null, GiaTriHienThi(dong[0][x.Ten], x.Loai))).ToArray());
+    }
+
+    [Authorize(Roles = QL), HttpPost]
+    public Task<IActionResult> Sua(string bang, int id, IFormCollection _) => !Cfg.ContainsKey(bang) ? Task.FromResult<IActionResult>(NotFound()) : Chay(async () =>
+    {
+        var c = Cfg[bang];
+        var cot = c.Cot.Where(x => !x.ChiThem).ToArray();
+        var n = await db.LenhAsync($"UPDATE dbo.{c.Bang} SET {string.Join(", ", cot.Select((x, i) => $"{x.Ten} = @p{i}"))} WHERE {c.Khoa} = @id; SELECT @@ROWCOUNT",
+                                   cot.Select((x, i) => P("@p" + i, GiaTri(x))).Append(P("@id", id)).ToArray());
+        return n == 0 ? "Không tìm thấy dòng cần sửa." : "Đã lưu.";
+    }, bang);
+
+    [Authorize(Roles = QL), HttpPost]
+    public Task<IActionResult> Xoa(string bang, int id) => !Cfg.ContainsKey(bang) ? Task.FromResult<IActionResult>(NotFound()) : Chay(async () =>
+    {
+        var c = Cfg[bang];
+        await db.LenhAsync($"DELETE dbo.{c.Bang} WHERE {c.Khoa} = @id; SELECT @@ROWCOUNT", P("@id", id));
+        return "Đã xóa.";
+    }, bang);
+
+    /// <summary>Giá trị ô nhập theo kiểu cột; ô trống thành NULL.</summary>
+    object? GiaTri(Cot c) => F(c.Ten) is not { } s ? null : c.Loai switch
+    {
+        "number" => decimal.Parse(s, System.Globalization.CultureInfo.InvariantCulture),
+        "datetime-local" => DateTime.Parse(s, System.Globalization.CultureInfo.InvariantCulture),
+        _ => s,
+    };
+
+    static string? GiaTriHienThi(object? v, string loai) => v switch
+    {
+        null => null,
+        bool b => b ? "1" : "0",
+        DateTime d => d.ToString("yyyy-MM-ddTHH:mm"),
+        IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+        _ => v.ToString(),
+    };
+
+    [Authorize(Roles = QL), HttpGet]
+    public IActionResult DoiGia() => Form("Đổi giá bán", "DoiGia", "Một biến thể: nhập Mã BT + Giá mới. Cả sản phẩm: nhập Mã SP + % (ví dụ 10 hoặc -20).",
+        new("MaBT", "Mã biến thể", "number"), new("GiaMoi", "Giá mới", "number"), new("MaSP", "Mã sản phẩm", "number"), new("PhanTram", "Phần trăm", "number"));
+
+    [Authorize(Roles = QL), HttpPost]
+    public Task<IActionResult> DoiGia(IFormCollection _) => Chay(async () =>
+    {
+        await db.ChayAsync("dbo.sp_CapNhatGiaBan", P("@MaBT", FInt("MaBT")), P("@GiaMoi", FInt("GiaMoi")), P("@MaSP", FInt("MaSP")), P("@PhanTram", FInt("PhanTram")));
+        return "Đã đổi giá.";
+    }, nameof(BienThe));
+
+    // ---------- Thu ngân ----------
+    const string TN = "Admin,ThuNgan";
+
+    [Authorize(Roles = "Admin,QuanLy,ThuNgan")]
+    public async Task<IActionResult> KhachHang() => Bang("Khách hàng", await db.BangAsync(
+        "SELECT MaKH, HoTen, SoDienThoai, Email, DiemTichLuy, TongChiTieu, MaHang FROM dbo.KhachHang ORDER BY MaKH DESC"));
+
+    [Authorize(Roles = TN), HttpGet]
+    public IActionResult ThemKhach() => Form("Thêm khách hàng", "ThemKhach", null,
+        new("HoTen", "Họ tên"), new("SoDienThoai", "Số điện thoại"), new("Email", "Email", "email"),
+        new("NgaySinh", "Ngày sinh", "date"), new("GioiTinh", "Giới tính (Nam/Nữ)"), new("DiaChi", "Địa chỉ"));
+
+    [Authorize(Roles = TN), HttpPost]
+    public Task<IActionResult> ThemKhach(IFormCollection _) => Chay(async () =>
+    {
+        var ma = PRa("@MaKH");
+        await db.ChayAsync("dbo.sp_ThemKhachHang", P("@HoTen", F("HoTen")), P("@SoDienThoai", F("SoDienThoai")), P("@Email", F("Email")),
+                           P("@NgaySinh", F("NgaySinh") is { } d ? DateTime.Parse(d) : null), P("@GioiTinh", F("GioiTinh")), P("@DiaChi", F("DiaChi")),
+                           P("@NgayDangKy", DateTime.Today), ma);
+        return $"Đã thêm khách hàng, mã {ma.Value}.";
+    }, nameof(KhachHang));
+
+    [Authorize(Roles = TN), HttpGet]
+    public async Task<IActionResult> BanHang() => View(await DsBienThe());
+
+    [Authorize(Roles = TN), HttpPost]
+    public Task<IActionResult> BanHang(IFormCollection _) => Chay(async () =>
+    {
+        var pt = F("PhuongThuc") ?? "TIENMAT";
+        var maHD = PRa("@MaHD");
+        await db.ChayAsync("dbo.sp_BanHang", P("@MaNV", MaDangNhap), P("@MaKH", FInt("MaKH")),
+                           PBang("@DanhSach", "dbo.KieuDanhSachHang", Chon(false)),
+                           P("@MaCode", F("MaCode")?.ToUpperInvariant()), P("@DiemSuDung", FInt("DiemSuDung") ?? 0), P("@KenhBan", "TAIQUAY"),
+                           P("@PhuongThuc", pt), P("@MaGiaoDich", pt == "TIENMAT" ? null : $"POS-{pt}-{DateTime.Now:yyyyMMddHHmmssfff}"), maHD);
+        return $"Đã lập hóa đơn số {maHD.Value}.";
+    }, nameof(BanHang));
+
+    [Authorize(Roles = TN), HttpGet]
+    public IActionResult DoiTra() => Form("Đổi / trả hàng", "DoiTra", "Loại phiếu: DOI hoặc TRA. Mỗi dòng: mãBT trả, số lượng[, mãBT đổi sang (chỉ phiếu DOI)]. Đơn bán tại quầy không có giỏ nên không lập được.",
+        new("MaHD", "Mã hóa đơn", "number"), new("LoaiPhieu", "Loại phiếu (DOI/TRA)"), new("DanhSach", "Danh sách hàng", "area", "1,1,2"), new("LyDo", "Lý do"));
+
+    [Authorize(Roles = TN), HttpPost]
+    public Task<IActionResult> DoiTra(IFormCollection _) => Chay(async () =>
+    {
+        var ma = PRa("@MaPDT");
+        await db.ChayAsync("dbo.sp_DoiTraHang", P("@MaHD", FInt("MaHD")), P("@MaNV", MaDangNhap), P("@LoaiPhieu", F("LoaiPhieu")?.ToUpperInvariant()),
+                           PBang("@DanhSach", "dbo.KieuDanhSachDoiTra", Dong(F("DanhSach"), "MaBT", "SoLuong", "MaBTDoi")),
+                           P("@LyDo", F("LyDo")), P("@NgayDoiTra", DateTime.Now), ma);
+        return $"Đã lập phiếu đổi trả số {ma.Value}.";
+    }, nameof(DoiTra));
+
+    [Authorize(Roles = "Admin,QuanLy,ThuNgan")]
+    public async Task<IActionResult> HoaDon() => Bang("Hóa đơn gần nhất", await db.BangAsync(
+        "SELECT TOP 200 MaHD, NgayLap, KenhBan, MaKH, TongTienHang, ThanhTien, PhuongThuc, TrangThai FROM dbo.HoaDon ORDER BY MaHD DESC"));
+
+    // ---------- Kho ----------
+    const string Kho = "Admin,ThuKho";
+
+    [Authorize(Roles = "Admin,QuanLy,ThuNgan,ThuKho")]
+    public async Task<IActionResult> TonKho() => Bang("Tồn kho", await db.BangAsync(
+        "SELECT MaBT, SKU, TenSP, TenMau, TenKichCo, GiaBan, SoLuongTon, TonToiThieu, TinhTrang FROM dbo.vw_TonKho ORDER BY TenSP, TenMau, ThuTuKichCo"));
+
+    [Authorize(Roles = Kho)]
+    public async Task<IActionResult> NhaCungCap() => Bang("Nhà cung cấp", await db.BangAsync(
+        "SELECT MaNCC, TenNCC, SoDienThoai, Email, DiaChi, MaSoThue FROM dbo.NhaCungCap ORDER BY TenNCC"));
+
+    [Authorize(Roles = Kho), HttpGet]
+    public IActionResult ThemNCC() => Form("Thêm nhà cung cấp", "ThemNCC", null,
+        new("TenNCC", "Tên nhà cung cấp"), new("SoDienThoai", "Số điện thoại"), new("Email", "Email", "email"), new("DiaChi", "Địa chỉ"), new("MaSoThue", "Mã số thuế"));
+
+    [Authorize(Roles = Kho), HttpPost]
+    public Task<IActionResult> ThemNCC(IFormCollection _) => Chay(async () =>
+    {
+        await db.LenhAsync("INSERT dbo.NhaCungCap (TenNCC, SoDienThoai, Email, DiaChi, MaSoThue) VALUES (@a, @b, @c, @d, @e); SELECT SCOPE_IDENTITY()",
+                           P("@a", F("TenNCC")), P("@b", F("SoDienThoai")), P("@c", F("Email")), P("@d", F("DiaChi")), P("@e", F("MaSoThue")));
+        return "Đã thêm nhà cung cấp.";
+    }, nameof(NhaCungCap));
+
+    [Authorize(Roles = Kho), HttpGet]
+    public async Task<IActionResult> NhapHang()
+    {
+        ViewBag.NCC = await db.BangAsync("SELECT MaNCC, TenNCC FROM dbo.NhaCungCap ORDER BY TenNCC");
+        return View(await DsBienThe());
+    }
+
+    [Authorize(Roles = Kho), HttpPost]
+    public Task<IActionResult> NhapHang(IFormCollection _) => Chay(async () =>
+    {
+        var ma = PRa("@MaPN");
+        await db.ChayAsync("dbo.sp_NhapHang", P("@MaNCC", FInt("MaNCC")), P("@MaNV", MaDangNhap),
+                           PBang("@DanhSach", "dbo.KieuDanhSachNhap", Chon(true)),
+                           P("@GhiChu", F("GhiChu")), P("@NgayNhap", DateTime.Now), ma);
+        return $"Đã lập phiếu nhập số {ma.Value}.";
+    }, nameof(NhaCungCap));
+
+    [Authorize(Roles = Kho)]
+    public async Task<IActionResult> KiemKe() => View(await db.BangAsync(
+        """
+        SELECT p.MaPKK, p.NgayKiemKe, p.TrangThai, p.NgayChot, p.GhiChu, nv.HoTen AS TenNV,
+               (SELECT COUNT(*) FROM dbo.CT_KiemKe c WHERE c.MaPKK = p.MaPKK) AS SoDong,
+               (SELECT ISNULL(SUM(c.ChenhLech), 0) FROM dbo.CT_KiemKe c WHERE c.MaPKK = p.MaPKK) AS TongChenhLech
+        FROM dbo.PhieuKiemKe p JOIN dbo.NhanVien nv ON nv.MaNV = p.MaNV ORDER BY p.MaPKK DESC
+        """));
+
+    [Authorize(Roles = Kho), HttpPost]
+    public Task<IActionResult> MoKiemKe(IFormCollection _) => Chay(async () =>
+    {
+        var ma = await db.LenhAsync("INSERT dbo.PhieuKiemKe (MaNV, GhiChu) VALUES (@nv, @gc); SELECT CAST(SCOPE_IDENTITY() AS INT)", P("@nv", MaDangNhap), P("@gc", F("GhiChu")));
+        return $"Đã mở phiếu kiểm kê số {ma}.";
+    }, nameof(KiemKe));
+
+    [Authorize(Roles = Kho)]
+    public async Task<IActionResult> KiemKeChiTiet(int id)
+    {
+        var p = await db.BangAsync("SELECT TrangThai FROM dbo.PhieuKiemKe WHERE MaPKK = @id", P("@id", id));
+        if (p.Count == 0) return NotFound();
+        ViewBag.Ma = id; ViewBag.DangKiem = (string)p[0]["TrangThai"]! == "DANGKIEM";
+        ViewBag.BienThe = await DsBienThe();
+        return View(await db.BangAsync(
+            "SELECT c.MaBT, b.SKU, c.SoLuongHeThong, c.SoLuongThucTe, c.ChenhLech, c.LyDo FROM dbo.CT_KiemKe c JOIN dbo.BienThe b ON b.MaBT = c.MaBT WHERE c.MaPKK = @id ORDER BY c.MaBT", P("@id", id)));
+    }
+
+    [Authorize(Roles = Kho), HttpPost]
+    public async Task<IActionResult> GhiKiemKe(int id, IFormCollection _)
+    {
+        try
+        {
+            // số hệ thống lấy đúng tồn lúc ghi; ghi lại dòng đã có thì cập nhật (có chênh lệch thì trigger bắt buộc lý do)
+            var n = await db.LenhAsync(
+                """
+                IF EXISTS (SELECT 1 FROM dbo.CT_KiemKe WHERE MaPKK = @id AND MaBT = @bt)
+                    UPDATE dbo.CT_KiemKe SET SoLuongHeThong = (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = @bt), SoLuongThucTe = @tt, LyDo = @ld WHERE MaPKK = @id AND MaBT = @bt;
+                ELSE
+                    INSERT dbo.CT_KiemKe (MaPKK, MaBT, SoLuongHeThong, SoLuongThucTe, LyDo) SELECT @id, MaBT, SoLuongTon, @tt, @ld FROM dbo.BienThe WHERE MaBT = @bt;
+                SELECT @@ROWCOUNT;
+                """, P("@id", id), P("@bt", FInt("MaBT")), P("@tt", FInt("SoLuongThucTe")), P("@ld", F("LyDo")));
+            TempData[n == 0 ? "Err" : "Msg"] = n == 0 ? "Không có biến thể này." : "Đã ghi số đếm.";
+        }
+        catch (SqlException ex) { TempData["Err"] = ThongBao(ex); }
+        catch (FormatException) { TempData["Err"] = "Dữ liệu nhập không hợp lệ."; }
+        return RedirectToAction(nameof(KiemKeChiTiet), new { id });
+    }
+
+    [Authorize(Roles = Kho), HttpPost]
+    public Task<IActionResult> ChotKiemKe(int id) => Chay(async () =>
+        await db.LenhAsync("UPDATE dbo.PhieuKiemKe SET TrangThai = 'DACHOT', NgayChot = SYSDATETIME() WHERE MaPKK = @id AND TrangThai = 'DANGKIEM'; SELECT @@ROWCOUNT", P("@id", id)) == 0
+            ? "Không có phiếu đang kiểm này (đã chốt / đã hủy thì không đổi được)." : "Đã chốt phiếu: chênh lệch đã cộng vào tồn kho.", nameof(KiemKe));
+
+    [Authorize(Roles = Kho), HttpPost]
+    public Task<IActionResult> HuyKiemKe(int id) => Chay(async () =>
+        await db.LenhAsync("UPDATE dbo.PhieuKiemKe SET TrangThai = 'DAHUY' WHERE MaPKK = @id AND TrangThai = 'DANGKIEM'; SELECT @@ROWCOUNT", P("@id", id)) == 0
+            ? "Không có phiếu đang kiểm này." : "Đã hủy phiếu, tồn kho không đổi.", nameof(KiemKe));
+}

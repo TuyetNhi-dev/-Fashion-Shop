@@ -2,7 +2,7 @@
    Kịch bản 5.4 - KHÁCH A (MaKH 4) bấm "Thanh toán"
    Chạy 4_GioHang_ChuanBi.sql, rồi file này, trong vòng 2 giây chạy 4_GioHang_KhachB.sql.
    sp_ThanhToanGioHang -> sp_BanHang đọc BienThe 40 WITH (UPDLOCK): tồn 1 >= 1, tạo
-   HĐ 24, TR1 trừ tồn còn 0 (khóa X), ghi ThanhToan. Website đang chờ cổng thanh
+   HĐ 24, TR1 trừ tồn còn 0 (khóa X), ghi phương thức thanh toán trên hóa đơn. Website đang chờ cổng thanh
    toán xác nhận (5 giây, vẫn trong transaction nên còn giữ khóa), rồi COMMIT.
    ===================================================================== */
 SET QUOTED_IDENTIFIER ON;
@@ -86,13 +86,13 @@ SELECT @AMaHD   = MAX(IIF(Phien = 'A' AND SuKien = 'BAN',    GiaTri, NULL)),
        @BCho    = MAX(IIF(Phien = 'B' AND SuKien = 'CHO',    GiaTri, NULL))
 FROM ##TC_NhatKy WHERE KichBan = @KB;
 SELECT @TonCuoi = SoLuongTon FROM dbo.BienThe WHERE MaBT = 40;
-SELECT @GioB  = MAX(TrangThai) FROM dbo.GioHang WHERE MaKH = 6 AND MaGH > 10;
+SELECT @GioB  = MAX(TrangThai) FROM dbo.GioHang WHERE MaKH = 6 AND MaGH > 18;
 SELECT @HDKH6 = COUNT(*) FROM dbo.HoaDon WHERE MaKH = 6 AND MaHD > 23;
-SELECT @TTA   = COUNT(*) FROM dbo.ThanhToan WHERE MaHD = @AMaHD;
+SELECT @TTA   = COUNT(*) FROM dbo.HoaDon WHERE MaHD = @AMaHD AND PhuongThuc = 'VIDIENTU' AND MaGiaoDich IS NOT NULL;
 
 INSERT @KL (KiemTra, MongDoi, ThucTe, Dat) VALUES
     (N'Khách A thanh toán thành công',             N'HĐ 24',      IIF(@ACommit > 0, CONCAT(N'HĐ ', @AMaHD), N'Không'), IIF(@ACommit > 0 AND @AMaHD = 24, 1, 0)),
-    (N'Hóa đơn của A có dòng ThanhToan',           N'1',          CAST(@TTA AS NVARCHAR(20)), IIF(@TTA = 1, 1, 0)),
+    (N'Hóa đơn của A ghi ví điện tử + mã giao dịch', N'1',          CAST(@TTA AS NVARCHAR(20)), IIF(@TTA = 1, 1, 0)),
     (N'Khách B phải chờ khóa của A',               N'>= 1000 ms', CONCAT(@BCho, N' ms'), IIF(@BCho >= 1000, 1, 0)),
     (N'Khách B bị từ chối',                        N'50012',      CAST(@BLoi AS NVARCHAR(20)), IIF(@BLoi = 50012, 1, 0)),
     (N'Thông báo lỗi của B',                       N'Không đủ hàng cho SP012-M02-FREE: tồn 0, cần 1', @BMoTa,

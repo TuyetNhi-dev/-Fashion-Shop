@@ -15,7 +15,7 @@ GO
 USE QLShopThoiTrang;
 GO
 
-IF EXISTS (SELECT 1 FROM dbo.HoaDon WHERE MaHD > 23) OR EXISTS (SELECT 1 FROM dbo.GioHang WHERE MaGH > 10)
+IF EXISTS (SELECT 1 FROM dbo.HoaDon WHERE MaHD > 23) OR EXISTS (SELECT 1 FROM dbo.GioHang WHERE MaGH > 18)
 BEGIN
     RAISERROR(N'Còn hóa đơn hoặc giỏ hàng của các kịch bản trước: chạy 9_DonDep.sql trước rồi chạy lại.', 16, 1);
     RETURN;

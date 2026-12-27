@@ -1,0 +1,22 @@
+@model List<Dictionary<string, object?>>
+@{ Layout = "_AdminLayout"; ViewData["Title"] = "Phiếu kiểm kê số " + (int)ViewBag.Ma; int ma = ViewBag.Ma; bool dang = ViewBag.DangKiem; var bt = (List<Dictionary<string, object?>>)ViewBag.BienThe; }
+<p><a class="qt-nut" href="/Admin/KiemKe">← Danh sách phiếu</a> <span class="qt-nhan @(dang ? "cho" : "xam")">@(dang ? "Đang kiểm" : "Đã đóng")</span></p>
+@if (dang)
+{
+  <form method="post" action="/Admin/GhiKiemKe?id=@ma" class="qt-the qt-luoi-nhap">
+    <div class="qt-truong" style="grid-column:span 2"><label for="bt">Biến thể</label>
+      <select id="bt" name="MaBT">@foreach (var b in bt) { <option value="@b["MaBT"]">@b["SKU"] · @b["TenSP"] @b["TenMau"] @b["TenKichCo"] (tồn @b["SoLuongTon"])</option> }</select></div>
+    <div class="qt-truong"><label for="tt">Số đếm thực tế</label><input id="tt" type="number" name="SoLuongThucTe" min="0" required /></div>
+    <div class="qt-truong"><label for="ld">Lý do (bắt buộc nếu chênh lệch)</label><input id="ld" name="LyDo" /></div>
+    <div class="qt-truong"><button class="qt-nut qt-nut-chinh">Ghi số đếm</button></div>
+  </form>
+}
+<div class="qt-the">
+@if (Model.Count == 0) { <p class="qt-trong">Chưa có dòng nào.</p> }
+else
+{
+  <div class="qt-cuon"><table class="qt-bang"><thead><tr><th>Mã BT</th><th>SKU</th><th class="so">Hệ thống</th><th class="so">Thực tế</th><th class="so">Chênh lệch</th><th>Lý do</th></tr></thead><tbody>
+  @foreach (var r in Model) { <tr><td>@r["MaBT"]</td><td>@r["SKU"]</td><td class="so">@r["SoLuongHeThong"]</td><td class="so">@r["SoLuongThucTe"]</td><td class="so">@r["ChenhLech"]</td><td>@r["LyDo"]</td></tr> }
+  </tbody></table></div>
+}
+</div>

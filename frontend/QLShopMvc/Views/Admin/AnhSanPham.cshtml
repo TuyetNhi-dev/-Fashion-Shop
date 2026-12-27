@@ -1,0 +1,17 @@
+@model List<Dictionary<string, object?>>
+@{ Layout = "_AdminLayout"; ViewData["Title"] = "Ảnh sản phẩm"; }
+<p class="qt-ghichu">Chọn ảnh JPG, PNG hoặc WEBP (tối đa 5 MB, nên dùng tỷ lệ 3:4) rồi bấm Tải lên. Ảnh được lưu vào CSDL và hiện ngay trên trang bán hàng. Tải ảnh mới sẽ thay ảnh cũ của màu đó.</p>
+<div class="qt-the"><div class="qt-cuon"><table class="qt-bang">
+  <thead><tr><th style="width:5rem">Ảnh</th><th>Mã SP</th><th>Sản phẩm</th><th>Màu</th><th>Tải ảnh lên</th></tr></thead><tbody>
+  @foreach (var r in Model)
+  {
+    <tr>
+      <td>@if (r["DuongDan"] is string d) { <img src="@d" alt="" style="width:3.5rem;height:4.6rem;object-fit:cover;border-radius:.5rem;background:#eee" onerror="this.style.visibility='hidden'" /> }</td>
+      <td>@r["MaSP"]</td><td>@r["TenSP"]</td><td>@r["TenMau"]</td>
+      <td><form method="post" action="AnhSanPham" enctype="multipart/form-data" style="display:flex;gap:.5rem;align-items:center">
+          <input type="hidden" name="maSP" value="@r["MaSP"]" /><input type="hidden" name="maMau" value="@r["MaMau"]" />
+          <input class="qt-in" type="file" name="file" accept="image/jpeg,image/png,image/webp" required />
+          <button class="qt-nut qt-nut-chinh">Tải lên</button></form></td>
+    </tr>
+  }
+  </tbody></table></div></div>
