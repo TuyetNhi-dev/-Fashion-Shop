@@ -1,10 +1,10 @@
 ﻿/* =====================================================================
    Kịch bản 5.1 - LOST UPDATE (mất cập nhật) - THU NGÂN A
    Chạy file này trước, trong vòng 1-2 giây chạy 1_LostUpdate_B.sql ở cửa sổ khác.
-   Cần chạy 0_ChuanBi.sql trước (tồn MaBT 19 = 5).
+   Cần chạy 0_ChuanBi.sql trước (tồn MaSP 19 = 5).
 
    Cả hai thu ngân dùng READ COMMITTED: đọc tồn vào biến (khóa S nhả ngay),
-   thao tác vài giây, rồi ghi "tồn = giá trị đã đọc - 3". Ghi thẳng BienThe để
+   thao tác vài giây, rồi ghi "tồn = giá trị đã đọc - 3". Ghi thẳng SanPham để
    minh họa lỗi của cách viết này (sp_BanHang không viết như vậy).
      t=0  A đọc 5           t=1  B đọc 5
      t=4  B ghi 2, COMMIT   t=5  A ghi 2, COMMIT  -> đã bán 6 nhưng tồn vẫn ghi 2
@@ -28,22 +28,22 @@ IF OBJECT_ID(N'tempdb..##TC_NhatKy') IS NULL
                               LuuLuc DATETIME2(3) NOT NULL DEFAULT SYSDATETIME());
 DELETE ##TC_NhatKy WHERE KichBan = @KB;
 
-IF (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 19) <> 5
+IF (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 19) <> 5
 BEGIN
-    RAISERROR(N'Tồn MaBT 19 đang khác 5: chạy 0_ChuanBi.sql trước rồi chạy lại.', 16, 1);
+    RAISERROR(N'Tồn MaSP 19 đang khác 5: chạy 0_ChuanBi.sql trước rồi chạy lại.', 16, 1);
     RETURN;
 END
 
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 BEGIN TRANSACTION;
-    SELECT @Ton = SoLuongTon FROM dbo.BienThe WHERE MaBT = 19;
+    SELECT @Ton = SoLuongTon FROM dbo.SanPham WHERE MaSP = 19;
     SET @Msg = CONCAT(N'A: BEGIN, đọc tồn = ', @Ton, N' (khóa S nhả ngay sau khi đọc)');
     INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('DOC', @Ton, @Msg);
     RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
 
     WAITFOR DELAY '00:00:05';   -- thu ngân A đang thao tác; B chen vào lúc này
 
-    UPDATE dbo.BienThe SET SoLuongTon = @Ton - 3 WHERE MaBT = 19;   -- ghi theo giá trị đã đọc
+    UPDATE dbo.SanPham SET SoLuongTon = @Ton - 3 WHERE MaSP = 19;   -- ghi theo giá trị đã đọc
     SET @Msg = CONCAT(N'A: bán 3, ghi tồn = ', @Ton, N' - 3 = ', @Ton - 3, N', COMMIT');
     INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('BAN', 3, @Msg);
     RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
@@ -79,7 +79,7 @@ SELECT N'Tổng số đã bán (vượt 5 cái đang có)', N'6', CAST(x AS NVAR
 FROM (SELECT (SELECT SUM(GiaTri) FROM ##TC_NhatKy WHERE KichBan = @KB AND SuKien = 'BAN') AS x) AS v
 UNION ALL
 SELECT N'Tồn cuối: cập nhật của B bị A ghi đè (lost update)', N'2', CAST(x AS NVARCHAR(20)), IIF(x = 2, 1, 0)
-FROM (SELECT (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 19) AS x) AS v;
+FROM (SELECT (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 19) AS x) AS v;
 
 SELECT STT, KiemTra AS [Kiểm tra], MongDoi AS [Mong đợi], ThucTe AS [Thực tế],
        IIF(Dat = 1, N'Đạt', N'SAI') AS [Đạt/SAI]

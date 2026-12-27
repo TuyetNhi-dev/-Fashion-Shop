@@ -1,8 +1,8 @@
 ﻿/* =====================================================================
    Kịch bản 5.1 - HAI THU NGÂN CÙNG GỌI sp_BanHang - THU NGÂN A (MaNV 4)
    Chạy 0_ChuanBi.sql, rồi file này, trong vòng 1-2 giây chạy 1_SpBanHang_B.sql.
-   A bán 3 × MaBT 19 (3 × 890.000 = 2.670.000đ, khách lẻ) trong một transaction
-   ngoài và giữ nguyên 5 giây (đang in hóa đơn). sp_BanHang đã khóa BienThe 19
+   A bán 3 × MaSP 19 (3 × 890.000 = 2.670.000đ, khách lẻ) trong một transaction
+   ngoài và giữ nguyên 5 giây (đang in hóa đơn). sp_BanHang đã khóa SanPham 19
    bằng UPDLOCK và TR1 đã trừ tồn (khóa X), nên B phải chờ; khi A COMMIT, B đọc
    tồn 2 và nhận lỗi 50012. Hóa đơn của A được giữ lại (kịch bản 3 đếm nó);
    9_DonDep.sql xóa đi.
@@ -28,18 +28,18 @@ IF OBJECT_ID(N'tempdb..##TC_NhatKy') IS NULL
                               LuuLuc DATETIME2(3) NOT NULL DEFAULT SYSDATETIME());
 DELETE ##TC_NhatKy WHERE KichBan = @KB;
 
-IF (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 19) <> 5
+IF (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 19) <> 5
 BEGIN
-    RAISERROR(N'Tồn MaBT 19 đang khác 5: chạy 0_ChuanBi.sql trước rồi chạy lại.', 16, 1);
+    RAISERROR(N'Tồn MaSP 19 đang khác 5: chạy 0_ChuanBi.sql trước rồi chạy lại.', 16, 1);
     RETURN;
 END
 
-INSERT @Ds (MaBT, SoLuong) VALUES (19, 3);
+INSERT @Ds (MaSP, SoLuong) VALUES (19, 3);
 
 BEGIN TRY
     BEGIN TRANSACTION;
         EXEC dbo.sp_BanHang @MaNV = 4, @DanhSach = @Ds, @MaHD = @MaHD OUTPUT;
-        SET @Msg = CONCAT(N'A: sp_BanHang lập HĐ ', @MaHD, N' (tồn còn ', (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 19),
+        SET @Msg = CONCAT(N'A: sp_BanHang lập HĐ ', @MaHD, N' (tồn còn ', (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 19),
                           N'), đang in hóa đơn, giữ khóa 5 giây');
         INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('BAN', @MaHD, @Msg); RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
 
@@ -81,7 +81,7 @@ SELECT @AMaHD = MAX(IIF(Phien = 'A' AND SuKien = 'BAN', GiaTri, NULL)),
        @BMoTa = MAX(IIF(Phien = 'B' AND SuKien = 'LOI', MoTa,   NULL)),
        @BCho  = MAX(IIF(Phien = 'B' AND SuKien = 'CHO', GiaTri, NULL))
 FROM ##TC_NhatKy WHERE KichBan = @KB;
-SELECT @TonCuoi = SoLuongTon FROM dbo.BienThe WHERE MaBT = 19;
+SELECT @TonCuoi = SoLuongTon FROM dbo.SanPham WHERE MaSP = 19;
 
 INSERT @KL (KiemTra, MongDoi, ThucTe, Dat) VALUES
     (N'A lập được hóa đơn',                   N'Có',          IIF(@AMaHD IS NOT NULL, CONCAT(N'HĐ ', @AMaHD), N'Không'), IIF(@AMaHD IS NOT NULL, 1, 0)),

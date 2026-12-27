@@ -41,13 +41,13 @@ public class GioHangModel(Db db) : PageModel
     }
 
     /// <summary>Sửa số lượng; 0 = bỏ món khỏi giỏ.</summary>
-    public async Task<IActionResult> OnPostSuaAsync(int maBT, int soLuong)
+    public async Task<IActionResult> OnPostSuaAsync(int maSP, int soLuong)
     {
         if (HttpContext.Session.MaKH() is not int maKH)
             return Redirect("/Account/Login");
         try
         {
-            await db.ChayAsync("dbo.sp_ThemVaoGioHang", P("@MaKH", maKH), P("@MaBT", maBT), P("@SoLuong", soLuong));
+            await db.ChayAsync("dbo.sp_ThemVaoGioHang", P("@MaKH", maKH), P("@MaSP", maSP), P("@SoLuong", soLuong));
             TempData["ThongBao"] = soLuong == 0 ? "Đã bỏ món khỏi giỏ." : "Đã cập nhật số lượng.";
         }
         catch (SqlException ex)

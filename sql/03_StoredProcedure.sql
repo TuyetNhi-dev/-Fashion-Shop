@@ -3,12 +3,17 @@
    File 03: 3 kiểu bảng (TVP) và 9 stored procedure (mục 4.2)
    Chạy sau file 02, trước file 04.
 
+   Mọi hóa đơn lập từ một giỏ hàng (file 01, mục 7): sp_BanHang tạo giỏ tại
+   quầy (DANGLAP) hoặc nhận giỏ online (DANGMUA), chốt DonGia từng dòng giỏ
+   rồi INSERT HoaDon có MaGH, tất cả trong một transaction.
+
    Lưu ý phụ thuộc file 04 (trigger):
    - Procedure KHÔNG tự cộng/trừ tồn kho, không tự tính TongTien phiếu nhập,
-     TongTienHoan, không tự hoàn tồn/điểm khi hủy. Các việc đó do trigger
-     TR1, TR2, TR5, TR7 làm (mục 4.3). Chưa chạy file 04 thì tồn kho chưa đổi.
+     TongTienHoan, không tự chuyển giỏ sang DADATHANG, không tự hoàn tồn/điểm
+     khi hủy. Các việc đó do trigger TR1, TR2, TR5, TR7 làm (mục 4.3).
+     Chưa chạy file 04 thì tồn kho chưa đổi và giỏ tại quầy còn DANGLAP.
    - sp_BanHang tự ghi TongTienHang vào đầu hóa đơn (để tính khuyến mãi);
-     TR1 tính lại đúng giá trị đó từ CT_HoaDon.
+     TR1 kiểm tra giá trị đó bằng SUM(CT_GioHang.ThanhTien).
 
    Chạy lại được: CREATE TYPE không có OR ALTER, nên đầu file xóa 4 procedure
    dùng TVP rồi xóa 3 kiểu, tạo lại. Chạy lại file này thì chạy lại cả file 09
@@ -19,11 +24,12 @@
    CATCH: ROLLBACK nếu còn transaction rồi THROW lại lỗi gốc.
 
    Thứ tự khóa chung để giảm deadlock (mục 5.5):
-       (GioHang) -> BienThe -> KhachHang -> HoaDon -> KhuyenMai
+       (GioHang) -> SanPham -> KhachHang -> HoaDon -> KhuyenMai
 
    BẢNG MÃ LỖI 500xx (501xx là của trigger, file 04)
-   sp_BanHang          50010 danh sách hàng rỗng
-                       50011 kênh bán / ngày lập không hợp lệ, tại quầy thiếu thu ngân, online thiếu khách
+   sp_BanHang          50010 danh sách hàng rỗng, hoặc truyền cả giỏ lẫn danh sách
+                       50011 kênh bán / ngày lập không hợp lệ, tại quầy thiếu thu ngân,
+                             đơn online không có giỏ
                        50012 không đủ hàng (QT6)
                        50013 nhân viên không tồn tại hoặc đã nghỉ
                        50014 khách hàng không tồn tại
@@ -31,15 +37,17 @@
                        50016 điểm sử dụng không hợp lệ (âm, khách lẻ, vượt số tiền còn phải trả)
                        50017 mã khuyến mãi không tồn tại hoặc không áp dụng được (QT13)
                        50018 phương thức thanh toán / mã giao dịch không hợp lệ
-                       50019 biến thể không tồn tại hoặc ngừng kinh doanh
+                       50019 sản phẩm không tồn tại hoặc ngừng kinh doanh
+                       50090 giỏ không ở trạng thái đang mua / không phải của khách
+                       50091 giỏ trống
    sp_NhapHang         50020 danh sách rỗng       50021 nhà cung cấp không tồn tại
-                       50022 nhân viên không hợp lệ 50023 biến thể không tồn tại
+                       50022 nhân viên không hợp lệ 50023 sản phẩm không tồn tại
                        50024 giá nhập >= giá bán (QT5)   50025 ngày nhập ở tương lai
    sp_DoiTraHang       50030 danh sách rỗng       50031 loại phiếu không phải DOI/TRA
-                       50032 hóa đơn không tồn tại, đã hủy hoặc không có giỏ hàng (đơn tại quầy)
+                       50032 hóa đơn không tồn tại hoặc đã hủy
                        50033 nhân viên không hợp lệ
-                       50034 đổi sang sản phẩm khác (QT15)
-                       50035 MaBTDoi thiếu (phiếu DOI) hoặc thừa (phiếu TRA)
+                       50034 đổi sang sản phẩm khác tên/thương hiệu (QT15)
+                       50035 MaSPDoi thiếu (phiếu DOI) hoặc thừa (phiếu TRA)
                        50036 hàng trả không có trong hóa đơn gốc (QT14)
                        50037 quá 30 ngày kể từ ngày mua (QT14)
                        50038 hàng đổi sang không tồn tại, ngừng bán hoặc không đủ tồn
@@ -49,11 +57,11 @@
                        50041 hóa đơn không tồn tại   50042 hóa đơn đã hủy
                        50043 hóa đơn đã có phiếu đổi trả (QT9)
    sp_CapNhatGiaBan    50050 tham số sai cách gọi   50051 giá mới / % không hợp lệ
-                       50052 không tìm thấy biến thể / sản phẩm
+                       50052 không tìm thấy sản phẩm
    sp_ThemKhachHang    50060 trùng SĐT (QT10)   50061 SĐT sai định dạng
                        50062 họ tên rỗng        50063 ngày đăng ký ở tương lai
    sp_BaoCaoDoanhThu   50070 khoảng ngày không hợp lệ
-   sp_ThemVaoGioHang   50080 khách không tồn tại   50081 biến thể không tồn tại / ngừng bán
+   sp_ThemVaoGioHang   50080 khách không tồn tại   50081 sản phẩm không tồn tại / ngừng bán
                        50082 số lượng âm           50083 vượt tồn hiện tại (QT-GH2)
    sp_ThanhToanGioHang 50090 không có giỏ đang mua   50091 giỏ trống
    ===================================================================== */
@@ -79,54 +87,60 @@ GO
 
 /* =====================================================================
    1. KIỂU BẢNG (TABLE-VALUED PARAMETER)
-   PRIMARY KEY (MaBT): mỗi biến thể một dòng (giống PK của bảng chi tiết)
-   và giúp procedure đọc danh sách theo thứ tự MaBT, nên các phiên luôn
-   khóa BienThe theo cùng một thứ tự.
+   PRIMARY KEY (MaSP): mỗi sản phẩm một dòng (giống PK của bảng chi tiết)
+   và giúp procedure đọc danh sách theo thứ tự MaSP, nên các phiên luôn
+   khóa SanPham theo cùng một thứ tự.
    ===================================================================== */
 
--- Hàng bán: sp_BanHang, sp_ThanhToanGioHang
+-- Hàng bán tại quầy: sp_BanHang
 CREATE TYPE dbo.KieuDanhSachHang AS TABLE (
-    MaBT     INT NOT NULL PRIMARY KEY,
+    MaSP     INT NOT NULL PRIMARY KEY,
     SoLuong  INT NOT NULL CHECK (SoLuong > 0)
 );
 GO
 
 -- Hàng nhập: sp_NhapHang
 CREATE TYPE dbo.KieuDanhSachNhap AS TABLE (
-    MaBT        INT           NOT NULL PRIMARY KEY,
+    MaSP        INT           NOT NULL PRIMARY KEY,
     SoLuong     INT           NOT NULL CHECK (SoLuong > 0),
     DonGiaNhap  DECIMAL(12,0) NOT NULL CHECK (DonGiaNhap > 0)
 );
 GO
 
--- Hàng đổi trả: sp_DoiTraHang. MaBT = hàng khách trả, MaBTDoi = hàng đổi sang (chỉ phiếu DOI)
+-- Hàng đổi trả: sp_DoiTraHang. MaSP = hàng khách trả, MaSPDoi = hàng đổi sang (chỉ phiếu DOI)
 CREATE TYPE dbo.KieuDanhSachDoiTra AS TABLE (
-    MaBT     INT NOT NULL PRIMARY KEY,
+    MaSP     INT NOT NULL PRIMARY KEY,
     SoLuong  INT NOT NULL CHECK (SoLuong > 0),
-    MaBTDoi  INT NULL,
-    CHECK (MaBTDoi <> MaBT)
+    MaSPDoi  INT NULL,
+    CHECK (MaSPDoi <> MaSP)
 );
 GO
 
 /* =====================================================================
-   P1. sp_BanHang: lập hóa đơn hoàn chỉnh (tại quầy hoặc online)
-   QT6  không bán vượt tồn: khóa BienThe bằng UPDLOCK, ROWLOCK rồi mới kiểm tra
-        (mục 5.1 cách 1); TR1 trừ tồn khi INSERT CT_HoaDon.
-   QT7  DonGia = GiaBan đọc được trong lúc giữ khóa; nếu tại @NgayLap biến thể
-        đang trong một đợt sale (bảng Sale/CT_Sale của file 12) thì DonGia = giá sale.
+   P1. sp_BanHang: lập hóa đơn hoàn chỉnh từ một giỏ hàng
+   Hai cách gọi:
+     - Tại quầy: truyền @DanhSach, không truyền @MaGH. Procedure tạo giỏ DANGLAP
+       (khách lẻ: MaKH NULL), thêm các dòng rồi chốt thành hóa đơn.
+     - Online: truyền @MaGH của giỏ DANGMUA (sp_ThanhToanGioHang gọi cách này),
+       không truyền @DanhSach. Khách của hóa đơn là khách của giỏ.
+   Cả hai đều trong MỘT transaction: lỗi ở đâu thì không có giỏ tại quầy,
+   không có hóa đơn, giỏ online vẫn DANGMUA (QT-GH4).
+   QT6  không bán vượt tồn: khóa SanPham bằng UPDLOCK, ROWLOCK rồi mới kiểm tra
+        (mục 5.1 cách 1); TR1 trừ tồn khi INSERT HoaDon.
+   QT7  DonGia = GiaBan đọc được trong lúc giữ khóa, ghi cố định vào CT_GioHang;
+        nếu tại @NgayLap sản phẩm đang trong một đợt sale (bảng Sale/CT_Sale của
+        file 12) thì DonGia = giá sale.
    QT8  Tổng tiền hàng -> trừ KM -> trừ hạng (% phần còn lại) -> trừ điểm.
         GiamGiaKM, GiamGiaTV làm tròn XUỐNG hàng nghìn.
    QT10 DiemTichDuoc = FLOOR(ThanhTien / 10000); TongChiTieu += ThanhTien.
    QT12 Khách lẻ: không điểm, không giảm giá thành viên.
    QT13 Mã KM qua fn_TinhGiamGiaKM; NULL = không áp dụng được -> 50017.
    Thanh toán ghi ngay trên hóa đơn (PhuongThuc, MaGiaoDich); số tiền = ThanhTien.
-   Một hóa đơn chỉ trả bằng một phương thức (ví dụ không chia một phần tiền mặt,
-   một phần thẻ); muốn chia thì phải tách lại bảng thanh toán riêng.
    @NgayLap: để NULL = bây giờ; truyền ngày quá khứ để nạp dữ liệu mẫu.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_BanHang
     @MaNV        INT          = NULL,       -- thu ngân; NULL với đơn ONLINE
-    @MaKH        INT          = NULL,       -- NULL = khách lẻ
+    @MaKH        INT          = NULL,       -- NULL = khách lẻ (có @MaGH thì lấy khách của giỏ)
     @DanhSach    dbo.KieuDanhSachHang READONLY,
     @MaCode      VARCHAR(20)  = NULL,       -- mã khuyến mãi, tối đa 1 mã
     @DiemSuDung  INT          = 0,          -- 1 điểm = 1.000đ
@@ -134,7 +148,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_BanHang
     @PhuongThuc  VARCHAR(15)  = 'TIENMAT',  -- TIENMAT | THE | CHUYENKHOAN | VIDIENTU
     @MaGiaoDich  VARCHAR(50)  = NULL,       -- bắt buộc khi không phải tiền mặt
     @NgayLap     DATETIME2(0) = NULL,
-    @MaHD        INT          = NULL OUTPUT
+    @MaHD        INT          = NULL OUTPUT,
+    @MaGH        INT          = NULL        -- giỏ online DANGMUA cần thanh toán
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -142,10 +157,12 @@ BEGIN
 
     DECLARE @Ngay          DATETIME2(0)  = ISNULL(@NgayLap, SYSDATETIME()),
             @Loi           NVARCHAR(2048),
-            @MaBTLoi       INT,
+            @MaSPLoi       INT,
             @SKULoi        VARCHAR(30),
             @TonLoi        INT,
             @CanLoi        INT,
+            @MaKHGio       INT,
+            @TrangThaiGio  VARCHAR(10),
             @DiemHienCo    INT,
             @TyLeGiam      DECIMAL(5,2)  = 0,
             @MaKM          INT,
@@ -156,9 +173,12 @@ BEGIN
             @ThanhTien     DECIMAL(14,0),
             @DiemTichDuoc  INT           = 0;
 
+    -- Danh sách cần bán (từ @DanhSach hoặc từ dòng giỏ)
+    DECLARE @Ds TABLE (MaSP INT NOT NULL PRIMARY KEY, SoLuong INT NOT NULL);
+
     -- Hàng đã khóa: chép giá và tồn tại thời điểm khóa
     DECLARE @Hang TABLE (
-        MaBT        INT           NOT NULL PRIMARY KEY,
+        MaSP        INT           NOT NULL PRIMARY KEY,
         SKU         VARCHAR(30)   NOT NULL,
         GiaBan      DECIMAL(12,0) NOT NULL,
         SoLuongTon  INT           NOT NULL,
@@ -172,15 +192,17 @@ BEGIN
         SET @MaCode     = NULLIF(TRIM(@MaCode), '');
         SET @MaGiaoDich = NULLIF(TRIM(@MaGiaoDich), '');
 
-        IF NOT EXISTS (SELECT 1 FROM @DanhSach)
+        IF @MaGH IS NULL AND NOT EXISTS (SELECT 1 FROM @DanhSach)
             THROW 50010, N'Hóa đơn phải có ít nhất một mặt hàng.', 1;
+        IF @MaGH IS NOT NULL AND EXISTS (SELECT 1 FROM @DanhSach)
+            THROW 50010, N'Truyền giỏ hàng (@MaGH) hoặc danh sách hàng (@DanhSach), không truyền cả hai.', 1;
 
         IF @KenhBan IS NULL OR @KenhBan NOT IN ('TAIQUAY', 'ONLINE')
             THROW 50011, N'Kênh bán phải là TAIQUAY hoặc ONLINE.', 1;
         IF @KenhBan = 'TAIQUAY' AND @MaNV IS NULL
             THROW 50011, N'Hóa đơn tại quầy phải có thu ngân (@MaNV).', 1;
-        IF @KenhBan = 'ONLINE' AND @MaKH IS NULL
-            THROW 50011, N'Đơn online phải có tài khoản thành viên (@MaKH).', 1;
+        IF @KenhBan = 'ONLINE' AND @MaGH IS NULL
+            THROW 50011, N'Đơn online phải thanh toán từ giỏ hàng của tài khoản thành viên (@MaGH).', 1;
         -- Cho phép lệch 1 giây vì DATETIME2(0) làm tròn giây lên
         IF @NgayLap > DATEADD(SECOND, 1, SYSDATETIME())
             THROW 50011, N'Ngày lập hóa đơn không được ở tương lai.', 1;
@@ -188,11 +210,11 @@ BEGIN
         IF @MaNV IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = @MaNV AND TrangThai = 1)
             THROW 50013, N'Nhân viên không tồn tại hoặc đã nghỉ việc.', 1;
+        IF @MaKH IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.KhachHang WHERE MaKH = @MaKH)
+            THROW 50014, N'Khách hàng không tồn tại.', 1;
 
         IF @DiemSuDung < 0
             THROW 50016, N'Số điểm sử dụng không được âm.', 1;
-        IF @DiemSuDung > 0 AND @MaKH IS NULL
-            THROW 50016, N'Khách lẻ không được dùng điểm (QT12).', 1;
 
         IF @PhuongThuc IS NULL OR @PhuongThuc NOT IN ('TIENMAT', 'THE', 'CHUYENKHOAN', 'VIDIENTU')
             THROW 50018, N'Phương thức thanh toán phải là TIENMAT, THE, CHUYENKHOAN hoặc VIDIENTU.', 1;
@@ -203,32 +225,58 @@ BEGIN
 
         BEGIN TRANSACTION;
 
-        /* ---------- Bước 1: khóa BienThe (QT6, mục 5.1 và 5.4) ----------
+        /* ---------- Bước 0: giỏ online (khóa trước tiên theo thứ tự khóa) ---------- */
+        IF @MaGH IS NOT NULL
+        BEGIN
+            SELECT @MaKHGio = MaKH, @TrangThaiGio = TrangThai
+            FROM dbo.GioHang WITH (UPDLOCK, ROWLOCK)
+            WHERE MaGH = @MaGH;
+
+            IF @TrangThaiGio IS NULL OR @TrangThaiGio <> 'DANGMUA'
+            BEGIN
+                SET @Loi = CONCAT(N'Giỏ hàng ', @MaGH, N' không tồn tại hoặc không ở trạng thái đang mua.');
+                THROW 50090, @Loi, 1;
+            END
+            IF @MaKH IS NOT NULL AND @MaKH <> @MaKHGio
+            BEGIN
+                SET @Loi = CONCAT(N'Giỏ hàng ', @MaGH, N' không phải của khách MaKH = ', @MaKH, N'.');
+                THROW 50090, @Loi, 1;
+            END
+            SET @MaKH = @MaKHGio;
+
+            INSERT @Ds (MaSP, SoLuong) SELECT MaSP, SoLuong FROM dbo.CT_GioHang WHERE MaGH = @MaGH;
+            IF @@ROWCOUNT = 0
+                THROW 50091, N'Giỏ hàng đang trống.', 1;
+        END
+        ELSE
+            INSERT @Ds (MaSP, SoLuong) SELECT MaSP, SoLuong FROM @DanhSach;
+
+        IF @DiemSuDung > 0 AND @MaKH IS NULL
+            THROW 50016, N'Khách lẻ không được dùng điểm (QT12).', 1;
+
+        /* ---------- Bước 1: khóa SanPham (QT6, mục 5.1 và 5.4) ----------
            UPDLOCK: hai phiên không cùng "đọc để ghi" một dòng tồn kho;
            phiên sau chờ phiên trước COMMIT rồi đọc tồn đã trừ.
            Khóa U giữ tới hết transaction, kể cả ở READ COMMITTED. */
-        INSERT @Hang (MaBT, SKU, GiaBan, SoLuongTon, DangBan, SoLuong)
-        SELECT bt.MaBT, bt.SKU, bt.GiaBan, bt.SoLuongTon,
-               IIF(bt.TrangThai = 1 AND sp.TrangThai = 1, 1, 0),
-               d.SoLuong
-        FROM @DanhSach AS d
-        JOIN dbo.BienThe AS bt WITH (UPDLOCK, ROWLOCK) ON bt.MaBT = d.MaBT
-        JOIN dbo.SanPham AS sp ON sp.MaSP = bt.MaSP;
+        INSERT @Hang (MaSP, SKU, GiaBan, SoLuongTon, DangBan, SoLuong)
+        SELECT sp.MaSP, sp.SKU, sp.GiaBan, sp.SoLuongTon, sp.TrangThai, d.SoLuong
+        FROM @Ds AS d
+        JOIN dbo.SanPham AS sp WITH (UPDLOCK, ROWLOCK) ON sp.MaSP = d.MaSP;
 
-        SELECT TOP (1) @MaBTLoi = d.MaBT
-        FROM @DanhSach AS d
-        WHERE NOT EXISTS (SELECT 1 FROM @Hang AS h WHERE h.MaBT = d.MaBT AND h.DangBan = 1)
-        ORDER BY d.MaBT;
-        IF @MaBTLoi IS NOT NULL
+        SELECT TOP (1) @MaSPLoi = d.MaSP
+        FROM @Ds AS d
+        WHERE NOT EXISTS (SELECT 1 FROM @Hang AS h WHERE h.MaSP = d.MaSP AND h.DangBan = 1)
+        ORDER BY d.MaSP;
+        IF @MaSPLoi IS NOT NULL
         BEGIN
-            SET @Loi = CONCAT(N'Biến thể MaBT = ', @MaBTLoi, N' không tồn tại hoặc đã ngừng kinh doanh.');
+            SET @Loi = CONCAT(N'Sản phẩm MaSP = ', @MaSPLoi, N' không tồn tại hoặc đã ngừng kinh doanh.');
             THROW 50019, @Loi, 1;
         END
 
         SELECT TOP (1) @SKULoi = SKU, @TonLoi = SoLuongTon, @CanLoi = SoLuong
         FROM @Hang
         WHERE SoLuongTon < SoLuong
-        ORDER BY MaBT;
+        ORDER BY MaSP;
         IF @SKULoi IS NOT NULL
         BEGIN
             SET @Loi = CONCAT(N'Không đủ hàng cho ', @SKULoi, N': tồn ', @TonLoi, N', cần ', @CanLoi);
@@ -244,7 +292,7 @@ BEGIN
             CROSS APPLY (SELECT MIN(c.GiaSale) AS GiaSale
                          FROM dbo.CT_Sale AS c
                          JOIN dbo.Sale AS s ON s.MaSale = c.MaSale
-                         WHERE c.MaBT = h.MaBT AND s.TrangThai = 1
+                         WHERE c.MaSP = h.MaSP AND s.TrangThai = 1
                            AND @Ngay BETWEEN s.NgayBatDau AND s.NgayKetThuc) AS x
             WHERE x.GiaSale < h.GiaBan;
 
@@ -307,19 +355,32 @@ BEGIN
         IF @MaKH IS NOT NULL
             SET @DiemTichDuoc = CAST(FLOOR(@ThanhTien / 10000) AS INT);  -- QT10
 
-        /* ---------- Ghi hóa đơn ---------- */
-        INSERT dbo.HoaDon (NgayLap, MaKH, MaNV, KenhBan, MaKM,
+        /* ---------- Ghi giỏ: QT7 chốt giá từng dòng ---------- */
+        IF @MaGH IS NULL
+        BEGIN
+            INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai)
+            VALUES (@MaKH, @Ngay, @Ngay, 'DANGLAP');
+            SET @MaGH = SCOPE_IDENTITY();
+
+            INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, DonGia, NgayThem)
+            SELECT @MaGH, MaSP, SoLuong, GiaBan, @Ngay
+            FROM @Hang;
+        END
+        ELSE
+            UPDATE ct
+            SET DonGia = h.GiaBan
+            FROM dbo.CT_GioHang AS ct
+            JOIN @Hang AS h ON h.MaSP = ct.MaSP
+            WHERE ct.MaGH = @MaGH;
+
+        /* ---------- Ghi hóa đơn: TR1 kiểm tra giỏ, trừ tồn, chuyển giỏ DADATHANG ---------- */
+        INSERT dbo.HoaDon (NgayLap, MaGH, MaNV, KenhBan, MaKM,
                            TongTienHang, GiamGiaKM, GiamGiaTV, DiemSuDung, DiemTichDuoc, TrangThai,
                            PhuongThuc, MaGiaoDich)
-        VALUES (@Ngay, @MaKH, @MaNV, @KenhBan, @MaKM,
+        VALUES (@Ngay, @MaGH, @MaNV, @KenhBan, @MaKM,
                 @TongTienHang, @GiamGiaKM, @GiamGiaTV, @DiemSuDung, @DiemTichDuoc, 'HOANTHANH',
                 @PhuongThuc, @MaGiaoDich);
         SET @MaHD = SCOPE_IDENTITY();
-
-        -- QT7: chép giá tại thời điểm bán. TR1 trừ tồn và tính lại TongTienHang.
-        INSERT dbo.CT_HoaDon (MaHD, MaBT, SoLuong, DonGia)
-        SELECT @MaHD, MaBT, SoLuong, GiaBan
-        FROM @Hang;
 
         -- QT10, QT11: trừ điểm đã dùng, cộng điểm mới, cộng chi tiêu; TR4 xét lại hạng
         IF @MaKH IS NOT NULL
@@ -346,7 +407,7 @@ GO
 /* =====================================================================
    P2. sp_NhapHang: lập phiếu nhập nhiều dòng
    QT4  TR2 cộng tồn và tính PhieuNhap.TongTien khi INSERT CT_PhieuNhap.
-   QT5  Giá nhập < giá bán hiện hành (đọc trong lúc khóa BienThe, nên không
+   QT5  Giá nhập < giá bán hiện hành (đọc trong lúc khóa SanPham, nên không
         bị đổi giá chen vào giữa lúc kiểm tra và lúc ghi).
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_NhapHang
@@ -363,13 +424,13 @@ BEGIN
 
     DECLARE @Ngay     DATETIME2(0) = ISNULL(@NgayNhap, SYSDATETIME()),
             @Loi      NVARCHAR(2048),
-            @MaBTLoi  INT,
+            @MaSPLoi  INT,
             @SKULoi   VARCHAR(30),
             @GiaNhap  DECIMAL(12,0),
             @GiaBan   DECIMAL(12,0);
 
     DECLARE @Hang TABLE (
-        MaBT        INT           NOT NULL PRIMARY KEY,
+        MaSP        INT           NOT NULL PRIMARY KEY,
         SKU         VARCHAR(30)   NOT NULL,
         GiaBan      DECIMAL(12,0) NOT NULL,
         DonGiaNhap  DECIMAL(12,0) NOT NULL
@@ -387,18 +448,18 @@ BEGIN
 
         BEGIN TRANSACTION;
 
-        INSERT @Hang (MaBT, SKU, GiaBan, DonGiaNhap)
-        SELECT bt.MaBT, bt.SKU, bt.GiaBan, d.DonGiaNhap
+        INSERT @Hang (MaSP, SKU, GiaBan, DonGiaNhap)
+        SELECT sp.MaSP, sp.SKU, sp.GiaBan, d.DonGiaNhap
         FROM @DanhSach AS d
-        JOIN dbo.BienThe AS bt WITH (UPDLOCK, ROWLOCK) ON bt.MaBT = d.MaBT;
+        JOIN dbo.SanPham AS sp WITH (UPDLOCK, ROWLOCK) ON sp.MaSP = d.MaSP;
 
-        SELECT TOP (1) @MaBTLoi = d.MaBT
+        SELECT TOP (1) @MaSPLoi = d.MaSP
         FROM @DanhSach AS d
-        WHERE NOT EXISTS (SELECT 1 FROM @Hang AS h WHERE h.MaBT = d.MaBT)
-        ORDER BY d.MaBT;
-        IF @MaBTLoi IS NOT NULL
+        WHERE NOT EXISTS (SELECT 1 FROM @Hang AS h WHERE h.MaSP = d.MaSP)
+        ORDER BY d.MaSP;
+        IF @MaSPLoi IS NOT NULL
         BEGIN
-            SET @Loi = CONCAT(N'Biến thể MaBT = ', @MaBTLoi, N' không tồn tại.');
+            SET @Loi = CONCAT(N'Sản phẩm MaSP = ', @MaSPLoi, N' không tồn tại.');
             THROW 50023, @Loi, 1;
         END
 
@@ -406,7 +467,7 @@ BEGIN
         SELECT TOP (1) @SKULoi = SKU, @GiaNhap = DonGiaNhap, @GiaBan = GiaBan
         FROM @Hang
         WHERE DonGiaNhap >= GiaBan
-        ORDER BY MaBT;
+        ORDER BY MaSP;
         IF @SKULoi IS NOT NULL
         BEGIN
             SET @Loi = CONCAT(N'Giá nhập của ', @SKULoi, N' (', @GiaNhap, N'đ) phải nhỏ hơn giá bán (', @GiaBan, N'đ).');
@@ -418,8 +479,8 @@ BEGIN
         VALUES (@MaNCC, @MaNV, @Ngay, @GhiChu);
         SET @MaPN = SCOPE_IDENTITY();
 
-        INSERT dbo.CT_PhieuNhap (MaPN, MaBT, SoLuong, DonGiaNhap)
-        SELECT @MaPN, MaBT, SoLuong, DonGiaNhap
+        INSERT dbo.CT_PhieuNhap (MaPN, MaSP, SoLuong, DonGiaNhap)
+        SELECT @MaPN, MaSP, SoLuong, DonGiaNhap
         FROM @DanhSach;
 
         COMMIT TRANSACTION;
@@ -433,14 +494,18 @@ GO
 
 /* =====================================================================
    P3. sp_DoiTraHang: đổi size/màu (DOI) hoặc trả hàng hoàn tiền (TRA)
-   QT14 Trong 30 ngày kể từ ngày mua; hàng trả phải có trong hóa đơn gốc.
+   Mọi hóa đơn (tại quầy và online) đều có giỏ, nên đều đổi trả được; phiếu
+   gắn với giỏ của hóa đơn (PhieuDoiTra.MaGH = HoaDon.MaGH).
+   QT14 Trong 30 ngày kể từ ngày mua; hàng trả phải có trong dòng giỏ của hóa đơn.
         Tổng số lượng đổi trả (cộng cả các phiếu trước) không vượt số đã mua:
         để trigger TR5 kiểm tra (lỗi 50105), procedure không kiểm tra lại.
-   QT15 DOI: cùng sản phẩm, không hoàn tiền (DonGiaHoan = 0, TongTienHoan = 0).
+   QT15 DOI: sang sản phẩm cùng TenSP, cùng thương hiệu nhưng khác màu hoặc
+        size (khác MaSP); không hoàn tiền (DonGiaHoan = 0, TongTienHoan = 0).
         Hàng đổi sang phải còn bán và đủ tồn. TR5 nhập lại hàng trả, xuất hàng đổi.
    QT16 TRA: DonGiaHoan = ROUND(DonGia × ThanhTien / TongTienHang, -3);
-        trừ TongChiTieu và điểm FLOOR(tiền hoàn / 10000) của khách; TR4 xét lại hạng.
-   Khóa: BienThe (hàng trả + hàng đổi) -> KhachHang -> HoaDon gốc (UPDLOCK),
+        khách thành viên bị trừ TongChiTieu và điểm FLOOR(tiền hoàn / 10000);
+        TR4 xét lại hạng. Khách lẻ chỉ được hoàn tiền.
+   Khóa: SanPham (hàng trả + hàng đổi) -> KhachHang -> HoaDon gốc (UPDLOCK),
    nên không chạy song song được với sp_HuyHoaDon trên cùng hóa đơn.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_DoiTraHang
@@ -465,19 +530,20 @@ BEGIN
             @TongTienHang  DECIMAL(14,0),
             @ThanhTienHD   DECIMAL(14,0),
             @DiemHienCo    INT,
-            @MaBTLoi       INT,
+            @MaSPLoi       INT,
             @SKULoi        NVARCHAR(100),   -- có lúc chứa "SKU trả sang SKU đổi"
             @TonLoi        INT,
             @CanLoi        INT,
             @TienHoan      DECIMAL(14,0),
             @DiemTru       INT;
 
-    DECLARE @BienThe TABLE (
-        MaBT        INT         NOT NULL PRIMARY KEY,
-        MaSP        INT         NOT NULL,
-        SKU         VARCHAR(30) NOT NULL,
-        SoLuongTon  INT         NOT NULL,
-        DangBan     BIT         NOT NULL
+    DECLARE @SanPham TABLE (
+        MaSP        INT           NOT NULL PRIMARY KEY,
+        TenSP       NVARCHAR(150) NOT NULL,
+        MaTH        INT           NOT NULL,
+        SKU         VARCHAR(30)   NOT NULL,
+        SoLuongTon  INT           NOT NULL,
+        DangBan     BIT           NOT NULL
     );
 
     BEGIN TRY
@@ -486,42 +552,35 @@ BEGIN
             THROW 50031, N'Loại phiếu phải là DOI (đổi hàng) hoặc TRA (trả hàng).', 1;
         IF NOT EXISTS (SELECT 1 FROM @DanhSach)
             THROW 50030, N'Phiếu đổi trả phải có ít nhất một mặt hàng.', 1;
-        IF @LoaiPhieu = 'DOI' AND EXISTS (SELECT 1 FROM @DanhSach WHERE MaBTDoi IS NULL)
-            THROW 50035, N'Phiếu đổi phải ghi biến thể đổi sang (MaBTDoi) cho mọi dòng.', 1;
-        IF @LoaiPhieu = 'TRA' AND EXISTS (SELECT 1 FROM @DanhSach WHERE MaBTDoi IS NOT NULL)
-            THROW 50035, N'Phiếu trả không có hàng đổi sang (MaBTDoi phải để trống).', 1;
+        IF @LoaiPhieu = 'DOI' AND EXISTS (SELECT 1 FROM @DanhSach WHERE MaSPDoi IS NULL)
+            THROW 50035, N'Phiếu đổi phải ghi sản phẩm đổi sang (MaSPDoi) cho mọi dòng.', 1;
+        IF @LoaiPhieu = 'TRA' AND EXISTS (SELECT 1 FROM @DanhSach WHERE MaSPDoi IS NOT NULL)
+            THROW 50035, N'Phiếu trả không có hàng đổi sang (MaSPDoi phải để trống).', 1;
         IF NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = @MaNV AND TrangThai = 1)
             THROW 50033, N'Nhân viên không tồn tại hoặc đã nghỉ việc.', 1;
         IF @NgayDoiTra > DATEADD(SECOND, 1, SYSDATETIME())
             THROW 50039, N'Ngày đổi trả không được ở tương lai.', 1;
 
-        -- MaKH của hóa đơn không bao giờ đổi, đọc trước để biết khóa dòng khách nào
-        SELECT @MaKH = MaKH FROM dbo.HoaDon WHERE MaHD = @MaHD;
-        IF @@ROWCOUNT = 0
+        -- Giỏ và khách của hóa đơn không đổi sau khi chốt (TR7, TR10), đọc trước để biết khóa dòng khách nào
+        SELECT @MaGH = hd.MaGH, @MaKH = gh.MaKH
+        FROM dbo.HoaDon  AS hd
+        JOIN dbo.GioHang AS gh ON gh.MaGH = hd.MaGH
+        WHERE hd.MaHD = @MaHD;
+        IF @MaGH IS NULL
         BEGIN
             SET @Loi = CONCAT(N'Hóa đơn ', @MaHD, N' không tồn tại.');
             THROW 50032, @Loi, 1;
         END
 
-        -- Phiếu đổi trả thuộc giỏ hàng: chỉ đơn có giỏ (đơn online) mới đổi trả được
-        SELECT @MaGH = MaGH FROM dbo.GioHang WHERE MaHD = @MaHD;
-        IF @MaGH IS NULL
-        BEGIN
-            SET @Loi = CONCAT(N'Hóa đơn ', @MaHD, N' không có giỏ hàng (đơn tại quầy), không lập phiếu đổi trả được.');
-            THROW 50032, @Loi, 1;
-        END
-
         BEGIN TRANSACTION;
 
-        /* ---------- Khóa theo thứ tự BienThe -> KhachHang -> HoaDon ---------- */
-        INSERT @BienThe (MaBT, MaSP, SKU, SoLuongTon, DangBan)
-        SELECT bt.MaBT, bt.MaSP, bt.SKU, bt.SoLuongTon,
-               IIF(bt.TrangThai = 1 AND sp.TrangThai = 1, 1, 0)
-        FROM (SELECT MaBT FROM @DanhSach
+        /* ---------- Khóa theo thứ tự SanPham -> KhachHang -> HoaDon ---------- */
+        INSERT @SanPham (MaSP, TenSP, MaTH, SKU, SoLuongTon, DangBan)
+        SELECT sp.MaSP, sp.TenSP, sp.MaTH, sp.SKU, sp.SoLuongTon, sp.TrangThai
+        FROM (SELECT MaSP FROM @DanhSach
               UNION
-              SELECT MaBTDoi FROM @DanhSach WHERE MaBTDoi IS NOT NULL) AS c
-        JOIN dbo.BienThe AS bt WITH (UPDLOCK, ROWLOCK) ON bt.MaBT = c.MaBT
-        JOIN dbo.SanPham AS sp ON sp.MaSP = bt.MaSP;
+              SELECT MaSPDoi FROM @DanhSach WHERE MaSPDoi IS NOT NULL) AS c
+        JOIN dbo.SanPham AS sp WITH (UPDLOCK, ROWLOCK) ON sp.MaSP = c.MaSP;
 
         IF @MaKH IS NOT NULL
             SELECT @DiemHienCo = DiemTichLuy
@@ -553,50 +612,50 @@ BEGIN
             THROW 50037, @Loi, 1;
         END
 
-        -- QT14: hàng trả phải có trong hóa đơn gốc
-        SELECT TOP (1) @MaBTLoi = d.MaBT
+        -- QT14: hàng trả phải có trong dòng giỏ của hóa đơn gốc
+        SELECT TOP (1) @MaSPLoi = d.MaSP
         FROM @DanhSach AS d
-        WHERE NOT EXISTS (SELECT 1 FROM dbo.CT_HoaDon AS ct WHERE ct.MaHD = @MaHD AND ct.MaBT = d.MaBT)
-        ORDER BY d.MaBT;
-        IF @MaBTLoi IS NOT NULL
+        WHERE NOT EXISTS (SELECT 1 FROM dbo.CT_GioHang AS ct WHERE ct.MaGH = @MaGH AND ct.MaSP = d.MaSP)
+        ORDER BY d.MaSP;
+        IF @MaSPLoi IS NOT NULL
         BEGIN
-            SET @Loi = CONCAT(N'Biến thể MaBT = ', @MaBTLoi, N' không có trong hóa đơn ', @MaHD, N'.');
+            SET @Loi = CONCAT(N'Sản phẩm MaSP = ', @MaSPLoi, N' không có trong hóa đơn ', @MaHD, N'.');
             THROW 50036, @Loi, 1;
         END
 
         IF @LoaiPhieu = 'DOI'
         BEGIN
             -- Hàng đổi sang phải tồn tại và đang bán
-            SELECT TOP (1) @MaBTLoi = d.MaBTDoi
+            SELECT TOP (1) @MaSPLoi = d.MaSPDoi
             FROM @DanhSach AS d
-            LEFT JOIN @BienThe AS doi ON doi.MaBT = d.MaBTDoi
-            WHERE doi.MaBT IS NULL OR doi.DangBan = 0
-            ORDER BY d.MaBT;
-            IF @MaBTLoi IS NOT NULL
+            LEFT JOIN @SanPham AS doi ON doi.MaSP = d.MaSPDoi
+            WHERE doi.MaSP IS NULL OR doi.DangBan = 0
+            ORDER BY d.MaSP;
+            IF @MaSPLoi IS NOT NULL
             BEGIN
-                SET @Loi = CONCAT(N'Biến thể đổi sang MaBT = ', @MaBTLoi, N' không tồn tại hoặc đã ngừng kinh doanh.');
+                SET @Loi = CONCAT(N'Sản phẩm đổi sang MaSP = ', @MaSPLoi, N' không tồn tại hoặc đã ngừng kinh doanh.');
                 THROW 50038, @Loi, 1;
             END
 
-            -- QT15: chỉ đổi size/màu của cùng sản phẩm
+            -- QT15: chỉ đổi sang màu/size khác của cùng tên sản phẩm, cùng thương hiệu
             SELECT TOP (1) @SKULoi = CONCAT(tra.SKU, N' sang ', doi.SKU)
             FROM @DanhSach AS d
-            JOIN @BienThe AS tra ON tra.MaBT = d.MaBT
-            JOIN @BienThe AS doi ON doi.MaBT = d.MaBTDoi
-            WHERE doi.MaSP <> tra.MaSP
-            ORDER BY d.MaBT;
+            JOIN @SanPham AS tra ON tra.MaSP = d.MaSP
+            JOIN @SanPham AS doi ON doi.MaSP = d.MaSPDoi
+            WHERE doi.TenSP <> tra.TenSP OR doi.MaTH <> tra.MaTH
+            ORDER BY d.MaSP;
             IF @SKULoi IS NOT NULL
             BEGIN
-                SET @Loi = CONCAT(N'Chỉ được đổi sang size hoặc màu khác của cùng sản phẩm, không đổi ', @SKULoi, N'.');
+                SET @Loi = CONCAT(N'Chỉ được đổi sang màu hoặc size khác của cùng sản phẩm, không đổi ', @SKULoi, N'.');
                 THROW 50034, @Loi, 1;
             END
 
-            -- Hàng đổi sang phải đủ tồn (nhiều dòng có thể cùng đổi sang một biến thể)
+            -- Hàng đổi sang phải đủ tồn (nhiều dòng có thể cùng đổi sang một sản phẩm)
             SELECT TOP (1) @SKULoi = doi.SKU, @TonLoi = doi.SoLuongTon, @CanLoi = c.SoLuong
-            FROM (SELECT MaBTDoi, SUM(SoLuong) AS SoLuong FROM @DanhSach GROUP BY MaBTDoi) AS c
-            JOIN @BienThe AS doi ON doi.MaBT = c.MaBTDoi
+            FROM (SELECT MaSPDoi, SUM(SoLuong) AS SoLuong FROM @DanhSach GROUP BY MaSPDoi) AS c
+            JOIN @SanPham AS doi ON doi.MaSP = c.MaSPDoi
             WHERE doi.SoLuongTon < c.SoLuong
-            ORDER BY doi.MaBT;
+            ORDER BY doi.MaSP;
             IF @TonLoi IS NOT NULL
             BEGIN
                 SET @Loi = CONCAT(N'Không đủ hàng để đổi sang ', @SKULoi, N': tồn ', @TonLoi, N', cần ', @CanLoi);
@@ -611,12 +670,12 @@ BEGIN
         SET @MaPDT = SCOPE_IDENTITY();
 
         -- QT16: hoàn theo giá khách đã thực trả; QT15: phiếu đổi không hoàn
-        INSERT dbo.CT_DoiTra (MaPDT, MaBT, SoLuong, DonGiaHoan, MaBTDoi)
-        SELECT @MaPDT, d.MaBT, d.SoLuong,
+        INSERT dbo.CT_DoiTra (MaPDT, MaSP, SoLuong, DonGiaHoan, MaSPDoi)
+        SELECT @MaPDT, d.MaSP, d.SoLuong,
                IIF(@LoaiPhieu = 'TRA', ROUND(ct.DonGia * @ThanhTienHD / @TongTienHang, -3), 0),
-               d.MaBTDoi
+               d.MaSPDoi
         FROM @DanhSach AS d
-        JOIN dbo.CT_HoaDon AS ct ON ct.MaHD = @MaHD AND ct.MaBT = d.MaBT;
+        JOIN dbo.CT_GioHang AS ct ON ct.MaGH = @MaGH AND ct.MaSP = d.MaSP;
 
         -- QT16: trừ chi tiêu và điểm của khách (không để âm nếu khách đã tiêu điểm)
         IF @LoaiPhieu = 'TRA' AND @MaKH IS NOT NULL
@@ -645,10 +704,10 @@ GO
 /* =====================================================================
    P4. sp_HuyHoaDon: hủy hóa đơn (QT9)
    Chỉ Quản lý hoặc Admin đang làm việc. Hóa đơn đã có phiếu đổi trả thì không hủy.
-   Procedure chỉ đổi TrangThai sang DAHUY; TR7 hoàn tồn, điểm, chi tiêu,
-   lượt khuyến mãi; khoản thanh toán trên hóa đơn coi như đã hoàn.
-   Khóa trước BienThe và KhachHang mà TR7 sẽ sửa, để giữ đúng thứ tự khóa
-   BienThe -> KhachHang -> HoaDon như sp_BanHang, sp_DoiTraHang.
+   Procedure chỉ đổi TrangThai sang DAHUY; TR7 hoàn tồn (theo dòng giỏ), điểm,
+   chi tiêu, lượt khuyến mãi; khoản thanh toán trên hóa đơn coi như đã hoàn.
+   Khóa trước SanPham và KhachHang mà TR7 sẽ sửa, để giữ đúng thứ tự khóa
+   SanPham -> KhachHang -> HoaDon như sp_BanHang, sp_DoiTraHang.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_HuyHoaDon
     @MaHD  INT,
@@ -660,6 +719,7 @@ BEGIN
 
     DECLARE @Loi        NVARCHAR(2048),
             @MaKH       INT,
+            @MaGH       INT,
             @TrangThai  VARCHAR(10),
             @Dem        INT;
 
@@ -672,8 +732,11 @@ BEGIN
                          AND vt.TenVaiTro IN (N'Quản lý', N'Admin'))
             THROW 50040, N'Chỉ Quản lý hoặc Admin đang làm việc mới được hủy hóa đơn.', 1;
 
-        SELECT @MaKH = MaKH FROM dbo.HoaDon WHERE MaHD = @MaHD;
-        IF @@ROWCOUNT = 0
+        SELECT @MaGH = hd.MaGH, @MaKH = gh.MaKH
+        FROM dbo.HoaDon  AS hd
+        JOIN dbo.GioHang AS gh ON gh.MaGH = hd.MaGH
+        WHERE hd.MaHD = @MaHD;
+        IF @MaGH IS NULL
         BEGIN
             SET @Loi = CONCAT(N'Hóa đơn ', @MaHD, N' không tồn tại.');
             THROW 50041, @Loi, 1;
@@ -681,12 +744,12 @@ BEGIN
 
         BEGIN TRANSACTION;
 
-        -- Đọc một cột của BienThe: nếu chỉ COUNT(*) thì optimizer có thể bỏ JOIN
+        -- Đọc một cột của SanPham: nếu chỉ COUNT(*) thì optimizer có thể bỏ JOIN
         -- (khóa ngoại tin cậy) và không khóa dòng nào
-        SELECT @Dem = COUNT(bt.SoLuongTon)
-        FROM dbo.CT_HoaDon AS ct
-        JOIN dbo.BienThe AS bt WITH (UPDLOCK, ROWLOCK) ON bt.MaBT = ct.MaBT
-        WHERE ct.MaHD = @MaHD;
+        SELECT @Dem = COUNT(sp.SoLuongTon)
+        FROM dbo.CT_GioHang AS ct
+        JOIN dbo.SanPham AS sp WITH (UPDLOCK, ROWLOCK) ON sp.MaSP = ct.MaSP
+        WHERE ct.MaGH = @MaGH;
 
         IF @MaKH IS NOT NULL
             SELECT @Dem = DiemTichLuy
@@ -703,7 +766,7 @@ BEGIN
             THROW 50042, @Loi, 1;
         END
 
-        IF EXISTS (SELECT 1 FROM dbo.PhieuDoiTra AS p JOIN dbo.GioHang AS g ON g.MaGH = p.MaGH WHERE g.MaHD = @MaHD)
+        IF EXISTS (SELECT 1 FROM dbo.PhieuDoiTra WHERE MaGH = @MaGH)
         BEGIN
             SET @Loi = CONCAT(N'Hóa đơn ', @MaHD, N' đã có phiếu đổi trả, không hủy được.');
             THROW 50043, @Loi, 1;
@@ -722,46 +785,46 @@ GO
 
 /* =====================================================================
    P5. sp_CapNhatGiaBan: đổi giá (QT2, TR3 ghi LichSuGia)
-   Cách 1: @MaBT + @GiaMoi       -> đổi giá một biến thể.
-   Cách 2: @MaSP + @PhanTram     -> mọi biến thể của sản phẩm tăng/giảm %,
-           giá mới làm tròn tới hàng nghìn (ví dụ +10% của 219.000 = 241.000).
-   Hóa đơn cũ không bị ảnh hưởng vì CT_HoaDon lưu DonGia riêng (QT7).
+   Cách 1: @MaSP + @GiaMoi    -> đổi giá đúng sản phẩm đó (một màu × size).
+   Cách 2: @MaSP + @PhanTram  -> mọi màu/size cùng mẫu với @MaSP (cùng TenSP,
+           cùng thương hiệu) tăng/giảm %, giá mới làm tròn tới hàng nghìn
+           (ví dụ +10% của 219.000 = 241.000).
+   Hóa đơn cũ không bị ảnh hưởng vì CT_GioHang đã chốt DonGia riêng (QT7).
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_CapNhatGiaBan
-    @MaBT      INT           = NULL,
+    @MaSP      INT,
     @GiaMoi    DECIMAL(12,0) = NULL,
-    @MaSP      INT           = NULL,
     @PhanTram  DECIMAL(5,2)  = NULL    -- +10 = tăng 10%, -20 = giảm 20%
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    DECLARE @TenSP NVARCHAR(150), @MaTH INT;
+
     BEGIN TRY
-        IF NOT (   (@MaBT IS NOT NULL AND @GiaMoi IS NOT NULL AND @MaSP IS NULL AND @PhanTram IS NULL)
-                OR (@MaBT IS NULL AND @GiaMoi IS NULL AND @MaSP IS NOT NULL AND @PhanTram IS NOT NULL))
-            THROW 50050, N'Truyền (@MaBT, @GiaMoi) để đổi giá một biến thể, hoặc (@MaSP, @PhanTram) để đổi theo % cả sản phẩm.', 1;
+        IF @MaSP IS NULL OR (@GiaMoi IS NULL AND @PhanTram IS NULL) OR (@GiaMoi IS NOT NULL AND @PhanTram IS NOT NULL)
+            THROW 50050, N'Truyền @MaSP kèm @GiaMoi (đổi giá một sản phẩm) hoặc kèm @PhanTram (đổi theo % mọi màu/size cùng mẫu).', 1;
         IF @GiaMoi <= 0
             THROW 50051, N'Giá bán mới phải lớn hơn 0 (QT2).', 1;
         IF @PhanTram <= -100
             THROW 50051, N'Phần trăm giảm phải nhỏ hơn 100%.', 1;
 
-        IF @MaBT IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.BienThe WHERE MaBT = @MaBT)
-            THROW 50052, N'Biến thể không tồn tại.', 1;
-        IF @MaSP IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.BienThe WHERE MaSP = @MaSP)
-            THROW 50052, N'Sản phẩm không tồn tại hoặc chưa có biến thể.', 1;
+        SELECT @TenSP = TenSP, @MaTH = MaTH FROM dbo.SanPham WHERE MaSP = @MaSP;
+        IF @TenSP IS NULL
+            THROW 50052, N'Sản phẩm không tồn tại.', 1;
 
         BEGIN TRANSACTION;
 
-        IF @MaBT IS NOT NULL
-            UPDATE dbo.BienThe
+        IF @GiaMoi IS NOT NULL
+            UPDATE dbo.SanPham
             SET GiaBan = @GiaMoi
-            WHERE MaBT = @MaBT;
-        ELSE
-            -- Giá quá nhỏ có thể tròn về 0: CK_BienThe_GiaBan chặn (lỗi 547)
-            UPDATE dbo.BienThe
-            SET GiaBan = ROUND(GiaBan * (100 + @PhanTram) / 100, -3)
             WHERE MaSP = @MaSP;
+        ELSE
+            -- Giá quá nhỏ có thể tròn về 0: CK_SanPham_GiaBan chặn (lỗi 547)
+            UPDATE dbo.SanPham
+            SET GiaBan = ROUND(GiaBan * (100 + @PhanTram) / 100, -3)
+            WHERE TenSP = @TenSP AND MaTH = @MaTH;
 
         COMMIT TRANSACTION;
     END TRY
@@ -900,7 +963,8 @@ GO
 /* =====================================================================
    P8. sp_ThemVaoGioHang: thêm, sửa số lượng hoặc bỏ một món (QT-GH1, QT-GH2)
    @SoLuong là số lượng MỚI của món đó trong giỏ (không cộng dồn); 0 = bỏ khỏi giỏ.
-   QT-GH2: chỉ kiểm tra @SoLuong <= tồn hiện tại; KHÔNG khóa BienThe, KHÔNG trừ tồn.
+   QT-GH2: chỉ kiểm tra @SoLuong <= tồn hiện tại; KHÔNG khóa SanPham, KHÔNG trừ tồn.
+           DonGia của dòng giỏ để NULL, chỉ chốt khi thanh toán (QT7).
    QT-GH1: tìm giỏ DANGMUA bằng UPDLOCK + HOLDLOCK. Chưa có thì tạo. Hai yêu cầu
            cùng lúc của một khách thì yêu cầu sau chờ và dùng lại giỏ vừa tạo,
            không sinh 2 giỏ (UQ_GioHang_MaKH_DangMua là chốt chặn cuối).
@@ -908,7 +972,7 @@ GO
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_ThemVaoGioHang
     @MaKH     INT,
-    @MaBT     INT,
+    @MaSP     INT,
     @SoLuong  INT
 AS
 BEGIN
@@ -925,11 +989,9 @@ BEGIN
 
         IF @SoLuong > 0
         BEGIN
-            SELECT @Ton     = bt.SoLuongTon,
-                   @DangBan = IIF(bt.TrangThai = 1 AND sp.TrangThai = 1, 1, 0)
-            FROM dbo.BienThe AS bt
-            JOIN dbo.SanPham AS sp ON sp.MaSP = bt.MaSP
-            WHERE bt.MaBT = @MaBT;
+            SELECT @Ton = SoLuongTon, @DangBan = TrangThai
+            FROM dbo.SanPham
+            WHERE MaSP = @MaSP;
 
             IF @DangBan IS NULL OR @DangBan = 0
                 THROW 50081, N'Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.', 1;
@@ -962,15 +1024,15 @@ BEGIN
         IF @MaGH IS NOT NULL
         BEGIN
             IF @SoLuong = 0
-                DELETE dbo.CT_GioHang WHERE MaGH = @MaGH AND MaBT = @MaBT;
+                DELETE dbo.CT_GioHang WHERE MaGH = @MaGH AND MaSP = @MaSP;
             ELSE
             BEGIN
                 UPDATE dbo.CT_GioHang
                 SET SoLuong = @SoLuong
-                WHERE MaGH = @MaGH AND MaBT = @MaBT;
+                WHERE MaGH = @MaGH AND MaSP = @MaSP;
 
                 IF @@ROWCOUNT = 0
-                    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong) VALUES (@MaGH, @MaBT, @SoLuong);
+                    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong) VALUES (@MaGH, @MaSP, @SoLuong);
             END
 
             UPDATE dbo.GioHang SET NgayCapNhat = SYSDATETIME() WHERE MaGH = @MaGH;
@@ -990,11 +1052,11 @@ GO
    Một transaction duy nhất:
      Bước 1  khóa giỏ DANGMUA của khách (UPDLOCK): khách không sửa giỏ được
              trong lúc đang thanh toán.
-     Bước 2-4 gọi sp_BanHang (transaction lồng): khóa BienThe UPDLOCK, kiểm tra
-             tồn, tạo HoaDon (kèm phương thức thanh toán) + CT_HoaDon (TR1 trừ tồn).
-     Bước 5  chuyển giỏ sang DADATHANG, gắn MaHD.
+     Bước 2-5 gọi sp_BanHang với @MaGH (transaction lồng): khóa SanPham UPDLOCK,
+             kiểm tra tồn, chốt DonGia từng dòng giỏ, tạo HoaDon có MaGH (kèm
+             phương thức thanh toán); TR1 trừ tồn và chuyển giỏ sang DADATHANG.
    QT-GH4: lỗi ở bất kỳ bước nào (ví dụ 50012 hết hàng) thì sp_BanHang ROLLBACK
-   toàn bộ: không hóa đơn, không thanh toán, giỏ vẫn DANGMUA để khách sửa.
+   toàn bộ: không hóa đơn, giá dòng giỏ trở lại NULL, giỏ vẫn DANGMUA để khách sửa.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_ThanhToanGioHang
     @MaKH        INT,
@@ -1008,7 +1070,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @MaGH INT, @DanhSach dbo.KieuDanhSachHang;
+    DECLARE @MaGH INT;
 
     BEGIN TRY
         -- QT-GH5: giỏ bỏ quá 7 ngày không còn được thanh toán
@@ -1027,32 +1089,21 @@ BEGIN
 
         IF @MaGH IS NULL
             THROW 50090, N'Khách không có giỏ hàng đang mua.', 1;
-
-        INSERT @DanhSach (MaBT, SoLuong)
-        SELECT MaBT, SoLuong FROM dbo.CT_GioHang WHERE MaGH = @MaGH;
-
-        IF @@ROWCOUNT = 0
+        IF NOT EXISTS (SELECT 1 FROM dbo.CT_GioHang WHERE MaGH = @MaGH)
             THROW 50091, N'Giỏ hàng đang trống.', 1;
 
-        -- Bước 2, 3, 4
+        -- Bước 2 - 5
         SET @MaHD = NULL;
         EXEC dbo.sp_BanHang
              @MaNV       = NULL,
              @MaKH       = @MaKH,
-             @DanhSach   = @DanhSach,
+             @MaGH       = @MaGH,
              @MaCode     = @MaCode,
              @DiemSuDung = @DiemSuDung,
              @KenhBan    = 'ONLINE',
              @PhuongThuc = @PhuongThuc,
              @MaGiaoDich = @MaGiaoDich,
              @MaHD       = @MaHD OUTPUT;
-
-        -- Bước 5
-        UPDATE dbo.GioHang
-        SET TrangThai   = 'DADATHANG',
-            MaHD        = @MaHD,
-            NgayCapNhat = SYSDATETIME()
-        WHERE MaGH = @MaGH;
 
         COMMIT TRANSACTION;
     END TRY
@@ -1066,13 +1117,14 @@ GO
 /* =====================================================================
    TỰ KIỂM TRA sp_BanHang (tiền nên phải có ca kiểm thử, giống file 02)
    Chỉ chạy khi CSDL còn trống hoàn toàn (lần chạy đầu, trước file 05):
-   chèn dữ liệu thử trong transaction, bán 2 hóa đơn, so số liệu, ROLLBACK,
-   rồi RESEED các bảng đã cấp IDENTITY để file 05 vẫn bắt đầu từ 1.
+   chèn dữ liệu thử trong transaction, bán 2 hóa đơn tại quầy, so số liệu,
+   ROLLBACK, rồi RESEED các bảng đã cấp IDENTITY để file 05 vẫn bắt đầu từ 1.
      HĐ thử 1 (như HĐ5): 2 × 329.000 = 658.000 - KM 30.000
                          - 0,5% × 628.000 = 3.140 -> 3.000  => 625.000đ, 62 điểm
      HĐ thử 2: 329.000 - 0,5% × 329.000 = 1.645 -> 1.000 - 10 điểm => 318.000đ, 31 điểm
      Khách: điểm 0 + 62 - 10 + 31 = 83; chi tiêu 1.000.000 + 625.000 + 318.000 = 1.943.000
-   (Trigger chưa có ở lần chạy đầu nên ca này chỉ kiểm tra tiền, không kiểm tra tồn.)
+   (Trigger chưa có ở lần chạy đầu nên ca này chỉ kiểm tra tiền và dòng giỏ,
+   không kiểm tra tồn và trạng thái giỏ.)
    ===================================================================== */
 IF NOT EXISTS (SELECT 1
                FROM sys.partitions AS p
@@ -1082,7 +1134,7 @@ BEGIN
     DECLARE @Ca TABLE (TenCa NVARCHAR(100), ThucTe DECIMAL(14,0), MongDoi DECIMAL(14,0));
     DECLARE @Ds dbo.KieuDanhSachHang;
     DECLARE @VT INT, @NV INT, @Hang INT, @KH INT, @DM INT, @TH INT, @Mau INT, @KC INT,
-            @SP INT, @BT INT, @HD1 INT, @HD2 INT, @Loi NVARCHAR(2048), @SoLoi INT, @Sql NVARCHAR(MAX);
+            @SP INT, @HD1 INT, @HD2 INT, @Loi NVARCHAR(2048), @SoLoi INT, @Sql NVARCHAR(MAX);
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -1105,21 +1157,20 @@ BEGIN
         INSERT dbo.ThuongHieu (TenTH) VALUES (N'ZZ Thử');                    SET @TH  = SCOPE_IDENTITY();
         INSERT dbo.MauSac (TenMau, MaHex) VALUES (N'ZZ Thử', '#000000');     SET @Mau = SCOPE_IDENTITY();
         INSERT dbo.KichCo (TenKichCo, ThuTu) VALUES ('ZZ', 1);               SET @KC  = SCOPE_IDENTITY();
-        INSERT dbo.SanPham (TenSP, MaDM, MaTH) VALUES (N'ZZ Thử', @DM, @TH); SET @SP  = SCOPE_IDENTITY();
-        INSERT dbo.BienThe (MaSP, MaMau, MaKichCo, SKU, GiaBan, SoLuongTon)
-        VALUES (@SP, @Mau, @KC, 'ZZTEST-1', 329000, 10);
-        SET @BT = SCOPE_IDENTITY();
+        INSERT dbo.SanPham (SKU, TenSP, MaDM, MaTH, MaMau, MaKichCo, GiaBan, SoLuongTon)
+        VALUES ('ZZTEST-1', N'ZZ Thử', @DM, @TH, @Mau, @KC, 329000, 10);
+        SET @SP = SCOPE_IDENTITY();
 
         INSERT dbo.KhuyenMai (MaCode, TenKM, LoaiGiam, GiaTriGiam, DonToiThieu, GiamToiDa,
                               NgayBatDau, NgayKetThuc, SoLuotToiDa, SoLuotDaDung, TrangThai)
         VALUES ('ZZTEST_KM', N'Thử: giảm 30.000', 'SOTIEN', 30000, 0, NULL, '2026-01-01', '2026-12-31', 100, 0, 1);
 
-        INSERT @Ds (MaBT, SoLuong) VALUES (@BT, 2);
+        INSERT @Ds (MaSP, SoLuong) VALUES (@SP, 2);
         EXEC dbo.sp_BanHang @MaNV = @NV, @MaKH = @KH, @DanhSach = @Ds, @MaCode = 'ZZTEST_KM',
                             @NgayLap = '2026-06-15T10:00:00', @MaHD = @HD1 OUTPUT;
 
         DELETE @Ds;
-        INSERT @Ds (MaBT, SoLuong) VALUES (@BT, 1);
+        INSERT @Ds (MaSP, SoLuong) VALUES (@SP, 1);
         EXEC dbo.sp_BanHang @MaNV = @NV, @MaKH = @KH, @DanhSach = @Ds, @DiemSuDung = 10,
                             @PhuongThuc = 'THE', @MaGiaoDich = 'ZZTEST-GD1',
                             @NgayLap = '2026-06-16T10:00:00', @MaHD = @HD2 OUTPUT;
@@ -1131,6 +1182,10 @@ BEGIN
             (N'HĐ1 ThanhTien',                          (SELECT ThanhTien    FROM dbo.HoaDon WHERE MaHD = @HD1), 625000),
             (N'HĐ1 DiemTichDuoc',                       (SELECT DiemTichDuoc FROM dbo.HoaDon WHERE MaHD = @HD1), 62),
             (N'HĐ1 PhuongThuc mặc định TIENMAT',         (SELECT COUNT(*)     FROM dbo.HoaDon WHERE MaHD = @HD1 AND PhuongThuc = 'TIENMAT' AND MaGiaoDich IS NULL), 1),
+            (N'HĐ1 dòng giỏ chốt DonGia, SUM = 658.000', (SELECT SUM(ct.ThanhTien) FROM dbo.HoaDon AS h
+                                                         JOIN dbo.CT_GioHang AS ct ON ct.MaGH = h.MaGH WHERE h.MaHD = @HD1), 658000),
+            (N'HĐ1 giỏ tại quầy gắn khách',             (SELECT COUNT(*) FROM dbo.HoaDon AS h
+                                                         JOIN dbo.GioHang AS g ON g.MaGH = h.MaGH WHERE h.MaHD = @HD1 AND g.MaKH = @KH), 1),
             (N'KM SoLuotDaDung sau HĐ1',                (SELECT SoLuotDaDung FROM dbo.KhuyenMai WHERE MaCode = 'ZZTEST_KM'), 1),
             (N'HĐ2 GiamGiaTV 0,5% × 329.000 -> 1.000',  (SELECT GiamGiaTV    FROM dbo.HoaDon WHERE MaHD = @HD2), 1000),
             (N'HĐ2 ThanhTien (trừ 10 điểm)',            (SELECT ThanhTien    FROM dbo.HoaDon WHERE MaHD = @HD2), 318000),

@@ -2,7 +2,7 @@
    Kịch bản 5.3 - PHANTOM READ (bóng ma) - QUẢN LÝ B chốt doanh thu hôm nay
    CHẠY FILE NÀY TRƯỚC, trong vòng 1-2 giây chạy 3_Phantom_A.sql.
    B đếm hóa đơn hôm nay hai lần trong cùng một transaction, cách nhau 5 giây;
-   giữa hai lần, thu ngân A lập thêm 1 hóa đơn (1 × MaBT 5, 219.000đ).
+   giữa hai lần, thu ngân A lập thêm 1 hóa đơn (1 × MaSP 5, 219.000đ).
    @Cach:
      1  REPEATABLE READ: chỉ khóa các dòng đã đọc, không khóa khoảng -> dòng ma chen vào
      2  SERIALIZABLE: khóa khoảng (key-range); INSERT của A phải chờ B COMMIT

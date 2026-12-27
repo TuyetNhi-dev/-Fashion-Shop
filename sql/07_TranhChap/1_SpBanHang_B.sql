@@ -22,8 +22,8 @@ IF OBJECT_ID(N'tempdb..##TC_NhatKy') IS NULL
                               SuKien VARCHAR(10) NOT NULL, Vong INT NULL, GiaTri INT NULL, MoTa NVARCHAR(400) NULL,
                               LuuLuc DATETIME2(3) NOT NULL DEFAULT SYSDATETIME());
 
-INSERT @Ds (MaBT, SoLuong) VALUES (19, 3);
-RAISERROR(N'B: gọi sp_BanHang 3 × MaBT 19...', 0, 1) WITH NOWAIT;
+INSERT @Ds (MaSP, SoLuong) VALUES (19, 3);
+RAISERROR(N'B: gọi sp_BanHang 3 × MaSP 19...', 0, 1) WITH NOWAIT;
 
 SET @t0 = SYSDATETIME();
 BEGIN TRY

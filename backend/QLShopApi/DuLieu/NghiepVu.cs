@@ -8,16 +8,16 @@ public static class NghiepVu
 {
     // ---------- Sản phẩm, khuyến mãi ----------
 
-    public static Task<List<BienThe>> LayBienTheAsync(this Db db) => db.SelectAsync(
+    public static Task<List<SanPhamWeb>> LaySanPhamAsync(this Db db) => db.SelectAsync(
         """
-        SELECT MaBT, SKU, MaSP, TenSP, TenDM, TenTH, TenMau, TenKichCo, GiaBan, GiaHienTai, TenSale,
+        SELECT MaSP, SKU, MaSPDaiDien, TenSP, TenDM, TenTH, TenMau, TenKichCo, GiaBan, GiaHienTai, TenSale,
                SoLuongTon, TinhTrang, DuongDanAnh
         FROM dbo.vw_Web_SanPham
         WHERE DangKinhDoanh = 1
         ORDER BY TenDM, TenSP, TenMau, ThuTuKichCo
-        """, BienThe.Doc);
+        """, SanPhamWeb.Doc);
 
-    /// <summary>MaSP -> số lượng đã bán (vw_Web_BanChay, file 18).</summary>
+    /// <summary>MaSP đại diện của mẫu -> số lượng đã bán (vw_Web_BanChay, file 18).</summary>
     public static async Task<Dictionary<int, int>> LayBanChayAsync(this Db db)
         => (await db.SelectAsync("SELECT MaSP, SoLuongBan FROM dbo.vw_Web_BanChay",
                                  r => (MaSP: r.GetInt32(0), SoLuong: r.GetInt32(1))))
@@ -36,15 +36,15 @@ public static class NghiepVu
     public static HashSet<int> Top4(Dictionary<int, int> banChay)
         => banChay.OrderByDescending(x => x.Value).Take(4).Select(x => x.Key).ToHashSet();
 
-    /// <summary>Nhóm biến thể theo sản phẩm, lọc và sắp theo tab: null = mới, "banchay", "sale".</summary>
-    public static List<IGrouping<int, BienThe>> NhomTheoTab(IEnumerable<BienThe> ds, string? tab, Dictionary<int, int> banChay)
+    /// <summary>Nhóm các màu/size theo mẫu (MaSPDaiDien), lọc và sắp theo tab: null = mới, "banchay", "sale".</summary>
+    public static List<IGrouping<int, SanPhamWeb>> NhomTheoTab(IEnumerable<SanPhamWeb> ds, string? tab, Dictionary<int, int> banChay)
     {
-        var nhom = ds.GroupBy(b => b.MaSP);
+        var nhom = ds.GroupBy(b => b.MaSPDaiDien);
         return (tab switch
         {
             "banchay" => nhom.OrderByDescending(g => banChay.GetValueOrDefault(g.Key)),
             "sale"    => nhom.Where(g => g.Any(b => b.DangSale)).OrderBy(g => g.Key),
-            _         => nhom.OrderByDescending(g => g.Key)  // MaSP tăng theo ngày thêm: lớn = mới
+            _         => nhom.OrderByDescending(g => g.Key)  // MaSP tăng theo ngày thêm: mã đại diện lớn = mẫu mới
         }).ToList();
     }
 
@@ -127,7 +127,7 @@ public static class NghiepVu
     {
         var goiY = await db.ProcAsync("dbo.sp_Web_GoiYMuaCung", r => (MaSP: r.GetInt32(0), LyDo: r.GetString(3)),
                                       P("@MaKH", maKH), P("@Top", top));
-        var sp = (await db.LayBienTheAsync()).ToLookup(b => b.MaSP);
+        var sp = (await db.LaySanPhamAsync()).ToLookup(b => b.MaSPDaiDien);
         return goiY.Where(g => sp[g.MaSP].Any()).Select(g =>
         {
             var ds = sp[g.MaSP];
@@ -138,11 +138,11 @@ public static class NghiepVu
     }
 
     /// <summary>Thêm vào giỏ: sp_ThemVaoGioHang nhận số lượng MỚI, nên cộng với số đang có. Trả số lượng mới của món.</summary>
-    public static async Task<int> ThemVaoGioAsync(this Db db, ISession s, int maKH, int maBT, int soLuong)
+    public static async Task<int> ThemVaoGioAsync(this Db db, ISession s, int maKH, int maSP, int soLuong)
     {
         var gio = await db.ProcAsync("dbo.sp_Web_XemGioHang", DongGio.Doc, P("@MaKH", maKH));
-        var dangCo = gio.FirstOrDefault(d => d.MaBT == maBT)?.SoLuong ?? 0;
-        await db.ChayAsync("dbo.sp_ThemVaoGioHang", P("@MaKH", maKH), P("@MaBT", maBT), P("@SoLuong", dangCo + soLuong));
+        var dangCo = gio.FirstOrDefault(d => d.MaSP == maSP)?.SoLuong ?? 0;
+        await db.ChayAsync("dbo.sp_ThemVaoGioHang", P("@MaKH", maKH), P("@MaSP", maSP), P("@SoLuong", dangCo + soLuong));
         s.DatSoMonGio(gio.Sum(d => d.SoLuong) + soLuong);
         return dangCo + soLuong;
     }

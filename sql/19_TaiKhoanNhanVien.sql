@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
    File 19: tài khoản đăng nhập trang quản trị (/quanly) cho nhân viên
             1 bảng TaiKhoanNhanVien (mật khẩu băm PBKDF2-SHA256, băm ở website)

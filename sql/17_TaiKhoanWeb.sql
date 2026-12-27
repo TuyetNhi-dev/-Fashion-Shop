@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
    File 17: tài khoản đăng nhập website (mật khẩu)
             1 bảng TaiKhoanWeb, 2 procedure sp_Web_DangKy, sp_Web_LayMatKhau

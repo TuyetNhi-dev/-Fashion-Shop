@@ -4,7 +4,7 @@
             1 bảng ThanhToanNCC (phiếu chi trả tiền phiếu nhập), 2 trigger,
             1 function fn_CongNoPhieuNhap(@Ngay)
    Chạy sau file 05. Chạy lại được nhiều lần. Chạy lại file 01 thì phải chạy lại file này.
-   Chỉ thêm đối tượng mới: KHÔNG sửa file 01..14 (TR16 là trigger THỨ HAI trên PhieuNhap,
+   Chỉ thêm đối tượng mới: KHÔNG sửa file 01..14 (TR17 là trigger THỨ HAI trên PhieuNhap,
    TR2 của file 04 vẫn giữ nguyên).
 
    Công nợ KHÔNG lưu thành cột: còn nợ = PhieuNhap.TongTien - SUM(phiếu chi hợp lệ).
@@ -20,11 +20,11 @@
      - Phiếu nhập bị giảm (QT4) thì TongTien không được thấp hơn số đã trả.
 
    BẢNG MÃ LỖI 505xx
-   TR15 trg_ThanhToanNCC_KiemTra 50501 tổng đã trả vượt tổng tiền phiếu nhập
+   TR16 trg_ThanhToanNCC_KiemTra 50501 tổng đã trả vượt tổng tiền phiếu nhập
                                  50502 sửa/xóa phiếu chi, khôi phục phiếu đã hủy,
                                        hoặc lập phiếu chi ở trạng thái DAHUY
                                  50503 ngày chi trước ngày nhập
-   TR16 trg_PhieuNhap_CongNo     50504 giảm phiếu nhập xuống dưới số đã trả
+   TR17 trg_PhieuNhap_CongNo     50504 giảm phiếu nhập xuống dưới số đã trả
    ===================================================================== */
 SET QUOTED_IDENTIFIER ON;   -- bắt buộc cho filtered index
 SET ANSI_NULLS ON;
@@ -75,7 +75,7 @@ GO
 /* =====================================================================
    2. TRIGGER
    ===================================================================== */
--- TR15. shortcut: hai phiếu chi cho CÙNG một phiếu nhập lập đồng thời có thể cùng qua
+-- TR16. shortcut: hai phiếu chi cho CÙNG một phiếu nhập lập đồng thời có thể cùng qua
 -- kiểm tra tổng (hoặc deadlock). Shop chỉ có một kế toán nên chấp nhận; làm chặt thì
 -- trả tiền qua procedure, khóa dòng PhieuNhap bằng UPDLOCK trước khi INSERT.
 CREATE OR ALTER TRIGGER dbo.trg_ThanhToanNCC_KiemTra ON dbo.ThanhToanNCC
@@ -107,8 +107,8 @@ BEGIN
 END
 GO
 
--- TR16. Trigger thứ hai trên PhieuNhap. TR2 (file 04) tính lại TongTien khi sửa CT_PhieuNhap;
--- UPDATE đó kích hoạt TR16 (trigger lồng nhau), nên giảm phiếu nhập dưới số đã trả bị rollback.
+-- TR17. Trigger thứ hai trên PhieuNhap. TR2 (file 04) tính lại TongTien khi sửa CT_PhieuNhap;
+-- UPDATE đó kích hoạt TR17 (trigger lồng nhau), nên giảm phiếu nhập dưới số đã trả bị rollback.
 CREATE OR ALTER TRIGGER dbo.trg_PhieuNhap_CongNo ON dbo.PhieuNhap
 AFTER UPDATE
 AS
@@ -195,38 +195,38 @@ GO
    ===================================================================== */
 DECLARE @Ca TABLE (STT INT IDENTITY PRIMARY KEY, KiemTra NVARCHAR(200), MongDoi INT, Lenh NVARCHAR(MAX), ThucTe INT NULL);
 INSERT @Ca (KiemTra, MongDoi, Lenh) VALUES
-    (N'TR15: trả PN13 nhiều hơn tổng tiền phiếu bị chặn', 50501,
+    (N'TR16: trả PN13 nhiều hơn tổng tiền phiếu bị chặn', 50501,
      N'INSERT dbo.ThanhToanNCC (MaPN, MaNV, NgayChi, SoTien, PhuongThuc)
        SELECT 13, 10, ''2026-12-01'', TongTien + 1000, ''TIENMAT'' FROM dbo.PhieuNhap WHERE MaPN = 13;'),
-    (N'TR15: trả nốt phần còn nợ PN12 thì được, công nợ PN12 về 0', 0,
+    (N'TR16: trả nốt phần còn nợ PN12 thì được, công nợ PN12 về 0', 0,
      N'INSERT dbo.ThanhToanNCC (MaPN, MaNV, NgayChi, SoTien, PhuongThuc)
        SELECT MaPN, 10, ''2026-12-01'', ConNo, ''TIENMAT'' FROM dbo.fn_CongNoPhieuNhap(''2026-12-01'') WHERE MaPN = 12;
        IF (SELECT ConNo FROM dbo.fn_CongNoPhieuNhap(''2026-12-01'') WHERE MaPN = 12) <> 0
            THROW 50599, N''Công nợ PN12 chưa về 0'', 1;'),
-    (N'TR15: trả thêm 1.000đ cho PN1 đã trả đủ bị chặn', 50501,
+    (N'TR16: trả thêm 1.000đ cho PN1 đã trả đủ bị chặn', 50501,
      N'INSERT dbo.ThanhToanNCC (MaPN, MaNV, NgayChi, SoTien, PhuongThuc) VALUES (1, 10, ''2026-12-01'', 1000, ''TIENMAT'');'),
-    (N'TR15: sửa số tiền phiếu chi bị chặn', 50502,
+    (N'TR16: sửa số tiền phiếu chi bị chặn', 50502,
      N'UPDATE dbo.ThanhToanNCC SET SoTien = SoTien - 1000 WHERE MaGiaoDich = ''UNC001-01'';'),
-    (N'TR15: xóa phiếu chi bị chặn', 50502,
+    (N'TR16: xóa phiếu chi bị chặn', 50502,
      N'DELETE dbo.ThanhToanNCC WHERE MaGiaoDich = ''UNC001-01'';'),
-    (N'TR15: hủy phiếu chi của PN1 thì được, PN1 lại còn nợ đủ tổng tiền', 0,
+    (N'TR16: hủy phiếu chi của PN1 thì được, PN1 lại còn nợ đủ tổng tiền', 0,
      N'UPDATE dbo.ThanhToanNCC SET TrangThai = ''DAHUY'' WHERE MaGiaoDich = ''UNC001-01'';
        IF (SELECT ConNo - TongTien FROM dbo.fn_CongNoPhieuNhap(''2026-12-01'') WHERE MaPN = 1) <> 0
            THROW 50599, N''Phiếu chi đã hủy vẫn được tính'', 1;'),
-    (N'TR15: khôi phục phiếu chi đã hủy (PN3 lần 1) bị chặn', 50502,
+    (N'TR16: khôi phục phiếu chi đã hủy (PN3 lần 1) bị chặn', 50502,
      N'UPDATE dbo.ThanhToanNCC SET TrangThai = ''HOPLE'' WHERE MaGiaoDich = ''UNC003-01'';'),
-    (N'TR15: lập phiếu chi ở trạng thái DAHUY bị chặn', 50502,
+    (N'TR16: lập phiếu chi ở trạng thái DAHUY bị chặn', 50502,
      N'INSERT dbo.ThanhToanNCC (MaPN, MaNV, NgayChi, SoTien, PhuongThuc, TrangThai) VALUES (13, 10, ''2026-12-01'', 1000, ''TIENMAT'', ''DAHUY'');'),
-    (N'TR15: ngày chi trước ngày nhập bị chặn', 50503,
+    (N'TR16: ngày chi trước ngày nhập bị chặn', 50503,
      N'INSERT dbo.ThanhToanNCC (MaPN, MaNV, NgayChi, SoTien, PhuongThuc) VALUES (13, 10, ''2026-10-01'', 1000, ''TIENMAT'');'),
     (N'CHECK: chuyển khoản không có số ủy nhiệm chi bị chặn', 547,
      N'INSERT dbo.ThanhToanNCC (MaPN, MaNV, NgayChi, SoTien, PhuongThuc) VALUES (13, 10, ''2026-12-01'', 1000, ''CHUYENKHOAN'');'),
-    (N'TR16: giảm số lượng nhập của PN1 (đã trả đủ) bị chặn', 50504,
+    (N'TR17: giảm số lượng nhập của PN1 (đã trả đủ) bị chặn', 50504,
      N'UPDATE ct SET SoLuong = SoLuong - 1
        FROM dbo.CT_PhieuNhap AS ct
        WHERE ct.MaPN = 1
-         AND ct.MaBT = (SELECT TOP (1) c.MaBT FROM dbo.CT_PhieuNhap AS c JOIN dbo.BienThe AS bt ON bt.MaBT = c.MaBT
-                        WHERE c.MaPN = 1 AND c.SoLuong > 1 ORDER BY bt.SoLuongTon DESC);');
+         AND ct.MaSP = (SELECT TOP (1) c.MaSP FROM dbo.CT_PhieuNhap AS c JOIN dbo.SanPham AS sp ON sp.MaSP = c.MaSP
+                        WHERE c.MaPN = 1 AND c.SoLuong > 1 ORDER BY sp.SoLuongTon DESC);');
 
 DECLARE @i INT = 1, @Lenh NVARCHAR(MAX), @So INT;
 WHILE @i <= (SELECT MAX(STT) FROM @Ca)

@@ -75,26 +75,26 @@ else
 
 @{
     // Một thẻ sản phẩm; k = tiền tố id, vì ở trang chủ một sản phẩm có thể nằm ở nhiều khu
-    async Task TheSP(IGrouping<int, BienThe> sp, string k)
+    async Task TheSP(IGrouping<int, SanPhamWeb> sp, string k)
     {
         var dau = sp.First();
         var macDinh = sp.FirstOrDefault(b => b.SoLuongTon > 0);
         var hien = macDinh ?? dau;
         var sale = sp.FirstOrDefault(b => b.DangSale);
         var phanTram = sale is null ? 0 : (int)Math.Round(100 - sale.GiaHienTai * 100 / sale.GiaBan);
-        <article class="the" aria-labelledby="@(k)sp-@dau.MaSP">
-            <a class="khung-anh" href="/sanpham/@dau.MaSP" tabindex="-1" aria-hidden="true">
+        <article class="the" aria-labelledby="@(k)sp-@dau.MaSPDaiDien">
+            <a class="khung-anh" href="/sanpham/@dau.MaSPDaiDien" tabindex="-1" aria-hidden="true">
                 <img class="anh" src="@(hien.DuongDanAnh ?? AnhThayThe)" alt="@dau.TenSP màu @hien.TenMau"
                      width="600" height="800" loading="lazy"
                      onerror="this.onerror=null;this.src='@AnhThayThe'" />
                 <div class="nhan-anh">
                     @if (sale is not null) { <span class="nhan-sale">-@phanTram%</span> }
-                    @if (Model.TopBanChay.Contains(dau.MaSP)) { <span class="nhan-best">Best Seller</span> }
+                    @if (Model.TopBanChay.Contains(dau.MaSPDaiDien)) { <span class="nhan-best">Best Seller</span> }
                 </div>
                 @if (macDinh is null) { <span class="nhan-het">Hết hàng</span> }
             </a>
             <p class="nhom">@dau.TenDM</p>
-            @if (Model.LaTrangChu) { <h3 id="@(k)sp-@dau.MaSP"><a href="/sanpham/@dau.MaSP">@dau.TenSP</a></h3> } else { <h2 id="@(k)sp-@dau.MaSP"><a href="/sanpham/@dau.MaSP">@dau.TenSP</a></h2> }
+            @if (Model.LaTrangChu) { <h3 id="@(k)sp-@dau.MaSPDaiDien"><a href="/sanpham/@dau.MaSPDaiDien">@dau.TenSP</a></h3> } else { <h2 id="@(k)sp-@dau.MaSPDaiDien"><a href="/sanpham/@dau.MaSPDaiDien">@dau.TenSP</a></h2> }
             <p class="gia">
                 <span class="@(sale is null ? null : "gia-sale")">@KhoangGia(sp.Min(b => b.GiaHienTai), sp.Max(b => b.GiaHienTai))</span>
                 @if (sale is not null)
@@ -116,9 +116,9 @@ else
                                     @foreach (var bt in mau)
                                     {
                                         var het = bt.SoLuongTon == 0;
-                                        <input type="radio" class="radio-an" name="maBT" id="@(k)bt-@bt.MaBT" value="@bt.MaBT"
+                                        <input type="radio" class="radio-an" name="maSPChon" id="@(k)bt-@bt.MaSP" value="@bt.MaSP"
                                                checked="@(bt == macDinh)" disabled="@het" required />
-                                        <label for="@(k)bt-@bt.MaBT" class="chip" title="@(het ? "Hết hàng" : bt.TinhTrang == "Sắp hết" ? $"Còn {bt.SoLuongTon}" : null)">
+                                        <label for="@(k)bt-@bt.MaSP" class="chip" title="@(het ? "Hết hàng" : bt.TinhTrang == "Sắp hết" ? $"Còn {bt.SoLuongTon}" : null)">
                                             @bt.TenKichCo
                                             @if (het) { <span class="an">, hết hàng</span> }
                                         </label>
@@ -130,8 +130,8 @@ else
                     @if (daDangNhap)
                     {
                         <div class="them">
-                            <label for="@(k)sl-@dau.MaSP" class="an">Số lượng</label>
-                            <input id="@(k)sl-@dau.MaSP" type="number" name="soLuong" value="1" min="1" class="sl" />
+                            <label for="@(k)sl-@dau.MaSPDaiDien" class="an">Số lượng</label>
+                            <input id="@(k)sl-@dau.MaSPDaiDien" type="number" name="soLuong" value="1" min="1" class="sl" />
                             <button type="submit">Mua ngay</button>
                         </div>
                     }

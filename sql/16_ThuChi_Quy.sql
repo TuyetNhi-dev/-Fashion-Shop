@@ -26,7 +26,7 @@
        phương thức hoàn).
 
    BẢNG MÃ LỖI 506xx
-   TR17 trg_PhieuThuChi_KiemTra 50601 sửa/xóa phiếu, khôi phục phiếu đã hủy, lập phiếu ở DAHUY
+   TR18 trg_PhieuThuChi_KiemTra 50601 sửa/xóa phiếu, khôi phục phiếu đã hủy, lập phiếu ở DAHUY
                                 50602 số dư quỹ (cuối sổ) bị âm sau khi lập hoặc hủy phiếu
                                 50603 ngày lập trước ngày mở quỹ
                                 50604 lập phiếu vào quỹ đã ngừng dùng
@@ -127,9 +127,9 @@ AS
     UNION ALL
     -- 3. Hoàn tiền phiếu trả hàng: chi từ quỹ tiền mặt chính
     SELECT q.MaQuy, p.NgayDoiTra, 'HOANTIEN', CONCAT('PDT', p.MaPDT),
-           CONCAT(N'Hoàn tiền trả hàng, hóa đơn ', g.MaHD), 0, p.TongTienHoan
+           CONCAT(N'Hoàn tiền trả hàng, hóa đơn ', hd.MaHD), 0, p.TongTienHoan
     FROM dbo.PhieuDoiTra AS p
-    JOIN dbo.GioHang AS g ON g.MaGH = p.MaGH
+    JOIN dbo.HoaDon AS hd ON hd.MaGH = p.MaGH  -- hóa đơn gốc = hóa đơn của cùng giỏ
     JOIN dbo.QuyTien AS q ON q.LaQuyChinh = 1 AND q.LoaiQuy = 'TIENMAT'
     WHERE p.TongTienHoan > 0
     UNION ALL
@@ -159,7 +159,7 @@ RETURN
 GO
 
 /* =====================================================================
-   4. TR17: phiếu thu chi là chứng từ; không để quỹ âm
+   4. TR18: phiếu thu chi là chứng từ; không để quỹ âm
    shortcut: chỉ kiểm số dư CUỐI SỔ của quỹ có phiếu thay đổi, và chỉ khi lập/hủy
    PhieuThuChi; tiền bán hàng, hoàn tiền, trả nhà cung cấp không đi qua trigger này.
    Lập phiếu lùi ngày có thể làm âm một ngày trong quá khứ mà cuối sổ vẫn dương.
@@ -255,32 +255,32 @@ GO
    ===================================================================== */
 DECLARE @Ca TABLE (STT INT IDENTITY PRIMARY KEY, KiemTra NVARCHAR(200), MongDoi INT, Lenh NVARCHAR(MAX), ThucTe INT NULL);
 INSERT @Ca (KiemTra, MongDoi, Lenh) VALUES
-    (N'TR17: chi 11 triệu từ két dự phòng (có 10 triệu) bị chặn', 50602,
+    (N'TR18: chi 11 triệu từ két dự phòng (có 10 triệu) bị chặn', 50602,
      N'INSERT dbo.PhieuThuChi (MaQuy, MaDMTC, MaNV, NgayLap, SoTien, NoiDung) VALUES (3, 6, 10, ''2026-12-01'', 11000000, N''x'');'),
-    (N'TR17: chi 4 triệu từ két dự phòng thì được, số dư còn 6 triệu', 0,
+    (N'TR18: chi 4 triệu từ két dự phòng thì được, số dư còn 6 triệu', 0,
      N'INSERT dbo.PhieuThuChi (MaQuy, MaDMTC, MaNV, NgayLap, SoTien, NoiDung) VALUES (3, 6, 10, ''2026-12-01'', 4000000, N''x'');
        IF (SELECT SoDu FROM dbo.fn_SoDuQuy(''2026-12-02'') WHERE MaQuy = 3) <> 6000000
            THROW 50699, N''Số dư két dự phòng sai'', 1;'),
-    (N'TR17: thu 5 triệu, chi 14 triệu, rồi hủy phiếu thu (làm âm quỹ) bị chặn', 50602,
+    (N'TR18: thu 5 triệu, chi 14 triệu, rồi hủy phiếu thu (làm âm quỹ) bị chặn', 50602,
      N'INSERT dbo.PhieuThuChi (MaQuy, MaDMTC, MaNV, NgayLap, SoTien, NoiDung) VALUES (3, 9, 10, ''2026-12-01'', 5000000, N''thu'');
        INSERT dbo.PhieuThuChi (MaQuy, MaDMTC, MaNV, NgayLap, SoTien, NoiDung) VALUES (3, 6, 10, ''2026-12-01'', 14000000, N''chi'');
        UPDATE dbo.PhieuThuChi SET TrangThai = ''DAHUY'' WHERE MaQuy = 3 AND MaDMTC = 9;'),
-    (N'TR17: sửa số tiền phiếu bị chặn', 50601,
+    (N'TR18: sửa số tiền phiếu bị chặn', 50601,
      N'UPDATE dbo.PhieuThuChi SET SoTien = SoTien + 1 WHERE NoiDung = N''Tiền thuê tháng 9/2026'';'),
-    (N'TR17: xóa phiếu bị chặn', 50601,
+    (N'TR18: xóa phiếu bị chặn', 50601,
      N'DELETE dbo.PhieuThuChi WHERE NoiDung = N''Tiền thuê tháng 9/2026'';'),
-    (N'TR17: hủy phiếu thu thanh lý thì được, quỹ tiền mặt giảm 1,5 triệu', 0,
+    (N'TR18: hủy phiếu thu thanh lý thì được, quỹ tiền mặt giảm 1,5 triệu', 0,
      N'DECLARE @Truoc DECIMAL(14,0) = (SELECT SoDu FROM dbo.fn_SoDuQuy(''2026-12-01'') WHERE MaQuy = 1);
        UPDATE dbo.PhieuThuChi SET TrangThai = ''DAHUY'' WHERE MaDMTC = 8;
        IF (SELECT SoDu FROM dbo.fn_SoDuQuy(''2026-12-01'') WHERE MaQuy = 1) <> @Truoc - 1500000
            THROW 50699, N''Hủy phiếu thu không trừ số dư'', 1;'),
-    (N'TR17: khôi phục phiếu đã hủy bị chặn', 50601,
+    (N'TR18: khôi phục phiếu đã hủy bị chặn', 50601,
      N'UPDATE dbo.PhieuThuChi SET TrangThai = ''HOPLE'' WHERE TrangThai = ''DAHUY'';'),
-    (N'TR17: lập phiếu ở trạng thái DAHUY bị chặn', 50601,
+    (N'TR18: lập phiếu ở trạng thái DAHUY bị chặn', 50601,
      N'INSERT dbo.PhieuThuChi (MaQuy, MaDMTC, MaNV, NgayLap, SoTien, NoiDung, TrangThai) VALUES (3, 9, 10, ''2026-12-01'', 1000, N''x'', ''DAHUY'');'),
-    (N'TR17: ngày lập trước ngày mở quỹ bị chặn', 50603,
+    (N'TR18: ngày lập trước ngày mở quỹ bị chặn', 50603,
      N'INSERT dbo.PhieuThuChi (MaQuy, MaDMTC, MaNV, NgayLap, SoTien, NoiDung) VALUES (3, 9, 10, ''2026-03-01'', 1000, N''x'');'),
-    (N'TR17: lập phiếu vào quỹ đã ngừng dùng bị chặn', 50604,
+    (N'TR18: lập phiếu vào quỹ đã ngừng dùng bị chặn', 50604,
      N'UPDATE dbo.QuyTien SET TrangThai = 0 WHERE MaQuy = 3;
        INSERT dbo.PhieuThuChi (MaQuy, MaDMTC, MaNV, NgayLap, SoTien, NoiDung) VALUES (3, 9, 10, ''2026-12-01'', 1000, N''x'');'),
     (N'Index: hai tài khoản ngân hàng cùng là quỹ chính bị chặn', 2601,

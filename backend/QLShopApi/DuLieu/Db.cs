@@ -120,7 +120,12 @@ public sealed class Db(string chuoiKetNoi)
         ["UQ_KhuyenMai_MaCode"] = "Mã khuyến mãi này đã tồn tại.",
         ["CK_KhachHang_SoDienThoai"] = "Số điện thoại phải gồm 10 đến 11 chữ số.",
         ["CK_KhachHang_GioiTinh"] = "Giới tính phải là Nam hoặc Nữ.",
-        ["CK_BienThe_GiaBan"] = "Giá bán phải lớn hơn 0.",
+        ["CK_SanPham_GiaBan"] = "Giá bán phải lớn hơn 0.",
+        ["CK_SanPham_SoLuongTon"] = "Tồn kho không được âm.",
+        ["CK_SanPham_TonToiThieu"] = "Tồn tối thiểu không được âm.",
+        ["CK_SanPham_DoiTuong"] = "Đối tượng phải là Nam, Nữ, Unisex hoặc Trẻ em.",
+        ["UQ_SanPham_SKU"] = "SKU này đã có.",
+        ["UQ_SanPham_Ten_TH_Mau_KichCo"] = "Đã có sản phẩm cùng tên, thương hiệu, màu và size.",
     };
 
     public static string ThongBao(SqlException ex) => ex.Number switch

@@ -21,14 +21,14 @@ IF OBJECT_ID(N'tempdb..##TC_NhatKy') IS NULL
 
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 BEGIN TRANSACTION;
-    SELECT @Ton = SoLuongTon FROM dbo.BienThe WHERE MaBT = 19;   -- A chưa ghi nên không bị chặn
+    SELECT @Ton = SoLuongTon FROM dbo.SanPham WHERE MaSP = 19;   -- A chưa ghi nên không bị chặn
     SET @Msg = CONCAT(N'B: BEGIN, đọc tồn = ', @Ton);
     INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('DOC', @Ton, @Msg);
     RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
 
     WAITFOR DELAY '00:00:03';   -- thu ngân B thao tác
 
-    UPDATE dbo.BienThe SET SoLuongTon = @Ton - 3 WHERE MaBT = 19;
+    UPDATE dbo.SanPham SET SoLuongTon = @Ton - 3 WHERE MaSP = 19;
     SET @Msg = CONCAT(N'B: bán 3, ghi tồn = ', @Ton, N' - 3 = ', @Ton - 3, N', COMMIT');
     INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('BAN', 3, @Msg);
     RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;

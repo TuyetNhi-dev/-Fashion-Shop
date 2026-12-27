@@ -16,10 +16,10 @@ public class IndexModel(Db db) : PageModel
 
     /// <summary>Không lọc gì: trang chủ chia khu (mỗi khu 4 sản phẩm + "Xem tất cả").</summary>
     public bool LaTrangChu => Dm is null && Tab is null;
-    public List<(string TieuDe, string Tab, List<IGrouping<int, BienThe>> SanPham)> DsKhu { get; private set; } = [];
+    public List<(string TieuDe, string Tab, List<IGrouping<int, SanPhamWeb>> SanPham)> DsKhu { get; private set; } = [];
 
-    /// <summary>Sản phẩm (nhóm biến thể theo MaSP) đã lọc và sắp theo tab.</summary>
-    public List<IGrouping<int, BienThe>> DsSanPham { get; private set; } = [];
+    /// <summary>Sản phẩm (các màu/size gom theo mẫu MaSPDaiDien) đã lọc và sắp theo tab.</summary>
+    public List<IGrouping<int, SanPhamWeb>> DsSanPham { get; private set; } = [];
     /// <summary>MaSP của 4 sản phẩm bán chạy nhất, gắn nhãn Best Seller.</summary>
     public HashSet<int> TopBanChay { get; private set; } = [];
     public string? TenSaleDangChay { get; private set; }
@@ -32,7 +32,7 @@ public class IndexModel(Db db) : PageModel
     {
         try
         {
-            var tatCa = await db.LayBienTheAsync();
+            var tatCa = await db.LaySanPhamAsync();
             DsDanhMuc = tatCa.Select(b => b.TenDM).Distinct().ToList();
             var loc = Dm is null ? tatCa : tatCa.Where(b => b.TenDM == Dm);
             TenSaleDangChay = tatCa.FirstOrDefault(b => b.DangSale)?.TenSale;
@@ -54,7 +54,7 @@ public class IndexModel(Db db) : PageModel
     }
 
     /// <summary>Thêm vào giỏ: sp_ThemVaoGioHang nhận số lượng MỚI, nên cộng với số đang có trong giỏ.</summary>
-    public async Task<IActionResult> OnPostThemAsync(int maBT, int soLuong)
+    public async Task<IActionResult> OnPostThemAsync(int maSPChon, int soLuong)
     {
         if (HttpContext.Session.MaKH() is not int maKH)
             return Redirect("/Account/Login");
@@ -66,7 +66,7 @@ public class IndexModel(Db db) : PageModel
 
         try
         {
-            var moi = await db.ThemVaoGioAsync(HttpContext.Session, maKH, maBT, soLuong);
+            var moi = await db.ThemVaoGioAsync(HttpContext.Session, maKH, maSPChon, soLuong);
             TempData["ThongBao"] = $"Đã thêm vào giỏ (món này đang có {moi} cái trong giỏ).";
         }
         catch (SqlException ex)

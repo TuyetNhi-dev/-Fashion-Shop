@@ -16,15 +16,15 @@ namespace QLShopWeb;
 
 public record DangKyReq(string HoTen, string SoDienThoai, string? Email, string MatKhau, string NhapLaiMatKhau);
 public record DangNhapReq(string SoDienThoai, string MatKhau);
-public record ThemGioReq(int MaBT, int SoLuong);
+public record ThemGioReq(int MaSP, int SoLuong);
 public record SuaGioReq(int SoLuong);
 public record ThanhToanReq(string PhuongThuc, string? MaCode, int DiemSuDung);
 
-public record BienTheRes(int MaBT, string SKU, string Mau, string KichCo, decimal GiaBan, decimal GiaHienTai,
+public record LuaChonRes(int MaSP, string SKU, string Mau, string KichCo, decimal GiaBan, decimal GiaHienTai,
                          int SoLuongTon, string TinhTrang, string? Anh);
 public record SanPhamRes(int MaSP, string TenSP, string DanhMuc, string ThuongHieu, decimal GiaThapNhat, decimal GiaCaoNhat,
                          bool DangSale, string? TenSale, int SoLuongDaBan, bool BestSeller, string? Anh,
-                         List<BienTheRes> BienThe);
+                         List<LuaChonRes> LuaChon);
 public record DonHangRes(DonHang DonHang, List<DongDon> ChiTiet);
 
 public static class Api
@@ -39,14 +39,14 @@ public static class Api
         catch (SqlException ex) { return Loi(ex.Number is >= 50000 or 547 or 2601 or 2627 ? 400 : 500, ThongBao(ex)); }
     });
 
-    private static SanPhamRes TaoSanPham(IGrouping<int, BienThe> g, Dictionary<int, int> banChay, HashSet<int> top)
+    private static SanPhamRes TaoSanPham(IGrouping<int, SanPhamWeb> g, Dictionary<int, int> banChay, HashSet<int> top)
     {
         var dau = g.First();
         var sale = g.FirstOrDefault(b => b.DangSale);
         return new SanPhamRes(g.Key, dau.TenSP, dau.TenDM, dau.TenTH,
             g.Min(b => b.GiaHienTai), g.Max(b => b.GiaHienTai), sale is not null, sale?.TenSale,
             banChay.GetValueOrDefault(g.Key), top.Contains(g.Key), dau.DuongDanAnh,
-            g.Select(b => new BienTheRes(b.MaBT, b.SKU, b.TenMau, b.TenKichCo, b.GiaBan, b.GiaHienTai,
+            g.Select(b => new LuaChonRes(b.MaSP, b.SKU, b.TenMau, b.TenKichCo, b.GiaBan, b.GiaHienTai,
                                          b.SoLuongTon, b.TinhTrang, b.DuongDanAnh)).ToList());
     }
 
@@ -60,7 +60,7 @@ public static class Api
         {
             if (tab is not (null or "moi" or "banchay" or "sale"))
                 return Loi(400, "tab phải là moi, banchay hoặc sale.");
-            var ds = (await db.LayBienTheAsync()).AsEnumerable();
+            var ds = (await db.LaySanPhamAsync()).AsEnumerable();
             if (dm is not null) ds = ds.Where(b => b.TenDM == dm);
             if (!string.IsNullOrWhiteSpace(q)) ds = ds.Where(b => b.TenSP.Contains(q.Trim(), StringComparison.CurrentCultureIgnoreCase));
             var banChay = await db.LayBanChayAsync();
@@ -70,13 +70,13 @@ public static class Api
 
         api.MapGet("/sanpham/{maSP:int}", async (Db db, int maSP) =>
         {
-            var g = (await db.LayBienTheAsync()).Where(b => b.MaSP == maSP).GroupBy(b => b.MaSP).FirstOrDefault();
+            var g = (await db.LaySanPhamAsync()).Where(b => b.MaSPDaiDien == maSP).GroupBy(b => b.MaSPDaiDien).FirstOrDefault();
             if (g is null) return Loi(404, "Không có sản phẩm này hoặc đã ngừng bán.");
             var banChay = await db.LayBanChayAsync();
             return Results.Ok(TaoSanPham(g, banChay, NghiepVu.Top4(banChay)));
-        }).WithSummary("Chi tiết một sản phẩm kèm các biến thể (màu, size, giá, tồn)");
+        }).WithSummary("Chi tiết một mẫu (mã đại diện) kèm các lựa chọn màu, size (giá, tồn)");
 
-        api.MapGet("/danhmuc", async (Db db) => Results.Ok((await db.LayBienTheAsync()).Select(b => b.TenDM).Distinct().Order()))
+        api.MapGet("/danhmuc", async (Db db) => Results.Ok((await db.LaySanPhamAsync()).Select(b => b.TenDM).Distinct().Order()))
            .WithSummary("Các danh mục đang có hàng");
 
         api.MapGet("/khuyenmai", async (Db db) => Results.Ok(await db.LayKhuyenMaiAsync()))
@@ -112,20 +112,20 @@ public static class Api
         can.MapPost("/giohang", async (Db db, HttpContext http, ThemGioReq r) =>
         {
             if (r.SoLuong < 1) return Loi(400, "Số lượng phải từ 1 trở lên.");
-            var moi = await db.ThemVaoGioAsync(http.Session, MaKH(http), r.MaBT, r.SoLuong);
-            return Results.Ok(new { maBT = r.MaBT, soLuong = moi });
+            var moi = await db.ThemVaoGioAsync(http.Session, MaKH(http), r.MaSP, r.SoLuong);
+            return Results.Ok(new { maSP = r.MaSP, soLuong = moi });
         }).WithSummary("Thêm vào giỏ (cộng dồn với số đang có)");
 
-        can.MapPut("/giohang/{maBT:int}", async (Db db, HttpContext http, int maBT, SuaGioReq r) =>
+        can.MapPut("/giohang/{maSP:int}", async (Db db, HttpContext http, int maSP, SuaGioReq r) =>
         {
             if (r.SoLuong < 0) return Loi(400, "Số lượng không được âm.");
-            await db.ChayAsync("dbo.sp_ThemVaoGioHang", P("@MaKH", MaKH(http)), P("@MaBT", maBT), P("@SoLuong", r.SoLuong));
-            return Results.Ok(new { maBT, soLuong = r.SoLuong });
+            await db.ChayAsync("dbo.sp_ThemVaoGioHang", P("@MaKH", MaKH(http)), P("@MaSP", maSP), P("@SoLuong", r.SoLuong));
+            return Results.Ok(new { maSP, soLuong = r.SoLuong });
         }).WithSummary("Đặt lại số lượng một món (0 = bỏ khỏi giỏ)");
 
-        can.MapDelete("/giohang/{maBT:int}", async (Db db, HttpContext http, int maBT) =>
+        can.MapDelete("/giohang/{maSP:int}", async (Db db, HttpContext http, int maSP) =>
         {
-            await db.ChayAsync("dbo.sp_ThemVaoGioHang", P("@MaKH", MaKH(http)), P("@MaBT", maBT), P("@SoLuong", 0));
+            await db.ChayAsync("dbo.sp_ThemVaoGioHang", P("@MaKH", MaKH(http)), P("@MaSP", maSP), P("@SoLuong", 0));
             return Results.NoContent();
         }).WithSummary("Bỏ một món khỏi giỏ");
 

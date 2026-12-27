@@ -15,13 +15,13 @@
 }
 
 @{
-    var ds = Model.DsBienThe;
+    var ds = Model.DsLuaChon;
     var dau = ds[0];
     var macDinh = ds.FirstOrDefault(b => b.SoLuongTon > 0);
     var hien = macDinh ?? dau;
     var sale = ds.FirstOrDefault(b => b.DangSale);
     var phanTram = sale is null ? 0 : (int)Math.Round(100 - sale.GiaHienTai * 100 / sale.GiaBan);
-    // Mỗi màu một ảnh (ảnh của biến thể đầu tiên có ảnh trong màu đó)
+    // Mỗi màu một ảnh (ảnh của size đầu tiên có ảnh trong màu đó)
     var dsAnh = ds.GroupBy(b => b.TenMau)
         .Select(g => (Mau: g.Key, Anh: g.Select(b => b.DuongDanAnh).FirstOrDefault(a => a is not null) ?? AnhThayThe))
         .ToList();
@@ -88,11 +88,11 @@
                                 @foreach (var bt in mau)
                                 {
                                     var het = bt.SoLuongTon == 0;
-                                    <input type="radio" class="radio-an" name="maBT" id="bt-@bt.MaBT" value="@bt.MaBT"
+                                    <input type="radio" class="radio-an" name="maSPChon" id="bt-@bt.MaSP" value="@bt.MaSP"
                                            checked="@(bt == macDinh)" disabled="@het" required
                                            data-anh="@(bt.DuongDanAnh ?? AnhThayThe)" data-alt="@dau.TenSP màu @bt.TenMau"
                                            data-ton="@(het ? "Hết hàng" : bt.TinhTrang == "Sắp hết" ? $"Chỉ còn {bt.SoLuongTon} cái" : "Còn hàng")" />
-                                    <label for="bt-@bt.MaBT" class="chip">
+                                    <label for="bt-@bt.MaSP" class="chip">
                                         @bt.TenKichCo
                                         @if (het) { <span class="an">, hết hàng</span> }
                                     </label>
@@ -140,12 +140,12 @@
                 var anh = (sp.FirstOrDefault(b => b.SoLuongTon > 0) ?? d).DuongDanAnh ?? AnhThayThe;
                 var coSale = sp.Any(b => b.DangSale);
                 <article class="the">
-                    <a class="khung-anh" href="/sanpham/@d.MaSP" tabindex="-1" aria-hidden="true">
+                    <a class="khung-anh" href="/sanpham/@d.MaSPDaiDien" tabindex="-1" aria-hidden="true">
                         <img class="anh" src="@anh" alt="" width="600" height="800" loading="lazy"
                              onerror="this.onerror=null;this.src='@AnhThayThe'" />
                     </a>
                     <p class="nhom">@d.TenDM</p>
-                    <h3><a href="/sanpham/@d.MaSP">@d.TenSP</a></h3>
+                    <h3><a href="/sanpham/@d.MaSPDaiDien">@d.TenSP</a></h3>
                     <p class="gia"><span class="@(coSale ? "gia-sale" : null)">@KhoangGia(sp.Min(b => b.GiaHienTai), sp.Max(b => b.GiaHienTai))</span></p>
                 </article>
             }

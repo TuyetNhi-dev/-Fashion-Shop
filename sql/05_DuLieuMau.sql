@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
    File 05: Dữ liệu mẫu (mục 3)
    Chạy sau file 04, trên CSDL vừa tạo bằng file 01 (còn trống).
@@ -6,17 +6,20 @@
 
    Cách nạp
    - Bảng danh mục (vai trò, nhân viên, hạng, danh mục, thương hiệu, màu,
-     size, sản phẩm, biến thể, nhà cung cấp, khuyến mãi): INSERT trực tiếp,
-     ghi rõ khóa (IDENTITY_INSERT) để các số tham chiếu cố định:
-     MaBT 19 = SP005-M08-L (Bomber Xanh rêu L, mục 5.1),
-     MaBT 40 = SP012-M02-FREE (Túi tote da Đen, mục 5.4).
+     size, sản phẩm, nhà cung cấp, khuyến mãi): INSERT trực tiếp, ghi rõ khóa
+     (IDENTITY_INSERT) để các số tham chiếu cố định. Mỗi màu × size là một sản
+     phẩm; 42 sản phẩm thuộc 13 mẫu (cùng TenSP, cùng thương hiệu):
+     MaSP 19 = SP005-M08-L (Bomber Xanh rêu L, mục 5.1),
+     MaSP 40 = SP012-M02-FREE (Túi tote da Đen, mục 5.4).
+     SKU = SP{số mẫu:000}-M{MaMau:00}-{TenKichCo}.
    - Khách hàng, phiếu nhập, hóa đơn, đổi trả, hủy hóa đơn, đổi giá: gọi
-     procedure. Tồn kho, TongTien, TongTienHoan, điểm, hạng, lượt khuyến mãi,
-     LichSuGia đều do procedure và trigger tự tính, không ghi tay.
-   - Đơn online đã đặt: sp_ThanhToanGioHang luôn lấy giờ hiện tại, nên đơn cũ
-     được nạp bằng sp_BanHang (KenhBan ONLINE, @NgayLap quá khứ), tức chính
-     procedure mà sp_ThanhToanGioHang gọi ở bước 2-4. Bước 1 và 5 (giỏ, dòng
-     giỏ, trạng thái DADATHANG, MaHD) ghi trực tiếp vào GioHang/CT_GioHang.
+     procedure. Tồn kho, TongTien, TongTienHoan, đơn giá dòng giỏ, điểm, hạng,
+     lượt khuyến mãi, LichSuGia đều do procedure và trigger tự tính, không ghi tay.
+   - Mọi hóa đơn đều có giỏ:
+       tại quầy: sp_BanHang với @DanhSach tự tạo giỏ DANGLAP rồi chốt;
+       online:   ghi giỏ DANGMUA + dòng giỏ (ngày trong quá khứ) rồi gọi
+                 sp_BanHang @MaGH (chính là bước 2-5 của sp_ThanhToanGioHang,
+                 procedure đó luôn lấy giờ hiện tại nên không dùng cho đơn cũ).
      Giỏ đang mua thì nạp bằng sp_ThemVaoGioHang (thời điểm hiện tại).
    - LichSuGia.NgayThayDoi mặc định là giờ chạy script; sau mỗi lần đổi giá
      sửa lại về ngày đổi giá trong dòng thời gian mẫu.
@@ -26,27 +29,27 @@
    Số dòng (khớp bảng ở mục 3)
      VaiTro 10        NhanVien 12      HangThanhVien 10   KhachHang 12
      DanhMuc 14       ThuongHieu 10    MauSac 12          KichCo 12
-     SanPham 13       BienThe 42       LichSuGia 11       NhaCungCap 10
+     SanPham 42       LichSuGia 11     NhaCungCap 10
      PhieuNhap 13     CT_PhieuNhap 42  KhuyenMai 10
-     HoaDon 23 (10 tại quầy, 13 online) CT_HoaDon 47
-     PhieuDoiTra 10   CT_DoiTra 10     GioHang 18         CT_GioHang 32
+     GioHang 28 (23 đã thành hóa đơn, 2 bỏ dở, 3 đang mua)   CT_GioHang 53
+     HoaDon 23 (10 tại quầy, 13 online)   PhieuDoiTra 10   CT_DoiTra 10
    Thanh toán là hai cột của HoaDon (PhuongThuc, MaGiaoDich), không có bảng riêng.
-   Phiếu đổi trả thuộc một giỏ hàng (PhieuDoiTra.MaGH), nên chỉ đơn online mới
-   đổi trả được: các hóa đơn có đổi trả (HĐ3, 5, 8, 9, 10, 13, 16, 17, 20, 21) đều là đơn online.
+   Dòng hàng của hóa đơn là CT_GioHang của giỏ (không có bảng chi tiết hóa đơn).
 
    Số liệu được file 06, 07 và báo cáo dùng lại
      HĐ5   2 × 329.000 = 658.000 - FREESHIP30 30.000 - hạng Thân thiết
            0,5% × 628.000 (3.140 -> 3.000) = 625.000đ, khách được 62 điểm
-     SP010-M09-S (MaBT 33, Đầm hoa nhí Hồng pastel S): tồn 6 (ca 1, ca 12)
+     SP010-M09-S (MaSP 33, Đầm hoa nhí Hồng pastel S): tồn 6 (ca 1, ca 12)
      HE2026 hết hạn 31/08/2026 (ca 2)
      KH3 có 63 điểm (ca 3)
-     HĐ23 (24/11/2026) có cả đầm MaBT 33 và túi MaBT 40 (ca 6: đổi đầm sang túi)
+     HĐ23 (24/11/2026, tại quầy) có cả đầm MaSP 33 và túi MaSP 40 (ca 6b)
+     HĐ22 có đầm MaSP 33 và sơ mi MaSP 12 (ca 4, ca 6: đổi đầm sang túi)
      HĐ14, HĐ19 đã hủy (ca 7: hủy lại hóa đơn đã hủy)
      KH4, KH6 không có giỏ đang mua (mục 5.4 tự tạo giỏ cho hai khách này)
      VaiTro có N'Quản lý' và N'Admin' (sp_HuyHoaDon)
 
    Dòng thời gian (shop khai trương 02/05/2026)
-     25/04 - 01/05  PN1 - PN11  nhập 11 sản phẩm đầu tiên
+     25/04 - 01/05  PN1 - PN11  nhập 11 mẫu đầu tiên
      HĐ1  02/05 quầy  khách lẻ  KHAITRUONG         HĐ13 28/07 online KH8  HE2026
      HĐ2  03/05 quầy  KH1       KHAITRUONG         HĐ14 10/08 quầy   KH9  HE2026  (hủy 11/08)
      HĐ3  04/05 online KH2                          HĐ15 22/08 quầy   khách lẻ BACKTOSCHOOL
@@ -57,11 +60,11 @@
      HĐ8  12/06 online KH5       HE2026             30/09 thu ngân MaNV 7 nghỉ việc (TR8)
      HĐ9  18/06 online KH6      HE2026             05/10 PN13 nhập Áo len
      HĐ10 25/06 online KH2                          HĐ18 10/10 online KH4  THU2026 + 20 điểm
-     HĐ11 05/07 quầy  KH7       HE2026             15/10 đổi giá MaBT 12
+     HĐ11 05/07 quầy  KH7       HE2026             15/10 đổi giá MaSP 12
      HĐ12 15/07 quầy  KH1       50 điểm            HĐ19 20/10 quầy   KH5  THU2026 (hủy 21/10)
                                                    01/11 Áo len +10%
      HĐ20, HĐ21 11/11 online KH2, KH11 FLASH1111 (dùng hết 2 lượt)
-     20/11 đổi giá MaBT 40;  HĐ22 20/11 online KH9 FREESHIP30
+     20/11 đổi giá MaSP 40;  HĐ22 20/11 online KH9 FREESHIP30
      HĐ23 24/11 quầy  KH1       FREESHIP30 + 200 điểm
      10 phiếu đổi trả (4 TRA, 6 DOI), mỗi phiếu một dòng, trong vòng 30 ngày.
    ===================================================================== */
@@ -76,9 +79,9 @@ GO
    0. ĐIỀU KIỆN CHẠY: đủ 8 trigger và CSDL còn trống
    Không đạt thì báo lỗi và bỏ qua phần còn lại của file (SET NOEXEC ON).
    ===================================================================== */
-IF (SELECT COUNT(*) FROM sys.triggers WHERE parent_class = 1) < 8
+IF (SELECT COUNT(*) FROM sys.triggers WHERE parent_class = 1) < 10
 BEGIN
-    RAISERROR(N'Chưa có đủ 8 trigger: chạy file 04 trước file 05.', 16, 1);
+    RAISERROR(N'Chưa có đủ 10 trigger: chạy file 04 trước file 05.', 16, 1);
     SET NOEXEC ON;
 END
 ELSE IF EXISTS (SELECT 1
@@ -209,10 +212,74 @@ BEGIN TRY
         (12, 'FREE', 12);
     SET IDENTITY_INSERT dbo.KichCo OFF;
 
-    -- 1.8 Sản phẩm
+    -- 1.8 Sản phẩm: mỗi màu × size một mã. Thông tin chung của mẫu (tên, danh mục,
+    -- thương hiệu, chất liệu, đối tượng, mô tả) ghi một lần ở bảng m rồi chép cho
+    -- mọi màu/size của mẫu (phụ thuộc bắc cầu TenSP -> ..., mục 2.4).
+    -- Tồn = 0, chỉ tăng qua phiếu nhập (TR2).
     SET IDENTITY_INSERT dbo.SanPham ON;
-    INSERT dbo.SanPham (MaSP, TenSP, MaDM, MaTH, ChatLieu, DoiTuong, MoTa, NgayTao) VALUES
-        (1,  N'Áo thun cổ tròn Basic',  5,  1, N'Cotton 100%',        N'Unisex', N'Form regular, cổ bo gân',          '2026-04-20T09:00:00'),
+    INSERT dbo.SanPham (MaSP, SKU, TenSP, MaDM, MaTH, MaMau, MaKichCo, ChatLieu, DoiTuong, MoTa,
+                        GiaBan, SoLuongTon, TonToiThieu, TrangThai, NgayTao)
+    SELECT sp.MaSP, sp.SKU, m.TenSP, m.MaDM, m.MaTH, sp.MaMau, sp.MaKichCo, m.ChatLieu, m.DoiTuong, m.MoTa,
+           sp.GiaBan, 0, sp.TonToiThieu, 1, m.NgayTao
+    FROM (VALUES
+        -- Mẫu 1 Áo thun cổ tròn Basic
+        (1,  1, 1,  2,  'SP001-M01-S',    219000, 5),
+        (2,  1, 1,  3,  'SP001-M01-M',    219000, 5),
+        (3,  1, 1,  4,  'SP001-M01-L',    219000, 5),
+        (4,  1, 2,  2,  'SP001-M02-S',    219000, 5),
+        (5,  1, 2,  3,  'SP001-M02-M',    219000, 5),
+        (6,  1, 2,  4,  'SP001-M02-L',    219000, 5),
+        -- Mẫu 2 Áo polo Pique
+        (7,  2, 4,  3,  'SP002-M04-M',    329000, 5),
+        (8,  2, 4,  4,  'SP002-M04-L',    329000, 5),
+        (9,  2, 1,  3,  'SP002-M01-M',    329000, 5),
+        -- Mẫu 3 Áo sơ mi Oxford
+        (10, 3, 1,  3,  'SP003-M01-M',    459000, 5),
+        (11, 3, 1,  4,  'SP003-M01-L',    459000, 5),
+        (12, 3, 7,  3,  'SP003-M07-M',    459000, 5),
+        -- Mẫu 4 Áo sơ mi lụa tay phồng
+        (13, 4, 1,  2,  'SP004-M01-S',    529000, 3),
+        (14, 4, 6,  2,  'SP004-M06-S',    529000, 3),
+        (15, 4, 6,  3,  'SP004-M06-M',    529000, 3),
+        -- Mẫu 5 Áo khoác Bomber (MaSP 19 = Xanh rêu L, mục 5.1)
+        (16, 5, 2,  3,  'SP005-M02-M',    890000, 2),
+        (17, 5, 2,  4,  'SP005-M02-L',    890000, 2),
+        (18, 5, 8,  3,  'SP005-M08-M',    890000, 2),
+        (19, 5, 8,  4,  'SP005-M08-L',    890000, 2),
+        -- Mẫu 6 Áo len cổ lọ
+        (20, 6, 6,  2,  'SP006-M06-S',    399000, 5),
+        (21, 6, 6,  3,  'SP006-M06-M',    399000, 5),
+        (22, 6, 10, 3,  'SP006-M10-M',    399000, 5),
+        -- Mẫu 7 Quần jeans Slim fit
+        (23, 7, 12, 8,  'SP007-M12-29',   599000, 3),
+        (24, 7, 12, 9,  'SP007-M12-30',   599000, 3),
+        (25, 7, 12, 10, 'SP007-M12-31',   599000, 3),
+        (26, 7, 2,  9,  'SP007-M02-30',   599000, 3),
+        -- Mẫu 8 Quần jeans ống rộng
+        (27, 8, 12, 7,  'SP008-M12-28',   549000, 3),
+        (28, 8, 12, 8,  'SP008-M12-29',   549000, 3),
+        (29, 8, 2,  7,  'SP008-M02-28',   549000, 3),
+        -- Mẫu 9 Quần short kaki
+        (30, 9, 6,  3,  'SP009-M06-M',    279000, 5),
+        (31, 9, 6,  4,  'SP009-M06-L',    279000, 5),
+        (32, 9, 4,  4,  'SP009-M04-L',    279000, 5),
+        -- Mẫu 10 Đầm hoa nhí (MaSP 33 = SP010-M09-S, file 06 ca 1, ca 12)
+        (33, 10, 9, 2,  'SP010-M09-S',    649000, 5),
+        (34, 10, 9, 3,  'SP010-M09-M',    649000, 5),
+        (35, 10, 1, 3,  'SP010-M01-M',    649000, 5),
+        -- Mẫu 11 Chân váy chữ A
+        (36, 11, 2, 2,  'SP011-M02-S',    359000, 5),
+        (37, 11, 2, 3,  'SP011-M02-M',    359000, 5),
+        (38, 11, 6, 3,  'SP011-M06-M',    359000, 5),
+        -- Mẫu 12 Túi tote da (MaSP 40 = Đen, mục 5.4)
+        (39, 12, 10, 12, 'SP012-M10-FREE', 790000, 2),
+        (40, 12, 2,  12, 'SP012-M02-FREE', 790000, 2),
+        -- Mẫu 13 Quần tây âu
+        (41, 13, 2,  9,  'SP013-M02-30',   499000, 2),
+        (42, 13, 3,  10, 'SP013-M03-31',   499000, 2)
+    ) AS sp (MaSP, Mau, MaMau, MaKichCo, SKU, GiaBan, TonToiThieu)
+    JOIN (VALUES
+        (1,  N'Áo thun cổ tròn Basic',  5,  1, N'Cotton 100%',        N'Unisex', N'Form regular, cổ bo gân',          CAST('2026-04-20T09:00:00' AS DATETIME2(0))),
         (2,  N'Áo polo Pique',          5,  1, N'Cotton cá sấu',      N'Nam',    N'Cổ bẻ, 2 khuy',                    '2026-04-20T09:00:00'),
         (3,  N'Áo sơ mi Oxford',        6,  3, N'Cotton Oxford',      N'Nam',    N'Tay dài, cổ button-down',          '2026-04-20T09:00:00'),
         (4,  N'Áo sơ mi lụa tay phồng', 6,  4, N'Lụa tơ tằm',         N'Nữ',     N'Tay phồng, cổ đức',                '2026-04-20T09:00:00'),
@@ -224,68 +291,9 @@ BEGIN TRY
         (10, N'Đầm hoa nhí',            12, 6, N'Voan',               N'Nữ',     N'Dáng xòe, dài qua gối',            '2026-04-20T09:00:00'),
         (11, N'Chân váy chữ A',         13, 8, N'Tuyết mưa',          N'Nữ',     N'Lưng cao, dài ngang gối',          '2026-04-20T09:00:00'),
         (12, N'Túi tote da',            14, 9, N'Da bò thật',         N'Nữ',     N'Quai vai, có ngăn khóa kéo',       '2026-04-20T09:00:00'),
-        (13, N'Quần tây âu',            11, 3, N'Polyester pha len',  N'Nam',    N'Ống đứng, ly trước',               '2026-04-20T09:00:00');
+        (13, N'Quần tây âu',            11, 3, N'Polyester pha len',  N'Nam',    N'Ống đứng, ly trước',               '2026-04-20T09:00:00')
+    ) AS m (Mau, TenSP, MaDM, MaTH, ChatLieu, DoiTuong, MoTa, NgayTao) ON m.Mau = sp.Mau;
     SET IDENTITY_INSERT dbo.SanPham OFF;
-
-    -- 1.9 Biến thể. SKU = SP{MaSP:000}-M{MaMau:00}-{TenKichCo}. Tồn = 0, chỉ tăng qua phiếu nhập (TR2).
-    SET IDENTITY_INSERT dbo.BienThe ON;
-    INSERT dbo.BienThe (MaBT, MaSP, MaMau, MaKichCo, SKU, GiaBan, SoLuongTon, TonToiThieu, TrangThai) VALUES
-        -- SP001 Áo thun cổ tròn Basic
-        (1,  1,  1,  2,  'SP001-M01-S',    219000, 0, 5, 1),
-        (2,  1,  1,  3,  'SP001-M01-M',    219000, 0, 5, 1),
-        (3,  1,  1,  4,  'SP001-M01-L',    219000, 0, 5, 1),
-        (4,  1,  2,  2,  'SP001-M02-S',    219000, 0, 5, 1),
-        (5,  1,  2,  3,  'SP001-M02-M',    219000, 0, 5, 1),
-        (6,  1,  2,  4,  'SP001-M02-L',    219000, 0, 5, 1),
-        -- SP002 Áo polo Pique
-        (7,  2,  4,  3,  'SP002-M04-M',    329000, 0, 5, 1),
-        (8,  2,  4,  4,  'SP002-M04-L',    329000, 0, 5, 1),
-        (9,  2,  1,  3,  'SP002-M01-M',    329000, 0, 5, 1),
-        -- SP003 Áo sơ mi Oxford
-        (10, 3,  1,  3,  'SP003-M01-M',    459000, 0, 5, 1),
-        (11, 3,  1,  4,  'SP003-M01-L',    459000, 0, 5, 1),
-        (12, 3,  7,  3,  'SP003-M07-M',    459000, 0, 5, 1),
-        -- SP004 Áo sơ mi lụa tay phồng
-        (13, 4,  1,  2,  'SP004-M01-S',    529000, 0, 3, 1),
-        (14, 4,  6,  2,  'SP004-M06-S',    529000, 0, 3, 1),
-        (15, 4,  6,  3,  'SP004-M06-M',    529000, 0, 3, 1),
-        -- SP005 Áo khoác Bomber (MaBT 19 = Xanh rêu L, mục 5.1)
-        (16, 5,  2,  3,  'SP005-M02-M',    890000, 0, 2, 1),
-        (17, 5,  2,  4,  'SP005-M02-L',    890000, 0, 2, 1),
-        (18, 5,  8,  3,  'SP005-M08-M',    890000, 0, 2, 1),
-        (19, 5,  8,  4,  'SP005-M08-L',    890000, 0, 2, 1),
-        -- SP006 Áo len cổ lọ
-        (20, 6,  6,  2,  'SP006-M06-S',    399000, 0, 5, 1),
-        (21, 6,  6,  3,  'SP006-M06-M',    399000, 0, 5, 1),
-        (22, 6,  10, 3,  'SP006-M10-M',    399000, 0, 5, 1),
-        -- SP007 Quần jeans Slim fit
-        (23, 7,  12, 8,  'SP007-M12-29',   599000, 0, 3, 1),
-        (24, 7,  12, 9,  'SP007-M12-30',   599000, 0, 3, 1),
-        (25, 7,  12, 10, 'SP007-M12-31',   599000, 0, 3, 1),
-        (26, 7,  2,  9,  'SP007-M02-30',   599000, 0, 3, 1),
-        -- SP008 Quần jeans ống rộng
-        (27, 8,  12, 7,  'SP008-M12-28',   549000, 0, 3, 1),
-        (28, 8,  12, 8,  'SP008-M12-29',   549000, 0, 3, 1),
-        (29, 8,  2,  7,  'SP008-M02-28',   549000, 0, 3, 1),
-        -- SP009 Quần short kaki
-        (30, 9,  6,  3,  'SP009-M06-M',    279000, 0, 5, 1),
-        (31, 9,  6,  4,  'SP009-M06-L',    279000, 0, 5, 1),
-        (32, 9,  4,  4,  'SP009-M04-L',    279000, 0, 5, 1),
-        -- SP010 Đầm hoa nhí (MaBT 33 = SP010-M09-S, file 06 ca 1, ca 12)
-        (33, 10, 9,  2,  'SP010-M09-S',    649000, 0, 5, 1),
-        (34, 10, 9,  3,  'SP010-M09-M',    649000, 0, 5, 1),
-        (35, 10, 1,  3,  'SP010-M01-M',    649000, 0, 5, 1),
-        -- SP011 Chân váy chữ A
-        (36, 11, 2,  2,  'SP011-M02-S',    359000, 0, 5, 1),
-        (37, 11, 2,  3,  'SP011-M02-M',    359000, 0, 5, 1),
-        (38, 11, 6,  3,  'SP011-M06-M',    359000, 0, 5, 1),
-        -- SP012 Túi tote da (MaBT 40 = Đen, mục 5.4)
-        (39, 12, 10, 12, 'SP012-M10-FREE', 790000, 0, 2, 1),
-        (40, 12, 2,  12, 'SP012-M02-FREE', 790000, 0, 2, 1),
-        -- SP013 Quần tây âu
-        (41, 13, 2,  9,  'SP013-M02-30',   499000, 0, 2, 1),
-        (42, 13, 3,  10, 'SP013-M03-31',   499000, 0, 2, 1);
-    SET IDENTITY_INSERT dbo.BienThe OFF;
 
     -- 1.10 Nhà cung cấp
     SET IDENTITY_INSERT dbo.NhaCungCap ON;
@@ -379,12 +387,11 @@ BEGIN TRY
 
     -- HĐ3 KH2: 599.000 + 219.000 = 818.000đ, 81 điểm, thẻ
     DELETE @Ds; INSERT @Ds VALUES (2, 1), (23, 1);
-    EXEC dbo.sp_BanHang @MaKH = 2, @DanhSach = @Ds, @KenhBan = 'ONLINE', @PhuongThuc = 'THE', @MaGiaoDich = 'VNPAY260504-0001',
-                        @NgayLap = '2026-05-04T11:05:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (2, '2026-05-04T10:05:00', '2026-05-04T11:05:00', 'DADATHANG', @HD);
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (2, '2026-05-04T10:05:00', '2026-05-04T10:05:00');
     SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) SELECT @GH, MaBT, SoLuong, '2026-05-04T10:05:00' FROM @Ds;
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) SELECT @GH, MaSP, SoLuong, '2026-05-04T10:05:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 2, @KenhBan = 'ONLINE', @PhuongThuc = 'THE', @MaGiaoDich = 'VNPAY260504-0001',
+                        @NgayLap = '2026-05-04T11:05:00', @MaHD = @HD OUTPUT;
 
     -- HĐ4 KH3: 359.000 + 279.000 = 638.000đ -> 63 điểm (KH3 không mua thêm: file 06 ca 3)
     DELETE @Ds; INSERT @Ds VALUES (36, 1), (30, 1);
@@ -399,28 +406,26 @@ BEGIN TRY
     -- HĐ5 KH1 (Thân thiết 0,5%, chi tiêu 1.128.000): 2 × 329.000 = 658.000 - FREESHIP30 30.000
     --     - 0,5% × 628.000 = 3.140 -> 3.000  =>  625.000đ, 62 điểm
     DELETE @Ds; INSERT @Ds VALUES (7, 2);
-    EXEC dbo.sp_BanHang @MaKH = 1, @DanhSach = @Ds, @KenhBan = 'ONLINE', @MaCode = 'FREESHIP30',
-                        @NgayLap = '2026-05-08T15:30:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (1, '2026-05-08T14:30:00', '2026-05-08T15:30:00', 'DADATHANG', @HD);
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (1, '2026-05-08T14:30:00', '2026-05-08T14:30:00');
     SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) SELECT @GH, MaBT, SoLuong, '2026-05-08T14:30:00' FROM @Ds;
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) SELECT @GH, MaSP, SoLuong, '2026-05-08T14:30:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 1, @KenhBan = 'ONLINE', @MaCode = 'FREESHIP30',
+                        @NgayLap = '2026-05-08T15:30:00', @MaHD = @HD OUTPUT;
 
     -- PDT2 DOI HĐ5 1 polo navy M sang navy L
     DELETE @DT; INSERT @DT VALUES (7, 1, 8);
     EXEC dbo.sp_DoiTraHang @MaHD = 5, @MaNV = 5, @LoaiPhieu = 'DOI', @DanhSach = @DT,
                            @LyDo = N'Mặc chật, đổi size L', @NgayDoiTra = '2026-05-12T09:45:00', @MaPDT = @PDT OUTPUT;
 
-    -- HĐ6 online KH4 (giỏ GH1): 549.000 + 219.000 = 768.000đ, 76 điểm, chuyển khoản
+    -- HĐ6 online KH4: 549.000 + 219.000 = 768.000đ, 76 điểm, chuyển khoản
     DELETE @Ds; INSERT @Ds VALUES (3, 1), (27, 1);
-    EXEC dbo.sp_BanHang @MaKH = 4, @DanhSach = @Ds, @KenhBan = 'ONLINE',
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (4, '2026-05-19T22:10:00', '2026-05-19T22:10:00');
+    SET @GH = SCOPE_IDENTITY();
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem)
+    SELECT @GH, MaSP, SoLuong, '2026-05-19T22:10:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 4, @KenhBan = 'ONLINE',
                         @PhuongThuc = 'CHUYENKHOAN', @MaGiaoDich = 'VCB260520-0001',
                         @NgayLap = '2026-05-20T21:05:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (4, '2026-05-19T22:10:00', '2026-05-20T21:05:00', 'DADATHANG', @HD);
-    SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem)
-    SELECT @GH, MaBT, SoLuong, '2026-05-19T22:10:00' FROM @Ds;
 
     /* ---------- Tháng 6 (HE2026: 15%, tối đa 100.000, đơn từ 300.000) ---------- */
     -- HĐ7 khách lẻ: 2 × 279.000 + 219.000 = 777.000 - 100.000 (trần) = 677.000đ
@@ -430,24 +435,22 @@ BEGIN TRY
 
     -- HĐ8 KH5: 529.000 + 359.000 = 888.000 - 100.000 = 788.000đ, 78 điểm, thẻ
     DELETE @Ds; INSERT @Ds VALUES (14, 1), (37, 1);
-    EXEC dbo.sp_BanHang @MaKH = 5, @DanhSach = @Ds, @KenhBan = 'ONLINE', @MaCode = 'HE2026',
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (5, '2026-06-12T09:25:00', '2026-06-12T09:25:00');
+    SET @GH = SCOPE_IDENTITY();
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) SELECT @GH, MaSP, SoLuong, '2026-06-12T09:25:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 5, @KenhBan = 'ONLINE', @MaCode = 'HE2026',
                         @PhuongThuc = 'THE', @MaGiaoDich = 'VNPAY260612-0001',
                         @NgayLap = '2026-06-12T10:25:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (5, '2026-06-12T09:25:00', '2026-06-12T10:25:00', 'DADATHANG', @HD);
-    SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) SELECT @GH, MaBT, SoLuong, '2026-06-12T09:25:00' FROM @Ds;
 
-    -- HĐ9 online KH6 (giỏ GH2): 649.000 - 15% (97.350 -> 97.000) = 552.000đ, 55 điểm, ví điện tử
+    -- HĐ9 online KH6: 649.000 - 15% (97.350 -> 97.000) = 552.000đ, 55 điểm, ví điện tử
     DELETE @Ds; INSERT @Ds VALUES (34, 1);
-    EXEC dbo.sp_BanHang @MaKH = 6, @DanhSach = @Ds, @MaCode = 'HE2026', @KenhBan = 'ONLINE',
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (6, '2026-06-18T19:50:00', '2026-06-18T19:50:00');
+    SET @GH = SCOPE_IDENTITY();
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem)
+    SELECT @GH, MaSP, SoLuong, '2026-06-18T19:52:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 6, @MaCode = 'HE2026', @KenhBan = 'ONLINE',
                         @PhuongThuc = 'VIDIENTU', @MaGiaoDich = 'ZLP260618-0001',
                         @NgayLap = '2026-06-18T20:30:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (6, '2026-06-18T19:50:00', '2026-06-18T20:30:00', 'DADATHANG', @HD);
-    SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem)
-    SELECT @GH, MaBT, SoLuong, '2026-06-18T19:52:00' FROM @Ds;
 
     -- PDT3 TRA HĐ8 chân váy: hoàn ROUND(359.000 × 788.000 / 888.000, -3) = 319.000; KH5 trừ 31 điểm
     DELETE @DT; INSERT @DT VALUES (37, 1, NULL);
@@ -456,12 +459,11 @@ BEGIN TRY
 
     -- HĐ10 KH2 (Thường): 599.000 + 279.000 + 2 × 219.000 = 1.316.000đ, 131 điểm -> Thân thiết
     DELETE @Ds; INSERT @Ds VALUES (24, 1), (31, 1), (4, 2);
-    EXEC dbo.sp_BanHang @MaKH = 2, @DanhSach = @Ds, @KenhBan = 'ONLINE',
-                        @NgayLap = '2026-06-25T15:00:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (2, '2026-06-25T14:00:00', '2026-06-25T15:00:00', 'DADATHANG', @HD);
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (2, '2026-06-25T14:00:00', '2026-06-25T14:00:00');
     SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) SELECT @GH, MaBT, SoLuong, '2026-06-25T14:00:00' FROM @Ds;
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) SELECT @GH, MaSP, SoLuong, '2026-06-25T14:00:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 2, @KenhBan = 'ONLINE',
+                        @NgayLap = '2026-06-25T15:00:00', @MaHD = @HD OUTPUT;
 
     -- PDT4 DOI HĐ9 (online, CSKH xử lý): đầm Hồng M sang Hồng S
     DELETE @DT; INSERT @DT VALUES (34, 1, 33);
@@ -481,28 +483,27 @@ BEGIN TRY
                         @NgayLap = '2026-07-05T19:15:00', @MaHD = @HD OUTPUT;
 
     -- HĐ12 KH1 (Thân thiết): 790.000 + 529.000 = 1.319.000 - 0,5% (6.595 -> 6.000) - 50 điểm
-    --      = 1.263.000đ, 126 điểm; chi tiêu 3.016.000 -> Đồng. Sơ mi lụa Trắng S (MaBT 13) hết hàng.
+    --      = 1.263.000đ, 126 điểm; chi tiêu 3.016.000 -> Đồng. Sơ mi lụa Trắng S (MaSP 13) hết hàng.
     DELETE @Ds; INSERT @Ds VALUES (39, 1), (13, 1);
     EXEC dbo.sp_BanHang @MaNV = 7, @MaKH = 1, @DanhSach = @Ds, @DiemSuDung = 50,
                         @NgayLap = '2026-07-15T16:45:00', @MaHD = @HD OUTPUT;
 
-    -- HĐ13 online KH8 (giỏ GH3): 649.000 + 529.000 = 1.178.000 - 100.000 = 1.078.000đ, 107 điểm
+    -- HĐ13 online KH8: 649.000 + 529.000 = 1.178.000 - 100.000 = 1.078.000đ, 107 điểm
     DELETE @Ds; INSERT @Ds VALUES (35, 1), (15, 1);
-    EXEC dbo.sp_BanHang @MaKH = 8, @DanhSach = @Ds, @MaCode = 'HE2026', @KenhBan = 'ONLINE',
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (8, '2026-07-26T13:00:00', '2026-07-26T13:00:00');
+    SET @GH = SCOPE_IDENTITY();
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem)
+    SELECT @GH, MaSP, SoLuong, IIF(MaSP = 35, '2026-07-26T13:00:00', '2026-07-28T21:40:00') FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 8, @MaCode = 'HE2026', @KenhBan = 'ONLINE',
                         @PhuongThuc = 'CHUYENKHOAN', @MaGiaoDich = 'TCB260728-0001',
                         @NgayLap = '2026-07-28T22:00:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (8, '2026-07-26T13:00:00', '2026-07-28T22:00:00', 'DADATHANG', @HD);
-    SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem)
-    SELECT @GH, MaBT, SoLuong, IIF(MaBT = 35, '2026-07-26T13:00:00', '2026-07-28T21:40:00') FROM @Ds;
 
     /* ---------- Tháng 8 ---------- */
-    -- Giỏ GH4 của KH7: bỏ quá 7 ngày (QT-GH5)
+    -- Giỏ của KH7: bỏ quá 7 ngày (QT-GH5)
     INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai)
     VALUES (7, '2026-08-01T20:00:00', '2026-08-02T09:30:00', 'DABO');
     SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) VALUES (@GH, 32, 1, '2026-08-02T09:30:00');
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) VALUES (@GH, 32, 1, '2026-08-02T09:30:00');
 
     -- PDT6 DOI HĐ13 (online): đầm Trắng M sang Hồng pastel M
     DELETE @DT; INSERT @DT VALUES (35, 1, 34);
@@ -524,20 +525,19 @@ BEGIN TRY
     /* ---------- Tháng 9 ---------- */
     -- Hết hè: Polo -15% (329.000 -> 280.000), Short kaki -20% (279.000 -> 223.000): 6 dòng LichSuGia (TR3)
     SELECT @LS = ISNULL(MAX(MaLS), 0) FROM dbo.LichSuGia;
-    EXEC dbo.sp_CapNhatGiaBan @MaSP = 2, @PhanTram = -15;
-    EXEC dbo.sp_CapNhatGiaBan @MaSP = 9, @PhanTram = -20;
+    EXEC dbo.sp_CapNhatGiaBan @MaSP = 7,  @PhanTram = -15;   -- mẫu Áo polo (MaSP 7 - 9)
+    EXEC dbo.sp_CapNhatGiaBan @MaSP = 30, @PhanTram = -20;   -- mẫu Short kaki (MaSP 30 - 32)
     UPDATE dbo.LichSuGia SET NgayThayDoi = '2026-09-01T07:30:00' WHERE MaLS > @LS;
 
     -- HĐ16 KH8 (Thân thiết): 459.000 + 359.000 + 219.000 = 1.037.000 - THU2026 120.000 (trần)
     --      - 0,5% × 917.000 (4.585 -> 4.000) = 913.000đ, 91 điểm, thẻ
     DELETE @Ds; INSERT @Ds VALUES (11, 1), (38, 1), (1, 1);
-    EXEC dbo.sp_BanHang @MaKH = 8, @DanhSach = @Ds, @KenhBan = 'ONLINE', @MaCode = 'THU2026',
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (8, '2026-09-05T17:20:00', '2026-09-05T17:20:00');
+    SET @GH = SCOPE_IDENTITY();
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) SELECT @GH, MaSP, SoLuong, '2026-09-05T17:20:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 8, @KenhBan = 'ONLINE', @MaCode = 'THU2026',
                         @PhuongThuc = 'THE', @MaGiaoDich = 'VNPAY260905-0001',
                         @NgayLap = '2026-09-05T18:20:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (8, '2026-09-05T17:20:00', '2026-09-05T18:20:00', 'DADATHANG', @HD);
-    SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) SELECT @GH, MaBT, SoLuong, '2026-09-05T17:20:00' FROM @Ds;
 
     -- PDT7 DOI HĐ16 sơ mi Oxford Trắng L sang Trắng M
     DELETE @DT; INSERT @DT VALUES (11, 1, 10);
@@ -550,12 +550,11 @@ BEGIN TRY
 
     -- HĐ17 KH10: 890.000 + 280.000 (polo giá mới) = 1.170.000 - 120.000 = 1.050.000đ, 105 điểm
     DELETE @Ds; INSERT @Ds VALUES (16, 1), (9, 1);
-    EXEC dbo.sp_BanHang @MaKH = 10, @DanhSach = @Ds, @KenhBan = 'ONLINE', @MaCode = 'THU2026',
-                        @NgayLap = '2026-09-25T20:10:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (10, '2026-09-25T19:10:00', '2026-09-25T20:10:00', 'DADATHANG', @HD);
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (10, '2026-09-25T19:10:00', '2026-09-25T19:10:00');
     SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) SELECT @GH, MaBT, SoLuong, '2026-09-25T19:10:00' FROM @Ds;
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) SELECT @GH, MaSP, SoLuong, '2026-09-25T19:10:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 10, @KenhBan = 'ONLINE', @MaCode = 'THU2026',
+                        @NgayLap = '2026-09-25T20:10:00', @MaHD = @HD OUTPUT;
 
     -- Thu ngân MaNV 7 nghỉ việc: DELETE -> TR8 chỉ chuyển TrangThai = 0, hóa đơn cũ vẫn giữ MaNV 7
     DELETE dbo.NhanVien WHERE MaNV = 7;
@@ -567,31 +566,30 @@ BEGIN TRY
     EXEC dbo.sp_DoiTraHang @MaHD = 17, @MaNV = 4, @LoaiPhieu = 'TRA', @DanhSach = @DT,
                            @LyDo = N'Màu trắng dễ bẩn, khách trả', @NgayDoiTra = '2026-10-01T15:00:00', @MaPDT = @PDT OUTPUT;
 
-    -- Giỏ GH5 của KH6: bỏ quá 7 ngày
+    -- Giỏ của KH6: bỏ quá 7 ngày
     INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai)
     VALUES (6, '2026-10-02T21:00:00', '2026-10-03T08:15:00', 'DABO');
     SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) VALUES (@GH, 39, 1, '2026-10-03T08:15:00');
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) VALUES (@GH, 39, 1, '2026-10-03T08:15:00');
 
     -- PN13 Áo len cho mùa đông
     DELETE @Nhap; INSERT @Nhap VALUES (20, 10, 180000), (21, 10, 180000), (22, 8, 180000);
     EXEC dbo.sp_NhapHang 10, 9, @Nhap, N'Áo len cổ lọ',                 '2026-10-05T09:00:00', @PN OUTPUT;   -- PN13
 
-    -- HĐ18 online KH4 (giỏ GH6): 399.000 + 599.000 = 998.000 - 12% (119.760 -> 119.000) - 20 điểm
+    -- HĐ18 online KH4: 399.000 + 599.000 = 998.000 - 12% (119.760 -> 119.000) - 20 điểm
     --      = 859.000đ, 85 điểm; chi tiêu 1.627.000 -> Thân thiết
     DELETE @Ds; INSERT @Ds VALUES (20, 1), (25, 1);
-    EXEC dbo.sp_BanHang @MaKH = 4, @DanhSach = @Ds, @MaCode = 'THU2026', @DiemSuDung = 20, @KenhBan = 'ONLINE',
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (4, '2026-10-09T23:00:00', '2026-10-09T23:00:00');
+    SET @GH = SCOPE_IDENTITY();
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem)
+    SELECT @GH, MaSP, SoLuong, '2026-10-09T23:00:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 4, @MaCode = 'THU2026', @DiemSuDung = 20, @KenhBan = 'ONLINE',
                         @PhuongThuc = 'THE', @MaGiaoDich = 'VNPAY261010-0001',
                         @NgayLap = '2026-10-10T11:20:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (4, '2026-10-09T23:00:00', '2026-10-10T11:20:00', 'DADATHANG', @HD);
-    SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem)
-    SELECT @GH, MaBT, SoLuong, '2026-10-09T23:00:00' FROM @Ds;
 
     -- Đổi giá sơ mi Oxford Xanh dương M: 459.000 -> 429.000 (1 dòng LichSuGia)
     SELECT @LS = ISNULL(MAX(MaLS), 0) FROM dbo.LichSuGia;
-    EXEC dbo.sp_CapNhatGiaBan @MaBT = 12, @GiaMoi = 429000;
+    EXEC dbo.sp_CapNhatGiaBan @MaSP = 12, @GiaMoi = 429000;
     UPDATE dbo.LichSuGia SET NgayThayDoi = '2026-10-15T07:30:00' WHERE MaLS > @LS;
 
     -- HĐ19 KH5: 890.000 + 399.000 = 1.289.000 - 120.000 = 1.169.000đ; Admin hủy hôm sau (TR7)
@@ -604,28 +602,26 @@ BEGIN TRY
     /* ---------- Tháng 11 ---------- */
     -- Vào đông: Áo len +10% (399.000 -> 439.000): 3 dòng LichSuGia
     SELECT @LS = ISNULL(MAX(MaLS), 0) FROM dbo.LichSuGia;
-    EXEC dbo.sp_CapNhatGiaBan @MaSP = 6, @PhanTram = 10;
+    EXEC dbo.sp_CapNhatGiaBan @MaSP = 20, @PhanTram = 10;    -- mẫu Áo len (MaSP 20 - 22)
     UPDATE dbo.LichSuGia SET NgayThayDoi = '2026-11-01T07:30:00' WHERE MaLS > @LS;
 
     -- HĐ20 KH2 (Thân thiết): 599.000 + 499.000 = 1.098.000 - FLASH1111 150.000 (trần)
     --      - 0,5% × 948.000 (4.740 -> 4.000) = 944.000đ, 94 điểm, thẻ
     DELETE @Ds; INSERT @Ds VALUES (26, 1), (42, 1);
-    EXEC dbo.sp_BanHang @MaKH = 2, @DanhSach = @Ds, @KenhBan = 'ONLINE', @MaCode = 'FLASH1111',
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (2, '2026-11-11T09:05:00', '2026-11-11T09:05:00');
+    SET @GH = SCOPE_IDENTITY();
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) SELECT @GH, MaSP, SoLuong, '2026-11-11T09:05:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 2, @KenhBan = 'ONLINE', @MaCode = 'FLASH1111',
                         @PhuongThuc = 'THE', @MaGiaoDich = 'VNPAY261111-0001',
                         @NgayLap = '2026-11-11T10:05:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (2, '2026-11-11T09:05:00', '2026-11-11T10:05:00', 'DADATHANG', @HD);
-    SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) SELECT @GH, MaBT, SoLuong, '2026-11-11T09:05:00' FROM @Ds;
 
     -- HĐ21 KH11: 890.000 + 439.000 = 1.329.000 - 150.000 = 1.179.000đ, 117 điểm; FLASH1111 hết lượt (2/2)
     DELETE @Ds; INSERT @Ds VALUES (18, 1), (21, 1);
-    EXEC dbo.sp_BanHang @MaKH = 11, @DanhSach = @Ds, @KenhBan = 'ONLINE', @MaCode = 'FLASH1111',
-                        @NgayLap = '2026-11-11T10:40:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (11, '2026-11-11T09:40:00', '2026-11-11T10:40:00', 'DADATHANG', @HD);
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (11, '2026-11-11T09:40:00', '2026-11-11T09:40:00');
     SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem) SELECT @GH, MaBT, SoLuong, '2026-11-11T09:40:00' FROM @Ds;
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem) SELECT @GH, MaSP, SoLuong, '2026-11-11T09:40:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 11, @KenhBan = 'ONLINE', @MaCode = 'FLASH1111',
+                        @NgayLap = '2026-11-11T10:40:00', @MaHD = @HD OUTPUT;
 
     -- PDT9 DOI HĐ20 jeans Đen 30 sang Xanh jean 30
     DELETE @DT; INSERT @DT VALUES (26, 1, 24);
@@ -640,19 +636,18 @@ BEGIN TRY
 
     -- Đổi giá túi tote da Đen: 790.000 -> 750.000 (1 dòng LichSuGia; tổng 11 dòng)
     SELECT @LS = ISNULL(MAX(MaLS), 0) FROM dbo.LichSuGia;
-    EXEC dbo.sp_CapNhatGiaBan @MaBT = 40, @GiaMoi = 750000;
+    EXEC dbo.sp_CapNhatGiaBan @MaSP = 40, @GiaMoi = 750000;
     UPDATE dbo.LichSuGia SET NgayThayDoi = '2026-11-20T07:30:00' WHERE MaLS > @LS;
 
-    -- HĐ22 online KH9 (giỏ GH7): 429.000 + 649.000 = 1.078.000 - FREESHIP30 30.000 = 1.048.000đ, 104 điểm
+    -- HĐ22 online KH9: 429.000 + 649.000 = 1.078.000 - FREESHIP30 30.000 = 1.048.000đ, 104 điểm
     DELETE @Ds; INSERT @Ds VALUES (12, 1), (33, 1);
-    EXEC dbo.sp_BanHang @MaKH = 9, @DanhSach = @Ds, @MaCode = 'FREESHIP30', @KenhBan = 'ONLINE',
+    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat) VALUES (9, '2026-11-20T21:00:00', '2026-11-20T21:00:00');
+    SET @GH = SCOPE_IDENTITY();
+    INSERT dbo.CT_GioHang (MaGH, MaSP, SoLuong, NgayThem)
+    SELECT @GH, MaSP, SoLuong, '2026-11-20T21:00:00' FROM @Ds;
+    EXEC dbo.sp_BanHang @MaGH = @GH, @MaKH = 9, @MaCode = 'FREESHIP30', @KenhBan = 'ONLINE',
                         @PhuongThuc = 'VIDIENTU', @MaGiaoDich = 'MOMO261120-0001',
                         @NgayLap = '2026-11-20T21:45:00', @MaHD = @HD OUTPUT;
-    INSERT dbo.GioHang (MaKH, NgayTao, NgayCapNhat, TrangThai, MaHD)
-    VALUES (9, '2026-11-20T21:00:00', '2026-11-20T21:45:00', 'DADATHANG', @HD);
-    SET @GH = SCOPE_IDENTITY();
-    INSERT dbo.CT_GioHang (MaGH, MaBT, SoLuong, NgayThem)
-    SELECT @GH, MaBT, SoLuong, '2026-11-20T21:00:00' FROM @Ds;
 
     -- HĐ23 KH1 (Đồng 1%): 2 × 649.000 + 750.000 + 219.000 = 2.267.000 - FREESHIP30 30.000
     --      - 1% × 2.237.000 (22.370 -> 22.000) - 200 điểm = 2.015.000đ, 201 điểm;
@@ -662,13 +657,13 @@ BEGIN TRY
                         @PhuongThuc = 'THE', @MaGiaoDich = 'POS261124-0001',
                         @NgayLap = '2026-11-24T19:00:00', @MaHD = @HD OUTPUT;
 
-    /* ---------- Giỏ đang mua (thời điểm chạy script): GH8 - GH10 ----------
+    /* ---------- Giỏ đang mua (thời điểm chạy script): 3 giỏ của KH1, KH3, KH10 ----------
        Không tạo giỏ đang mua cho KH4, KH6: mục 5.4 cho hai khách này bỏ túi
-       MaBT 40 vào giỏ rồi thanh toán; nếu đã có giỏ thì thanh toán cả món khác. */
-    EXEC dbo.sp_ThemVaoGioHang @MaKH = 1,  @MaBT = 22, @SoLuong = 1;
-    EXEC dbo.sp_ThemVaoGioHang @MaKH = 1,  @MaBT = 29, @SoLuong = 1;
-    EXEC dbo.sp_ThemVaoGioHang @MaKH = 3,  @MaBT = 1,  @SoLuong = 2;
-    EXEC dbo.sp_ThemVaoGioHang @MaKH = 10, @MaBT = 19, @SoLuong = 1;
+       MaSP 40 vào giỏ rồi thanh toán; nếu đã có giỏ thì thanh toán cả món khác. */
+    EXEC dbo.sp_ThemVaoGioHang @MaKH = 1 , @MaSP = 22, @SoLuong = 1;
+    EXEC dbo.sp_ThemVaoGioHang @MaKH = 1 , @MaSP = 29, @SoLuong = 1;
+    EXEC dbo.sp_ThemVaoGioHang @MaKH = 3 , @MaSP = 1,  @SoLuong = 2;
+    EXEC dbo.sp_ThemVaoGioHang @MaKH = 10, @MaSP = 19, @SoLuong = 1;
 
     COMMIT TRANSACTION;
     PRINT N'Đã nạp xong dữ liệu mẫu.';
@@ -695,10 +690,10 @@ INSERT @Ca (TenCa, ThucTe, MongDoi)
 SELECT CONCAT(N'Số dòng ', k.Bang), ISNULL(SUM(p.rows), 0), k.MongDoi
 FROM (VALUES (N'VaiTro', 10), (N'NhanVien', 12), (N'HangThanhVien', 10), (N'KhachHang', 12),
              (N'DanhMuc', 14), (N'ThuongHieu', 10), (N'MauSac', 12), (N'KichCo', 12),
-             (N'SanPham', 13), (N'BienThe', 42), (N'LichSuGia', 11), (N'NhaCungCap', 10),
+             (N'SanPham', 42), (N'LichSuGia', 11), (N'NhaCungCap', 10),
              (N'PhieuNhap', 13), (N'CT_PhieuNhap', 42), (N'KhuyenMai', 10),
-             (N'HoaDon', 23), (N'CT_HoaDon', 47),
-             (N'PhieuDoiTra', 10), (N'CT_DoiTra', 10), (N'GioHang', 18), (N'CT_GioHang', 32)) AS k (Bang, MongDoi)
+             (N'GioHang', 28), (N'CT_GioHang', 53), (N'HoaDon', 23),
+             (N'PhieuDoiTra', 10), (N'CT_DoiTra', 10)) AS k (Bang, MongDoi)
 LEFT JOIN sys.partitions AS p ON p.object_id = OBJECT_ID(N'dbo.' + k.Bang) AND p.index_id IN (0, 1)
 GROUP BY k.Bang, k.MongDoi;
 
@@ -710,57 +705,80 @@ INSERT @Ca (TenCa, ThucTe, MongDoi) VALUES
     (N'HĐ5 GiamGiaTV (Thân thiết 0,5%)',      (SELECT GiamGiaTV FROM dbo.HoaDon WHERE MaHD = 5), 3000),
     (N'HĐ5 ThanhTien',                        (SELECT ThanhTien FROM dbo.HoaDon WHERE MaHD = 5), 625000),
     (N'HĐ5 DiemTichDuoc',                     (SELECT DiemTichDuoc FROM dbo.HoaDon WHERE MaHD = 5), 62),
-    (N'MaBT 19 là SP005-M08-L',               (SELECT COUNT(*) FROM dbo.BienThe WHERE MaBT = 19 AND SKU = 'SP005-M08-L'), 1),
-    (N'MaBT 40 là SP012-M02-FREE',            (SELECT COUNT(*) FROM dbo.BienThe WHERE MaBT = 40 AND SKU = 'SP012-M02-FREE'), 1),
-    (N'Tồn SP010-M09-S (ca 1, ca 12)',        (SELECT SoLuongTon FROM dbo.BienThe WHERE SKU = 'SP010-M09-S'), 6),
+    (N'MaSP 19 là SP005-M08-L',               (SELECT COUNT(*) FROM dbo.SanPham WHERE MaSP = 19 AND SKU = 'SP005-M08-L'), 1),
+    (N'MaSP 40 là SP012-M02-FREE',            (SELECT COUNT(*) FROM dbo.SanPham WHERE MaSP = 40 AND SKU = 'SP012-M02-FREE'), 1),
+    (N'Số mẫu sản phẩm (TenSP, thương hiệu)', (SELECT COUNT(*) FROM (SELECT DISTINCT TenSP, MaTH FROM dbo.SanPham) AS m), 13),
+    (N'Tồn SP010-M09-S (ca 1, ca 12)',        (SELECT SoLuongTon FROM dbo.SanPham WHERE SKU = 'SP010-M09-S'), 6),
     (N'Điểm KH3 (ca 3)',                      (SELECT DiemTichLuy FROM dbo.KhachHang WHERE MaKH = 3), 63),
     (N'Có KH4 và KH6',                        (SELECT COUNT(*) FROM dbo.KhachHang WHERE MaKH IN (4, 6)), 2),
     (N'Giỏ DANGMUA của KH4, KH6 (mục 5.4)',   (SELECT COUNT(*) FROM dbo.GioHang WHERE MaKH IN (4, 6) AND TrangThai = 'DANGMUA'), 0),
     (N'HE2026 đã hết hạn (ca 2)',             (SELECT COUNT(*) FROM dbo.KhuyenMai WHERE MaCode = 'HE2026' AND NgayKetThuc < SYSDATETIME()), 1),
     (N'KM có NgayKetThuc khác 23:59:59',      (SELECT COUNT(*) FROM dbo.KhuyenMai WHERE CAST(NgayKetThuc AS TIME(0)) <> '23:59:59'), 0),
     (N'Vai trò N''Quản lý'' và N''Admin''',   (SELECT COUNT(*) FROM dbo.VaiTro WHERE TenVaiTro IN (N'Quản lý', N'Admin')), 2),
-    (N'HĐ23 có đầm MaBT 33 và túi MaBT 40',   (SELECT COUNT(*) FROM dbo.CT_HoaDon WHERE MaHD = 23 AND MaBT IN (33, 40)), 2),
+    (N'HĐ23 có đầm MaSP 33 và túi MaSP 40',   (SELECT COUNT(*) FROM dbo.HoaDon AS h JOIN dbo.CT_GioHang AS c ON c.MaGH = h.MaGH
+                                               WHERE h.MaHD = 23 AND c.MaSP IN (33, 40)), 2),
+    (N'HĐ22 có MaSP 12 SL 1 và đầm MaSP 33',  (SELECT COUNT(*) FROM dbo.HoaDon AS h JOIN dbo.CT_GioHang AS c ON c.MaGH = h.MaGH
+                                               WHERE h.MaHD = 22 AND ((c.MaSP = 12 AND c.SoLuong = 1) OR c.MaSP = 33)), 2),
     (N'Hóa đơn đã hủy (HĐ14, HĐ19)',          (SELECT COUNT(*) FROM dbo.HoaDon WHERE TrangThai = 'DAHUY' AND MaHD IN (14, 19)), 2),
     (N'NV7 nghỉ việc vẫn còn, TrangThai = 0', (SELECT CAST(TrangThai AS INT) FROM dbo.NhanVien WHERE MaNV = 7), 0);
 
-/* ---------- 4.3 Hóa đơn và thanh toán ---------- */
+/* ---------- 4.3 Hóa đơn, giỏ hàng và thanh toán ---------- */
 INSERT @Ca (TenCa, ThucTe, MongDoi) VALUES
     (N'Hóa đơn tại quầy',                     (SELECT COUNT(*) FROM dbo.HoaDon WHERE KenhBan = 'TAIQUAY'), 10),
     (N'Hóa đơn online',                       (SELECT COUNT(*) FROM dbo.HoaDon WHERE KenhBan = 'ONLINE'), 13),
+    (N'Hóa đơn khách lẻ (giỏ không có khách)',(SELECT COUNT(*) FROM dbo.HoaDon AS h JOIN dbo.GioHang AS g ON g.MaGH = h.MaGH
+                                               WHERE g.MaKH IS NULL), 3),
     (N'Hóa đơn 0đ',                           (SELECT COUNT(*) FROM dbo.HoaDon WHERE ThanhTien = 0), 0),
     (N'HĐ sai quy ước mã giao dịch (tiền mặt không có, còn lại phải có)',
                                               (SELECT COUNT(*) FROM dbo.HoaDon
                                                WHERE (PhuongThuc = 'TIENMAT' AND MaGiaoDich IS NOT NULL)
                                                   OR (PhuongThuc <> 'TIENMAT' AND MaGiaoDich IS NULL)), 0),
-    (N'Phiếu đổi trả có hóa đơn gốc đã đặt qua giỏ DADATHANG',
+    (N'Giỏ có hóa đơn <> giỏ DADATHANG',      (SELECT COUNT(*) FROM dbo.GioHang AS g
+                                               WHERE IIF(g.TrangThai = 'DADATHANG', 1, 0)
+                                                  <> IIF(EXISTS (SELECT 1 FROM dbo.HoaDon AS h WHERE h.MaGH = g.MaGH), 1, 0)), 0),
+    (N'Giỏ tại quầy DANGLAP còn sót',         (SELECT COUNT(*) FROM dbo.GioHang WHERE TrangThai = 'DANGLAP'), 0),
+    (N'Dòng giỏ đã chốt thiếu DonGia',        (SELECT COUNT(*) FROM dbo.CT_GioHang AS c JOIN dbo.HoaDon AS h ON h.MaGH = c.MaGH
+                                               WHERE c.DonGia IS NULL), 0),
+    (N'Dòng giỏ chưa chốt mà có DonGia',      (SELECT COUNT(*) FROM dbo.CT_GioHang AS c
+                                               WHERE c.DonGia IS NOT NULL
+                                                 AND NOT EXISTS (SELECT 1 FROM dbo.HoaDon AS h WHERE h.MaGH = c.MaGH)), 0),
+    (N'TongTienHang lệch SUM dòng giỏ',       (SELECT COUNT(*) FROM dbo.HoaDon AS h
+                                               WHERE h.TongTienHang <> (SELECT SUM(c.ThanhTien) FROM dbo.CT_GioHang AS c WHERE c.MaGH = h.MaGH)), 0),
+    (N'Phiếu đổi trả gắn với giỏ đã thành hóa đơn',
                                               (SELECT COUNT(*) FROM dbo.PhieuDoiTra AS p
-                                               JOIN dbo.GioHang AS g ON g.MaGH = p.MaGH AND g.TrangThai = 'DADATHANG'), 10),
-    (N'Đơn online không có giỏ DADATHANG',    (SELECT COUNT(*) FROM dbo.HoaDon AS h
-                                               WHERE h.KenhBan = 'ONLINE'
-                                                 AND NOT EXISTS (SELECT 1 FROM dbo.GioHang AS g WHERE g.MaHD = h.MaHD AND g.TrangThai = 'DADATHANG')), 0),
-    (N'Dòng giỏ DADATHANG lệch CT_HoaDon',    (SELECT COUNT(*)
-                                               FROM (SELECT g.MaHD, c.MaBT, c.SoLuong FROM dbo.GioHang AS g
-                                                     JOIN dbo.CT_GioHang AS c ON c.MaGH = g.MaGH WHERE g.TrangThai = 'DADATHANG') AS gh
-                                               FULL JOIN (SELECT ct.MaHD, ct.MaBT, ct.SoLuong FROM dbo.CT_HoaDon AS ct
-                                                          JOIN dbo.HoaDon AS h ON h.MaHD = ct.MaHD WHERE h.KenhBan = 'ONLINE') AS hd
-                                                      ON hd.MaHD = gh.MaHD AND hd.MaBT = gh.MaBT AND hd.SoLuong = gh.SoLuong
-                                               WHERE gh.MaHD IS NULL OR hd.MaHD IS NULL), 0);
+                                               JOIN dbo.HoaDon AS h ON h.MaGH = p.MaGH), 10);
 
 /* ---------- 4.4 Dữ liệu dẫn xuất khớp chứng từ (mục 2.4) ---------- */
--- SKU đúng quy ước SP{MaSP}-M{MaMau}-{size}
+-- SKU đúng quy ước SP{số mẫu}-M{MaMau}-{size}: đuôi khớp màu/size, mỗi mẫu đúng một tiền tố, mẫu khác nhau khác tiền tố
 INSERT @Ca (TenCa, ThucTe, MongDoi)
 SELECT N'SKU sai quy ước', COUNT(*), 0
-FROM dbo.BienThe AS bt
-JOIN dbo.KichCo AS kc ON kc.MaKichCo = bt.MaKichCo
-WHERE bt.SKU <> CONCAT('SP', FORMAT(bt.MaSP, '000'), '-M', FORMAT(bt.MaMau, '00'), '-', kc.TenKichCo);
+FROM dbo.SanPham AS sp
+JOIN dbo.KichCo AS kc ON kc.MaKichCo = sp.MaKichCo
+CROSS APPLY (SELECT CONCAT('-M', FORMAT(sp.MaMau, '00'), '-', kc.TenKichCo) AS Duoi,
+                    LEFT(sp.SKU, CHARINDEX('-', sp.SKU + '-') - 1)       AS TienTo) AS x
+WHERE RIGHT(sp.SKU, LEN(x.Duoi)) <> x.Duoi
+   OR EXISTS (SELECT 1 FROM dbo.SanPham AS k
+              WHERE IIF(k.TenSP = sp.TenSP AND k.MaTH = sp.MaTH, 1, 0) <> IIF(k.SKU LIKE x.TienTo + '-%', 1, 0));
 
--- Điểm, chi tiêu, hạng của khách = tính lại từ hóa đơn HOANTHANH và phiếu TRA
+-- Phụ thuộc bắc cầu TenSP -> MaDM, ChatLieu, DoiTuong, MoTa (mục 2.4): mọi màu/size của một mẫu phải giống nhau
+INSERT @Ca (TenCa, ThucTe, MongDoi)
+SELECT N'Mẫu có màu/size lệch thông tin chung', COUNT(*), 0
+FROM (SELECT TenSP, MaTH
+      FROM dbo.SanPham
+      GROUP BY TenSP, MaTH
+      HAVING COUNT(DISTINCT MaDM) > 1
+          OR COUNT(DISTINCT ISNULL(ChatLieu, N'')) > 1
+          OR COUNT(DISTINCT ISNULL(DoiTuong, N'')) > 1
+          OR COUNT(DISTINCT ISNULL(MoTa, N'')) > 1) AS m;
+
+-- Điểm, chi tiêu, hạng của khách = tính lại từ hóa đơn HOANTHANH và phiếu TRA (khách lấy qua giỏ)
 INSERT @Ca (TenCa, ThucTe, MongDoi)
 SELECT N'Khách lệch điểm / chi tiêu / hạng', COUNT(*), 0
 FROM dbo.KhachHang AS kh
-CROSS APPLY (SELECT ISNULL(SUM(ThanhTien), 0)                 AS ChiTieu,
-                    ISNULL(SUM(DiemTichDuoc - DiemSuDung), 0)  AS Diem
-             FROM dbo.HoaDon WHERE MaKH = kh.MaKH AND TrangThai = 'HOANTHANH') AS b
+CROSS APPLY (SELECT ISNULL(SUM(h.ThanhTien), 0)                   AS ChiTieu,
+                    ISNULL(SUM(h.DiemTichDuoc - h.DiemSuDung), 0)  AS Diem
+             FROM dbo.HoaDon AS h JOIN dbo.GioHang AS g ON g.MaGH = h.MaGH
+             WHERE g.MaKH = kh.MaKH AND h.TrangThai = 'HOANTHANH') AS b
 CROSS APPLY (SELECT ISNULL(SUM(p.TongTienHoan), 0)             AS Hoan,
                     ISNULL(SUM(CAST(FLOOR(p.TongTienHoan / 10000) AS INT)), 0) AS DiemTru
              FROM dbo.PhieuDoiTra AS p JOIN dbo.GioHang AS g ON g.MaGH = p.MaGH
@@ -779,15 +797,15 @@ WHERE km.SoLuotDaDung <> (SELECT COUNT(*) FROM dbo.HoaDon AS h WHERE h.MaKM = km
 
 -- Tồn kho = nhập - bán + hàng trả về - hàng đổi ra (chi tiết ở truy vấn cuối file)
 INSERT @Ca (TenCa, ThucTe, MongDoi)
-SELECT N'Biến thể lệch tồn kho', COUNT(*), 0
-FROM dbo.BienThe AS bt
-WHERE bt.SoLuongTon <>
-        ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_PhieuNhap WHERE MaBT = bt.MaBT), 0)
-      - ISNULL((SELECT SUM(ct.SoLuong) FROM dbo.CT_HoaDon AS ct
-                JOIN dbo.HoaDon AS hd ON hd.MaHD = ct.MaHD
-                WHERE hd.TrangThai = 'HOANTHANH' AND ct.MaBT = bt.MaBT), 0)
-      + ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_DoiTra WHERE MaBT = bt.MaBT), 0)
-      - ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_DoiTra WHERE MaBTDoi = bt.MaBT), 0);
+SELECT N'Sản phẩm lệch tồn kho', COUNT(*), 0
+FROM dbo.SanPham AS sp
+WHERE sp.SoLuongTon <>
+        ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_PhieuNhap WHERE MaSP = sp.MaSP), 0)
+      - ISNULL((SELECT SUM(ct.SoLuong) FROM dbo.CT_GioHang AS ct
+                JOIN dbo.HoaDon AS hd ON hd.MaGH = ct.MaGH
+                WHERE hd.TrangThai = 'HOANTHANH' AND ct.MaSP = sp.MaSP), 0)
+      + ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_DoiTra WHERE MaSP = sp.MaSP), 0)
+      - ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_DoiTra WHERE MaSPDoi = sp.MaSP), 0);
 
 SELECT TenCa, ThucTe, MongDoi,
        IIF(ISNULL(ThucTe, -1) = ISNULL(MongDoi, -1), N'Đạt', N'SAI') AS KetQua
@@ -801,13 +819,14 @@ GO
 /* =====================================================================
    5. TỔNG QUAN SAU KHI NẠP
    ===================================================================== */
--- Hóa đơn
-SELECT hd.MaHD, hd.NgayLap, hd.KenhBan, hd.TrangThai,
+-- Hóa đơn (khách lấy qua giỏ)
+SELECT hd.MaHD, hd.NgayLap, hd.KenhBan, hd.TrangThai, hd.MaGH,
        ISNULL(kh.HoTen, N'Khách lẻ') AS KhachHang, km.MaCode,
        hd.TongTienHang, hd.GiamGiaKM, hd.GiamGiaTV, hd.DiemSuDung, hd.ThanhTien, hd.DiemTichDuoc,
        hd.PhuongThuc, hd.MaGiaoDich
 FROM dbo.HoaDon AS hd
-LEFT JOIN dbo.KhachHang AS kh ON kh.MaKH = hd.MaKH
+JOIN dbo.GioHang        AS gh ON gh.MaGH = hd.MaGH
+LEFT JOIN dbo.KhachHang AS kh ON kh.MaKH = gh.MaKH
 LEFT JOIN dbo.KhuyenMai AS km ON km.MaKM = hd.MaKM
 ORDER BY hd.MaHD;
 
@@ -817,29 +836,29 @@ FROM dbo.vw_KhachHangThanhVien
 ORDER BY MaKH;
 
 -- Tình trạng tồn kho
-SELECT TinhTrang, COUNT(*) AS SoBienThe
+SELECT TinhTrang, COUNT(*) AS SoSanPham
 FROM dbo.vw_TonKho
 GROUP BY TinhTrang;
 GO
 
 /* =====================================================================
    6. ĐỐI CHIẾU TỒN KHO (mục 2.4): tồn = nhập - bán + hàng trả về - hàng đổi ra
-   Bán chỉ tính hóa đơn HOANTHANH (hóa đơn hủy đã được TR7 hoàn tồn).
+   Bán = dòng giỏ của hóa đơn HOANTHANH (hóa đơn hủy đã được TR7 hoàn tồn).
    Kết quả mong đợi: 0 dòng.
    ===================================================================== */
-SELECT bt.MaBT, bt.SKU, bt.SoLuongTon,
+SELECT sp.MaSP, sp.SKU, sp.SoLuongTon,
        x.Nhap, x.Ban, x.TraVe, x.DoiRa,
        x.Nhap - x.Ban + x.TraVe - x.DoiRa                 AS TonTinhLai,
-       bt.SoLuongTon - (x.Nhap - x.Ban + x.TraVe - x.DoiRa) AS Lech
-FROM dbo.BienThe AS bt
-CROSS APPLY (SELECT ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_PhieuNhap WHERE MaBT = bt.MaBT), 0) AS Nhap,
-                    ISNULL((SELECT SUM(ct.SoLuong) FROM dbo.CT_HoaDon AS ct
-                            JOIN dbo.HoaDon AS hd ON hd.MaHD = ct.MaHD
-                            WHERE hd.TrangThai = 'HOANTHANH' AND ct.MaBT = bt.MaBT), 0) AS Ban,
-                    ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_DoiTra WHERE MaBT = bt.MaBT), 0)    AS TraVe,
-                    ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_DoiTra WHERE MaBTDoi = bt.MaBT), 0) AS DoiRa) AS x
-WHERE bt.SoLuongTon <> x.Nhap - x.Ban + x.TraVe - x.DoiRa
-ORDER BY bt.MaBT;
+       sp.SoLuongTon - (x.Nhap - x.Ban + x.TraVe - x.DoiRa) AS Lech
+FROM dbo.SanPham AS sp
+CROSS APPLY (SELECT ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_PhieuNhap WHERE MaSP = sp.MaSP), 0) AS Nhap,
+                    ISNULL((SELECT SUM(ct.SoLuong) FROM dbo.CT_GioHang AS ct
+                            JOIN dbo.HoaDon AS hd ON hd.MaGH = ct.MaGH
+                            WHERE hd.TrangThai = 'HOANTHANH' AND ct.MaSP = sp.MaSP), 0) AS Ban,
+                    ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_DoiTra WHERE MaSP = sp.MaSP), 0)    AS TraVe,
+                    ISNULL((SELECT SUM(SoLuong) FROM dbo.CT_DoiTra WHERE MaSPDoi = sp.MaSP), 0) AS DoiRa) AS x
+WHERE sp.SoLuongTon <> x.Nhap - x.Ban + x.TraVe - x.DoiRa
+ORDER BY sp.MaSP;
 GO
 
 SET NOEXEC OFF;   -- trả lại bình thường cho phiên nếu phần nạp bị chặn

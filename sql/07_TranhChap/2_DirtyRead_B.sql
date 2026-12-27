@@ -31,11 +31,11 @@ ELSE              SET TRANSACTION ISOLATION LEVEL SNAPSHOT;   -- cần ALLOW_SNA
 INSERT @Log (SuKien, GiaTri) VALUES ('CACH', @Cach);
 
 SET @Msg = CONCAT(N'B: ', CASE @Cach WHEN 1 THEN N'READ UNCOMMITTED' WHEN 2 THEN N'READ COMMITTED' ELSE N'SNAPSHOT' END,
-                  N', đọc tồn MaBT 19...');
+                  N', đọc tồn MaSP 19...');
 RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
 
 SET @t0 = SYSDATETIME();
-SELECT @Ton = SoLuongTon FROM dbo.BienThe WHERE MaBT = 19;
+SELECT @Ton = SoLuongTon FROM dbo.SanPham WHERE MaSP = 19;
 SET @ms = DATEDIFF(MILLISECOND, @t0, SYSDATETIME());
 
 SET @Msg = CONCAT(N'B: đọc được tồn = ', @Ton, N' sau ', @ms, N' ms',

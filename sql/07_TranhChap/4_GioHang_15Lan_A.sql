@@ -3,7 +3,7 @@
    Chạy file này trước, trong vòng 10 giây chạy 4_GioHang_15Lan_B.sql.
    Không có WAITFOR giữ khóa: hai phiên hẹn giờ và cùng gọi sp_ThanhToanGioHang
    tại một mốc thời gian chung (mốc vòng i = mốc 0 + 3 giây × (i - 1)).
-   Trước mỗi mốc 1,5 giây, A dựng lại tình huống: tồn MaBT 40 = 1, giỏ của
+   Trước mỗi mốc 1,5 giây, A dựng lại tình huống: tồn MaSP 40 = 1, giỏ của
    KH4 và KH6 đều có 1 túi. Phiên nào lấy được khóa trước thì thắng.
    Mong đợi: vòng nào cũng đúng 1 người thành công, 1 người nhận 50012,
    tồn sau mỗi vòng = 0, không lần nào bán ra 2 cái.
@@ -50,11 +50,11 @@ BEGIN
     END
 
     IF @i > 1   -- tồn sau vòng trước, đọc trước khi dựng lại
-        INSERT @Log (SuKien, Vong, GiaTri) SELECT 'TON', @i - 1, SoLuongTon FROM dbo.BienThe WHERE MaBT = 40;
+        INSERT @Log (SuKien, Vong, GiaTri) SELECT 'TON', @i - 1, SoLuongTon FROM dbo.SanPham WHERE MaSP = 40;
 
-    UPDATE dbo.BienThe SET SoLuongTon = 1 WHERE MaBT = 40;
-    EXEC dbo.sp_ThemVaoGioHang @MaKH = 4, @MaBT = 40, @SoLuong = 1;   -- giỏ đã đặt hàng ở vòng trước thì tạo giỏ mới
-    EXEC dbo.sp_ThemVaoGioHang @MaKH = 6, @MaBT = 40, @SoLuong = 1;
+    UPDATE dbo.SanPham SET SoLuongTon = 1 WHERE MaSP = 40;
+    EXEC dbo.sp_ThemVaoGioHang @MaKH = 4, @MaSP = 40, @SoLuong = 1;   -- giỏ đã đặt hàng ở vòng trước thì tạo giỏ mới
+    EXEC dbo.sp_ThemVaoGioHang @MaKH = 6, @MaSP = 40, @SoLuong = 1;
 
     /* ---- Chờ tới mốc rồi thanh toán ---- */
     SET @ms = DATEDIFF(MILLISECOND, SYSDATETIME(), @Moc);
@@ -80,7 +80,7 @@ BEGIN
 END
 
 WAITFOR DELAY '00:00:01';   -- để B xong vòng cuối
-INSERT @Log (SuKien, Vong, GiaTri) SELECT 'TON', @SoVong, SoLuongTon FROM dbo.BienThe WHERE MaBT = 40;
+INSERT @Log (SuKien, Vong, GiaTri) SELECT 'TON', @SoVong, SoLuongTon FROM dbo.SanPham WHERE MaSP = 40;
 
 INSERT ##TC_NhatKy (KichBan, Phien, SuKien, Vong, GiaTri, MoTa, LuuLuc)
 SELECT @KB, 'A', SuKien, Vong, GiaTri, MoTa, LuuLuc FROM @Log ORDER BY STT;
