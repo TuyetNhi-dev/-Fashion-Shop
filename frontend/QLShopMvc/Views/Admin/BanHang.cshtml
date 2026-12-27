@@ -17,7 +17,7 @@
     @foreach (var r in Model)
     {
       <tr><td>@r["SKU"]</td><td>@r["TenSP"]</td><td>@r["TenMau"]</td><td>@r["TenKichCo"]</td><td class="so">@(((decimal)r["GiaBan"]!).ToString("N0"))</td><td class="so">@r["SoLuongTon"]</td>
-        <td><input class="qt-in" type="number" min="0" name="sl_@r["MaBT"]" /></td></tr>
+        <td><input class="qt-in" type="number" min="0" name="sl_@r["MaSP"]" /></td></tr>
     }
     </tbody></table></div>
   </div>

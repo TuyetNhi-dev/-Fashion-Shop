@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
    File 23: kiểm thử tổng hợp sau khi chạy đủ 01..22
    Chạy lại được nhiều lần. Không phụ thuộc số liệu mẫu cụ thể: mọi ca tự
@@ -6,8 +6,8 @@
    và sau khi đã mua hàng thật trên web.
 
    Năm phần (bảng kết quả cuối file: Phần | Ca | Mong đợi | Thực tế | Đạt/SAI)
-     A. Cấu trúc   : đủ 38 bảng, 7 view, 8 hàm, 20 procedure, 17 trigger, 3 kiểu
-                     bảng, 17 index, 5 role, 5 user; trigger không bị tắt; khóa
+     A. Cấu trúc   : đủ 36 bảng, 7 view, 8 hàm, 20 procedure, 18 trigger, 3 kiểu
+                     bảng, 16 index, 5 role, 5 user; trigger không bị tắt; khóa
                      ngoại/CHECK không bị tắt hay "không tin cậy"; mọi module biên
                      dịch lại được (sp_refreshsqlmodule trong transaction rồi ROLLBACK).
      B. Toàn vẹn   : chỉ đọc. Tồn kho khớp chứng từ, tổng tiền hóa đơn/phiếu nhập/
@@ -100,12 +100,12 @@ WITH Ds AS (
                ELSE OBJECT_ID(N'dbo.' + v.Ten)
            END AS Id
     FROM (VALUES
-        -- 38 bảng: 21 (file 01) + 4 (12) + 3 (13) + 2 (14) + 1 (15) + 3 (16) + 1 (17) + 1 (19) + 2 (22)
+        -- 36 bảng: 19 (file 01) + 4 (12) + 3 (13) + 2 (14) + 1 (15) + 3 (16) + 1 (17) + 1 (19) + 2 (22)
         (N'bảng', N'VaiTro'), (N'bảng', N'NhanVien'), (N'bảng', N'HangThanhVien'), (N'bảng', N'KhachHang'),
         (N'bảng', N'DanhMuc'), (N'bảng', N'ThuongHieu'), (N'bảng', N'MauSac'), (N'bảng', N'KichCo'),
-        (N'bảng', N'SanPham'), (N'bảng', N'BienThe'), (N'bảng', N'LichSuGia'), (N'bảng', N'NhaCungCap'),
+        (N'bảng', N'SanPham'), (N'bảng', N'LichSuGia'), (N'bảng', N'NhaCungCap'),
         (N'bảng', N'PhieuNhap'), (N'bảng', N'CT_PhieuNhap'), (N'bảng', N'KhuyenMai'), (N'bảng', N'HoaDon'),
-        (N'bảng', N'CT_HoaDon'), (N'bảng', N'GioHang'), (N'bảng', N'CT_GioHang'),
+        (N'bảng', N'GioHang'), (N'bảng', N'CT_GioHang'),
         (N'bảng', N'PhieuDoiTra'), (N'bảng', N'CT_DoiTra'),
         (N'bảng', N'Sale'), (N'bảng', N'CT_Sale'), (N'bảng', N'Coupon'), (N'bảng', N'HinhAnh'),
         (N'bảng', N'DonViVanChuyen'), (N'bảng', N'GiaoHang'), (N'bảng', N'LichSuGiaoHang'),
@@ -129,21 +129,22 @@ WITH Ds AS (
         (N'procedure', N'sp_Web_TimKhachHang'), (N'procedure', N'sp_Web_XemGioHang'), (N'procedure', N'sp_Web_DonHangCuaToi'),
         (N'procedure', N'sp_Web_ChiTietDonHang'), (N'procedure', N'sp_Web_DangKy'), (N'procedure', N'sp_Web_LayMatKhau'),
         (N'procedure', N'sp_Web_GoiYMuaCung'), (N'procedure', N'sp_AI_DuBaoNhapHang'), (N'procedure', N'sp_AI_HuanLuyenGoiY'),
-        -- 17 trigger: 8 (file 04) + 3 (12) + 1 (13) + 2 (14) + 2 (15) + 1 (16)
-        (N'trigger', N'trg_CTHoaDon_TonKho'), (N'trigger', N'trg_CTPhieuNhap_TonKho'), (N'trigger', N'trg_BienThe_LichSuGia'),
+        -- 18 trigger: 10 (file 04) + 2 (12) + 1 (13) + 2 (14) + 2 (15) + 1 (16)
+        (N'trigger', N'trg_HoaDon_ChotGio'), (N'trigger', N'trg_CTPhieuNhap_TonKho'), (N'trigger', N'trg_SanPham_LichSuGia'),
         (N'trigger', N'trg_KhachHang_XetHang'), (N'trigger', N'trg_CTDoiTra_XuLy'), (N'trigger', N'trg_CTDoiTra_KhongSuaXoa'),
         (N'trigger', N'trg_HoaDon_Huy'), (N'trigger', N'trg_NhanVien_XoaMem'),
-        (N'trigger', N'trg_CTSale_KiemTra'), (N'trigger', N'trg_Coupon_KiemTra'), (N'trigger', N'trg_HinhAnh_KiemTra'),
+        (N'trigger', N'trg_CTGioHang_KhoaGio'), (N'trigger', N'trg_GioHang_TrangThai'),
+        (N'trigger', N'trg_CTSale_KiemTra'), (N'trigger', N'trg_Coupon_KiemTra'),
         (N'trigger', N'trg_GiaoHang_TrangThai'), (N'trigger', N'trg_PhieuKiemKe_Chot'), (N'trigger', N'trg_CTKiemKe_KhoaPhieu'),
         (N'trigger', N'trg_ThanhToanNCC_KiemTra'), (N'trigger', N'trg_PhieuNhap_CongNo'), (N'trigger', N'trg_PhieuThuChi_KiemTra'),
         -- 3 kiểu bảng (file 03)
         (N'kiểu bảng', N'KieuDanhSachHang'), (N'kiểu bảng', N'KieuDanhSachNhap'), (N'kiểu bảng', N'KieuDanhSachDoiTra'),
-        -- 17 index: 8 IX_ (file 08) + 9 filtered unique
-        (N'index', N'IX_HoaDon_MaKH_NgayLap'), (N'index', N'IX_HoaDon_NgayLap'), (N'index', N'IX_CTHoaDon_MaBT'),
-        (N'index', N'IX_BienThe_MaSP'), (N'index', N'IX_SanPham_MaDM'), (N'index', N'IX_CTPhieuNhap_MaBT'),
-        (N'index', N'IX_PhieuDoiTra_MaGH'), (N'index', N'IX_LichSuGia_MaBT_NgayThayDoi'),
+        -- 16 index: 8 IX_ (file 08) + 8 filtered unique
+        (N'index', N'IX_GioHang_MaKH'), (N'index', N'IX_HoaDon_MaGH_Phu'), (N'index', N'IX_HoaDon_NgayLap'),
+        (N'index', N'IX_CTGioHang_MaSP'), (N'index', N'IX_SanPham_MaDM'), (N'index', N'IX_CTPhieuNhap_MaSP'),
+        (N'index', N'IX_PhieuDoiTra_MaGH'), (N'index', N'IX_LichSuGia_MaSP_NgayThayDoi'),
         (N'index', N'UQ_NhanVien_Email'), (N'index', N'UQ_HoaDon_MaGiaoDich'), (N'index', N'UQ_GioHang_MaKH_DangMua'),
-        (N'index', N'UQ_GioHang_MaHD'), (N'index', N'UQ_Coupon_MaHD'), (N'index', N'UQ_HinhAnh_MaSP_AnhChinh'),
+        (N'index', N'UQ_Coupon_MaHD'), (N'index', N'UQ_HinhAnh_MaSP_AnhChinh'),
         (N'index', N'UQ_GiaoHang_DVVC_MaVanDon'), (N'index', N'UQ_ThanhToanNCC_MaGiaoDich'), (N'index', N'UQ_QuyTien_LoaiQuy_QuyChinh'),
         -- 5 role, 5 user (file 09)
         (N'role', N'r_Admin'), (N'role', N'r_QuanLy'), (N'role', N'r_ThuNgan'), (N'role', N'r_ThuKho'), (N'role', N'r_WebApp'),
@@ -227,36 +228,38 @@ GO
 
 -- B1. Tồn = nhập - bán (HĐ HOANTHANH) + hàng trả về - hàng đổi ra + chênh lệch kiểm kê đã chốt (file 14)
 WITH BienDong AS (
-    SELECT MaBT, SoLuong AS SL FROM dbo.CT_PhieuNhap
+    SELECT MaSP, SoLuong AS SL FROM dbo.CT_PhieuNhap
     UNION ALL
-    SELECT ct.MaBT, -ct.SoLuong FROM dbo.CT_HoaDon AS ct JOIN dbo.HoaDon AS hd ON hd.MaHD = ct.MaHD
+    SELECT ct.MaSP, -ct.SoLuong FROM dbo.CT_GioHang AS ct JOIN dbo.HoaDon AS hd ON hd.MaGH = ct.MaGH
     WHERE hd.TrangThai = 'HOANTHANH'
     UNION ALL
-    SELECT MaBT, SoLuong FROM dbo.CT_DoiTra
+    SELECT MaSP, SoLuong FROM dbo.CT_DoiTra
     UNION ALL
-    SELECT MaBTDoi, -SoLuong FROM dbo.CT_DoiTra WHERE MaBTDoi IS NOT NULL
+    SELECT MaSPDoi, -SoLuong FROM dbo.CT_DoiTra WHERE MaSPDoi IS NOT NULL
     UNION ALL
-    SELECT ck.MaBT, ck.ChenhLech FROM dbo.CT_KiemKe AS ck JOIN dbo.PhieuKiemKe AS p ON p.MaPKK = ck.MaPKK
+    SELECT ck.MaSP, ck.ChenhLech FROM dbo.CT_KiemKe AS ck JOIN dbo.PhieuKiemKe AS p ON p.MaPKK = ck.MaPKK
     WHERE p.TrangThai = 'DACHOT'
 )
 INSERT #Lech (Ma, ChiTiet)
-SELECT 'B1', CONCAT(N'MaBT ', bt.MaBT, N': tồn ', bt.SoLuongTon, N', theo chứng từ ', ISNULL(x.Ton, 0))
-FROM dbo.BienThe AS bt
-LEFT JOIN (SELECT MaBT, SUM(SL) AS Ton FROM BienDong GROUP BY MaBT) AS x ON x.MaBT = bt.MaBT
-WHERE bt.SoLuongTon <> ISNULL(x.Ton, 0);
+SELECT 'B1', CONCAT(N'MaSP ', sp.MaSP, N': tồn ', sp.SoLuongTon, N', theo chứng từ ', ISNULL(x.Ton, 0))
+FROM dbo.SanPham AS sp
+LEFT JOIN (SELECT MaSP, SUM(SL) AS Ton FROM BienDong GROUP BY MaSP) AS x ON x.MaSP = sp.MaSP
+WHERE sp.SoLuongTon <> ISNULL(x.Ton, 0);
 
--- B2. HoaDon.TongTienHang = SUM(CT_HoaDon.ThanhTien) (TR1)
+-- B2. HoaDon.TongTienHang = SUM(CT_GioHang.ThanhTien) của giỏ sinh ra hóa đơn (TR1)
 INSERT #Lech (Ma, ChiTiet)
 SELECT 'B2', CONCAT(N'HĐ ', hd.MaHD, N': ', hd.TongTienHang, N' ≠ ', ISNULL(s.Tong, 0))
 FROM dbo.HoaDon AS hd
-LEFT JOIN (SELECT MaHD, SUM(ThanhTien) AS Tong FROM dbo.CT_HoaDon GROUP BY MaHD) AS s ON s.MaHD = hd.MaHD
-WHERE hd.TongTienHang <> ISNULL(s.Tong, 0);
+LEFT JOIN (SELECT MaGH, SUM(ThanhTien) AS Tong FROM dbo.CT_GioHang GROUP BY MaGH) AS s ON s.MaGH = hd.MaGH
+WHERE ISNULL(hd.TongTienHang, -1) <> ISNULL(s.Tong, 0);
 
--- B3. Hóa đơn nào cũng có chi tiết
+-- B3. Hóa đơn nào cũng có dòng hàng, và dòng nào cũng đã chốt đơn giá
 INSERT #Lech (Ma, ChiTiet)
-SELECT 'B3', CONCAT(N'HĐ ', hd.MaHD)
+SELECT 'B3', CONCAT(N'HĐ ', hd.MaHD, IIF(EXISTS (SELECT 1 FROM dbo.CT_GioHang AS ct WHERE ct.MaGH = hd.MaGH),
+                                        N': có dòng chưa chốt DonGia', N': giỏ trống'))
 FROM dbo.HoaDon AS hd
-WHERE NOT EXISTS (SELECT 1 FROM dbo.CT_HoaDon AS ct WHERE ct.MaHD = hd.MaHD);
+WHERE NOT EXISTS (SELECT 1 FROM dbo.CT_GioHang AS ct WHERE ct.MaGH = hd.MaGH)
+   OR EXISTS (SELECT 1 FROM dbo.CT_GioHang AS ct WHERE ct.MaGH = hd.MaGH AND ct.DonGia IS NULL);
 
 -- B4. PhieuNhap.TongTien = SUM(SoLuong × DonGiaNhap) (TR2)
 INSERT #Lech (Ma, ChiTiet)
@@ -287,16 +290,16 @@ INSERT #Lech (Ma, ChiTiet)
 SELECT 'B7', CONCAT(N'PDT ', p.MaPDT, N': giỏ ', p.MaGH, N' ', g.TrangThai)
 FROM dbo.PhieuDoiTra AS p
 JOIN dbo.GioHang AS g ON g.MaGH = p.MaGH
-WHERE g.TrangThai <> 'DADATHANG' OR g.MaHD IS NULL;
+WHERE g.TrangThai <> 'DADATHANG' OR NOT EXISTS (SELECT 1 FROM dbo.HoaDon AS hd WHERE hd.MaGH = p.MaGH);
 
--- B8. Giao hàng chỉ gắn với HĐ ONLINE (TR12)
+-- B8. Giao hàng chỉ gắn với HĐ ONLINE (TR13)
 INSERT #Lech (Ma, ChiTiet)
 SELECT 'B8', CONCAT(N'HĐ ', gh.MaHD, N' kênh ', hd.KenhBan)
 FROM dbo.GiaoHang AS gh
 JOIN dbo.HoaDon AS hd ON hd.MaHD = gh.MaHD
 WHERE hd.KenhBan <> 'ONLINE';
 
--- B9. Trạng thái giao hàng = trạng thái mới nhất trong LichSuGiaoHang (TR12 ghi lịch sử)
+-- B9. Trạng thái giao hàng = trạng thái mới nhất trong LichSuGiaoHang (TR13 ghi lịch sử)
 INSERT #Lech (Ma, ChiTiet)
 SELECT 'B9', CONCAT(N'HĐ ', gh.MaHD, N': ', gh.TrangThai, N', lịch sử ', ISNULL(ls.TrangThaiMoi, N'(trống)'))
 FROM dbo.GiaoHang AS gh
@@ -304,27 +307,30 @@ OUTER APPLY (SELECT TOP (1) l.TrangThaiMoi FROM dbo.LichSuGiaoHang AS l
              WHERE l.MaHD = gh.MaHD ORDER BY l.MaLSGH DESC) AS ls
 WHERE ls.TrangThaiMoi IS NULL OR ls.TrangThaiMoi <> gh.TrangThai;
 
--- B10. Giỏ đã đặt hàng gắn với HĐ của chính khách đó
+-- B10. Giỏ có hóa đơn <=> giỏ DADATHANG; không còn giỏ DANGLAP (chỉ sống trong sp_BanHang) (TR1, TR10)
 INSERT #Lech (Ma, ChiTiet)
-SELECT 'B10', CONCAT(N'Giỏ ', g.MaGH, N' của KH ', g.MaKH, N' -> HĐ ', g.MaHD, N' của KH ', ISNULL(CAST(hd.MaKH AS VARCHAR(12)), N'lẻ'))
+SELECT 'B10', CONCAT(N'Giỏ ', g.MaGH, N' ', g.TrangThai, IIF(hd.MaHD IS NULL, N', không có hóa đơn', CONCAT(N', HĐ ', hd.MaHD)))
 FROM dbo.GioHang AS g
-JOIN dbo.HoaDon AS hd ON hd.MaHD = g.MaHD
-WHERE ISNULL(hd.MaKH, -1) <> g.MaKH;
+LEFT JOIN dbo.HoaDon AS hd ON hd.MaGH = g.MaGH
+WHERE g.TrangThai = 'DANGLAP'
+   OR (g.TrangThai = 'DADATHANG' AND hd.MaHD IS NULL)
+   OR (g.TrangThai <> 'DADATHANG' AND hd.MaHD IS NOT NULL);
 
--- B11. Coupon đã dùng: đúng khách, đúng khuyến mãi (TR10)
+-- B11. Coupon đã dùng: đúng khách, đúng khuyến mãi (TR12)
 INSERT #Lech (Ma, ChiTiet)
 SELECT 'B11', CONCAT(N'Coupon ', c.MaCode, N' -> HĐ ', c.MaHD)
 FROM dbo.Coupon AS c
-JOIN dbo.HoaDon AS hd ON hd.MaHD = c.MaHD
-WHERE ISNULL(hd.MaKH, -1) <> c.MaKH OR ISNULL(hd.MaKM, -1) <> c.MaKM;
+JOIN dbo.HoaDon  AS hd ON hd.MaHD = c.MaHD
+JOIN dbo.GioHang AS gh ON gh.MaGH = hd.MaGH
+WHERE ISNULL(gh.MaKH, -1) <> c.MaKH OR ISNULL(hd.MaKM, -1) <> c.MaKM;
 
--- B12. Không quỹ nào âm cuối sổ (TR17, F6)
+-- B12. Không quỹ nào âm cuối sổ (TR18, F6)
 INSERT #Lech (Ma, ChiTiet)
 SELECT 'B12', CONCAT(N'Quỹ ', MaQuy, N' ', TenQuy, N': ', SoDu)
 FROM dbo.fn_SoDuQuy('9999-12-31T23:59:59')
 WHERE SoDu < 0;
 
--- B13. Không phiếu nhập nào trả NCC vượt tổng tiền (TR15, F5)
+-- B13. Không phiếu nhập nào trả NCC vượt tổng tiền (TR16, F5)
 INSERT #Lech (Ma, ChiTiet)
 SELECT 'B13', CONCAT(N'PN ', MaPN, N': tổng ', TongTien, N', đã trả ', DaTra)
 FROM dbo.fn_CongNoPhieuNhap('9999-12-31T23:59:59')
@@ -336,15 +342,15 @@ SELECT N'B', c.Ten, N'0 dòng vi phạm',
            CONCAT(COUNT(l.ChiTiet), N' dòng, ví dụ: ', STRING_AGG(IIF(l.rn <= 5, l.ChiTiet, NULL), N'; '))),
        IIF(COUNT(l.ChiTiet) = 0, 1, 0)
 FROM (VALUES (1, 'B1',  N'B1. Tồn kho khớp chứng từ (nhập - bán + trả - đổi ra + kiểm kê đã chốt)'),
-             (2, 'B2',  N'B2. Tổng tiền hàng hóa đơn = tổng chi tiết (TR1)'),
-             (3, 'B3',  N'B3. Hóa đơn nào cũng có chi tiết'),
+             (2, 'B2',  N'B2. Tổng tiền hàng hóa đơn = tổng dòng giỏ (TR1)'),
+             (3, 'B3',  N'B3. Hóa đơn nào cũng có dòng hàng đã chốt giá'),
              (4, 'B4',  N'B4. Tổng tiền phiếu nhập = tổng chi tiết (TR2)'),
              (5, 'B5',  N'B5. Tiền hoàn phiếu đổi trả = tổng chi tiết (TR5)'),
              (6, 'B6',  N'B6. Hạng thành viên khớp tổng chi tiêu (TR4)'),
              (7, 'B7',  N'B7. Phiếu đổi trả thuộc giỏ hàng đã đặt'),
              (8, 'B8',  N'B8. Giao hàng chỉ cho HĐ ONLINE'),
              (9, 'B9',  N'B9. Trạng thái giao hàng khớp lịch sử mới nhất'),
-             (10, 'B10', N'B10. Giỏ đã đặt gắn HĐ của đúng khách'),
+             (10, 'B10', N'B10. Giỏ có hóa đơn đúng khi DADATHANG, không còn giỏ DANGLAP'),
              (11, 'B11', N'B11. Coupon đã dùng đúng khách, đúng khuyến mãi'),
              (12, 'B12', N'B12. Không quỹ nào âm cuối sổ'),
              (13, 'B13', N'B13. Không phiếu nhập nào trả NCC vượt')) AS c (Thu, Ma, Ten)
@@ -395,24 +401,24 @@ GO
 
 /* =====================================================================
    D. NGHIỆP VỤ: mỗi ca BEGIN TRANSACTION -> thao tác -> ROLLBACK
-   Biến thể thử = biến thể đang bán có tồn lớn nhất; nhân viên = người đang làm.
+   Sản phẩm thử = sản phẩm đang bán có tồn lớn nhất; nhân viên = người đang làm.
    ===================================================================== */
 
 -- D1. Bán vượt tồn (QT6) -> 50012, tồn không đổi
 DECLARE @So INT, @Msg NVARCHAR(2048), @Ds dbo.KieuDanhSachHang, @HD INT,
-        @BT INT, @Ton INT, @TonSau INT, @NV INT;
-SELECT TOP (1) @BT = bt.MaBT, @Ton = bt.SoLuongTon
-FROM dbo.BienThe AS bt JOIN dbo.SanPham AS sp ON sp.MaSP = bt.MaSP
-WHERE bt.TrangThai = 1 AND sp.TrangThai = 1
-ORDER BY bt.SoLuongTon DESC, bt.MaBT;
+        @SP INT, @Ton INT, @TonSau INT, @NV INT;
+SELECT TOP (1) @SP = sp.MaSP, @Ton = sp.SoLuongTon
+FROM dbo.SanPham AS sp
+WHERE sp.TrangThai = 1
+ORDER BY sp.SoLuongTon DESC, sp.MaSP;
 SELECT TOP (1) @NV = MaNV FROM dbo.NhanVien WHERE TrangThai = 1 ORDER BY MaNV;
 
-IF @BT IS NULL OR @NV IS NULL
+IF @SP IS NULL OR @NV IS NULL
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', N'D1. Bán vượt tồn', N'50012', N'Không có biến thể đang bán hoặc nhân viên đang làm', NULL);
+    VALUES (N'D', N'D1. Bán vượt tồn', N'50012', N'Không có sản phẩm đang bán hoặc nhân viên đang làm', NULL);
 ELSE
 BEGIN
-    INSERT @Ds (MaBT, SoLuong) VALUES (@BT, @Ton + 1);
+    INSERT @Ds (MaSP, SoLuong) VALUES (@SP, @Ton + 1);
     BEGIN TRY
         BEGIN TRANSACTION;
         EXEC dbo.sp_BanHang @MaNV = @NV, @DanhSach = @Ds, @MaHD = @HD OUTPUT;
@@ -422,9 +428,9 @@ BEGIN
     END CATCH;
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
-    SELECT @TonSau = SoLuongTon FROM dbo.BienThe WHERE MaBT = @BT;
+    SELECT @TonSau = SoLuongTon FROM dbo.SanPham WHERE MaSP = @SP;
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', CONCAT(N'D1. Bán ', @Ton + 1, N' cái MaBT ', @BT, N' (tồn ', @Ton, N')'),
+    VALUES (N'D', CONCAT(N'D1. Bán ', @Ton + 1, N' cái MaSP ', @SP, N' (tồn ', @Ton, N')'),
             CONCAT(N'50012; tồn vẫn ', @Ton),
             CONCAT(IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)), N'; tồn ', @TonSau),
             IIF(@So = 50012 AND @TonSau = @Ton, 1, 0));
@@ -434,39 +440,39 @@ GO
 -- D2. Bán 1 cái (khách lẻ, tiền mặt) rồi Quản lý hủy, cùng một transaction, cuối cùng ROLLBACK
 --     TR1 trừ tồn + tính TongTienHang; sp_BanHang ghi phương thức thanh toán trên hóa đơn; TR7 trả tồn + DAHUY
 DECLARE @So INT, @Msg NVARCHAR(2048), @Ds dbo.KieuDanhSachHang, @HD INT,
-        @BT INT, @Ton INT, @NV INT, @QL INT, @Gia DECIMAL(12,0),
+        @SP INT, @Ton INT, @NV INT, @QL INT, @Gia DECIMAL(12,0),
         @Ngay DATETIME2(0) = DATEADD(SECOND, -5, SYSDATETIME()),
         @TonBan INT, @TongTien DECIMAL(14,0), @PT VARCHAR(15), @ThanhTien DECIMAL(14,0),
         @TonHuy INT, @TTHuy VARCHAR(10), @TonCuoi INT, @ConHD INT;
-SELECT TOP (1) @BT = bt.MaBT, @Ton = bt.SoLuongTon
-FROM dbo.BienThe AS bt JOIN dbo.SanPham AS sp ON sp.MaSP = bt.MaSP
-WHERE bt.TrangThai = 1 AND sp.TrangThai = 1 AND bt.SoLuongTon > 0
-ORDER BY bt.SoLuongTon DESC, bt.MaBT;
+SELECT TOP (1) @SP = sp.MaSP, @Ton = sp.SoLuongTon
+FROM dbo.SanPham AS sp
+WHERE sp.TrangThai = 1 AND sp.SoLuongTon > 0
+ORDER BY sp.SoLuongTon DESC, sp.MaSP;
 SELECT TOP (1) @NV = MaNV FROM dbo.NhanVien WHERE TrangThai = 1 ORDER BY MaNV;
 SELECT TOP (1) @QL = nv.MaNV
 FROM dbo.NhanVien AS nv JOIN dbo.VaiTro AS vt ON vt.MaVaiTro = nv.MaVaiTro
 WHERE nv.TrangThai = 1 AND vt.TenVaiTro IN (N'Quản lý', N'Admin')
 ORDER BY nv.MaNV;
-SELECT @Gia = GiaHienTai FROM dbo.fn_GiaBanHienTai(@Ngay) WHERE MaBT = @BT;
+SELECT @Gia = GiaHienTai FROM dbo.fn_GiaBanHienTai(@Ngay) WHERE MaSP = @SP;
 
-IF @BT IS NULL OR @NV IS NULL OR @QL IS NULL
+IF @SP IS NULL OR @NV IS NULL OR @QL IS NULL
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
     VALUES (N'D', N'D2. Bán rồi hủy hóa đơn', N'Bán, hủy, ROLLBACK đều đúng',
-            N'Không có biến thể còn hàng, nhân viên, hoặc Quản lý/Admin đang làm', NULL);
+            N'Không có sản phẩm còn hàng, nhân viên, hoặc Quản lý/Admin đang làm', NULL);
 ELSE
 BEGIN
-    INSERT @Ds (MaBT, SoLuong) VALUES (@BT, 1);
+    INSERT @Ds (MaSP, SoLuong) VALUES (@SP, 1);
     BEGIN TRY
         BEGIN TRANSACTION;
         EXEC dbo.sp_BanHang @MaNV = @NV, @DanhSach = @Ds, @NgayLap = @Ngay, @MaHD = @HD OUTPUT;
 
-        SELECT @TonBan = SoLuongTon FROM dbo.BienThe WHERE MaBT = @BT;
+        SELECT @TonBan = SoLuongTon FROM dbo.SanPham WHERE MaSP = @SP;
         SELECT @TongTien = TongTienHang, @ThanhTien = ThanhTien FROM dbo.HoaDon WHERE MaHD = @HD;
         SELECT @PT = PhuongThuc FROM dbo.HoaDon WHERE MaHD = @HD;
 
         EXEC dbo.sp_HuyHoaDon @MaHD = @HD, @MaNV = @QL;
 
-        SELECT @TonHuy = SoLuongTon FROM dbo.BienThe WHERE MaBT = @BT;
+        SELECT @TonHuy = SoLuongTon FROM dbo.SanPham WHERE MaSP = @SP;
         SELECT @TTHuy = TrangThai FROM dbo.HoaDon WHERE MaHD = @HD;
     END TRY
     BEGIN CATCH
@@ -474,11 +480,11 @@ BEGIN
     END CATCH;
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
-    SELECT @TonCuoi = SoLuongTon FROM dbo.BienThe WHERE MaBT = @BT;
+    SELECT @TonCuoi = SoLuongTon FROM dbo.SanPham WHERE MaSP = @SP;
     SELECT @ConHD = COUNT(*) FROM dbo.HoaDon WHERE MaHD = @HD;
 
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', CONCAT(N'D2a. Bán 1 cái MaBT ', @BT, N' (tồn ', @Ton, N', giá hiện tại ', @Gia, N')'),
+    VALUES (N'D', CONCAT(N'D2a. Bán 1 cái MaSP ', @SP, N' (tồn ', @Ton, N', giá hiện tại ', @Gia, N')'),
             CONCAT(N'Không lỗi; tồn ', @Ton - 1, N'; tổng tiền hàng ', @Gia, N'; thanh toán TIENMAT'),
             CONCAT(IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)),
                    N'; tồn ', @TonBan, N'; tổng tiền hàng ', @TongTien, N'; thanh toán ', @PT),
@@ -495,10 +501,10 @@ END
 GO
 
 -- D3. CHECK giá bán > 0 và tồn >= 0 -> lỗi 547
-DECLARE @BT INT = (SELECT MIN(MaBT) FROM dbo.BienThe), @So1 INT, @So2 INT, @Msg1 NVARCHAR(2048), @Msg2 NVARCHAR(2048);
+DECLARE @SP INT = (SELECT MIN(MaSP) FROM dbo.SanPham), @So1 INT, @So2 INT, @Msg1 NVARCHAR(2048), @Msg2 NVARCHAR(2048);
 BEGIN TRY
     BEGIN TRANSACTION;
-    UPDATE dbo.BienThe SET GiaBan = -1 WHERE MaBT = @BT;
+    UPDATE dbo.SanPham SET GiaBan = -1 WHERE MaSP = @SP;
 END TRY
 BEGIN CATCH
     SELECT @So1 = ERROR_NUMBER(), @Msg1 = ERROR_MESSAGE();
@@ -507,7 +513,7 @@ IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
 BEGIN TRY
     BEGIN TRANSACTION;
-    UPDATE dbo.BienThe SET SoLuongTon = -1 WHERE MaBT = @BT;
+    UPDATE dbo.SanPham SET SoLuongTon = -1 WHERE MaSP = @SP;
 END TRY
 BEGIN CATCH
     SELECT @So2 = ERROR_NUMBER(), @Msg2 = ERROR_MESSAGE();
@@ -515,22 +521,22 @@ END CATCH;
 IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
 INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-VALUES (N'D', CONCAT(N'D3a. UPDATE GiaBan = -1 (MaBT ', @BT, N')'), N'547, CK_BienThe_GiaBan',
+VALUES (N'D', CONCAT(N'D3a. UPDATE GiaBan = -1 (MaSP ', @SP, N')'), N'547, CK_SanPham_GiaBan',
         IIF(@So1 IS NULL, N'Không lỗi', CONCAT(@So1, N': ', LEFT(@Msg1, 200))),
-        IIF(@So1 = 547 AND @Msg1 LIKE N'%CK_BienThe_GiaBan%', 1, 0)),
-       (N'D', CONCAT(N'D3b. UPDATE SoLuongTon = -1 (MaBT ', @BT, N')'), N'547, CK_BienThe_SoLuongTon',
+        IIF(@So1 = 547 AND @Msg1 LIKE N'%CK_SanPham_GiaBan%', 1, 0)),
+       (N'D', CONCAT(N'D3b. UPDATE SoLuongTon = -1 (MaSP ', @SP, N')'), N'547, CK_SanPham_SoLuongTon',
         IIF(@So2 IS NULL, N'Không lỗi', CONCAT(@So2, N': ', LEFT(@Msg2, 200))),
-        IIF(@So2 = 547 AND @Msg2 LIKE N'%CK_BienThe_SoLuongTon%', 1, 0));
+        IIF(@So2 = 547 AND @Msg2 LIKE N'%CK_SanPham_SoLuongTon%', 1, 0));
 GO
 
 -- D4. Đổi giá -> TR3 ghi LichSuGia (giá cũ, giá mới)
-DECLARE @BT INT, @Gia DECIMAL(12,0), @So INT, @Msg NVARCHAR(2048), @Dem INT, @Cu DECIMAL(12,0), @Moi DECIMAL(12,0);
-SELECT TOP (1) @BT = MaBT, @Gia = GiaBan FROM dbo.BienThe ORDER BY MaBT;
+DECLARE @SP INT, @Gia DECIMAL(12,0), @So INT, @Msg NVARCHAR(2048), @Dem INT, @Cu DECIMAL(12,0), @Moi DECIMAL(12,0);
+SELECT TOP (1) @SP = MaSP, @Gia = GiaBan FROM dbo.SanPham ORDER BY MaSP;
 SET @Moi = @Gia + 1000;   -- tham số EXEC không nhận biểu thức
 BEGIN TRY
     BEGIN TRANSACTION;
-    EXEC dbo.sp_CapNhatGiaBan @MaBT = @BT, @GiaMoi = @Moi;
-    SELECT @Dem = COUNT(*) FROM dbo.LichSuGia WHERE MaBT = @BT AND GiaCu = @Gia AND GiaMoi = @Gia + 1000;
+    EXEC dbo.sp_CapNhatGiaBan @MaSP = @SP, @GiaMoi = @Moi;
+    SELECT @Dem = COUNT(*) FROM dbo.LichSuGia WHERE MaSP = @SP AND GiaCu = @Gia AND GiaMoi = @Gia + 1000;
 END TRY
 BEGIN CATCH
     SELECT @So = ERROR_NUMBER(), @Msg = ERROR_MESSAGE();
@@ -538,28 +544,28 @@ END CATCH;
 IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
 INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-VALUES (N'D', CONCAT(N'D4. Đổi giá MaBT ', @BT, N' ', @Gia, N' -> ', @Gia + 1000, N' (TR3)'),
+VALUES (N'D', CONCAT(N'D4. Đổi giá MaSP ', @SP, N' ', @Gia, N' -> ', @Gia + 1000, N' (TR3)'),
         N'Không lỗi; có dòng LichSuGia đúng giá cũ/mới',
         CONCAT(IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)), N'; số dòng lịch sử khớp ', ISNULL(@Dem, 0)),
         IIF(@So IS NULL AND @Dem >= 1, 1, 0));
 GO
 
 -- D5. Thêm vào giỏ vượt tồn (QT-GH2) -> 50083
-DECLARE @BT INT, @Ton INT, @Can INT, @KH INT = (SELECT MIN(MaKH) FROM dbo.KhachHang), @So INT, @Msg NVARCHAR(2048);
-SELECT TOP (1) @BT = bt.MaBT, @Ton = bt.SoLuongTon
-FROM dbo.BienThe AS bt JOIN dbo.SanPham AS sp ON sp.MaSP = bt.MaSP
-WHERE bt.TrangThai = 1 AND sp.TrangThai = 1
-ORDER BY bt.SoLuongTon DESC, bt.MaBT;
+DECLARE @SP INT, @Ton INT, @Can INT, @KH INT = (SELECT MIN(MaKH) FROM dbo.KhachHang), @So INT, @Msg NVARCHAR(2048);
+SELECT TOP (1) @SP = sp.MaSP, @Ton = sp.SoLuongTon
+FROM dbo.SanPham AS sp
+WHERE sp.TrangThai = 1
+ORDER BY sp.SoLuongTon DESC, sp.MaSP;
 
-IF @BT IS NULL OR @KH IS NULL
+IF @SP IS NULL OR @KH IS NULL
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', N'D5. Thêm vào giỏ vượt tồn', N'50083', N'Không có biến thể đang bán hoặc khách hàng', NULL);
+    VALUES (N'D', N'D5. Thêm vào giỏ vượt tồn', N'50083', N'Không có sản phẩm đang bán hoặc khách hàng', NULL);
 ELSE
 BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
         SET @Can = @Ton + 1;
-        EXEC dbo.sp_ThemVaoGioHang @MaKH = @KH, @MaBT = @BT, @SoLuong = @Can;
+        EXEC dbo.sp_ThemVaoGioHang @MaKH = @KH, @MaSP = @SP, @SoLuong = @Can;
     END TRY
     BEGIN CATCH
         SELECT @So = ERROR_NUMBER(), @Msg = ERROR_MESSAGE();
@@ -567,7 +573,7 @@ BEGIN
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', CONCAT(N'D5. KH ', @KH, N' thêm ', @Ton + 1, N' cái MaBT ', @BT, N' vào giỏ'),
+    VALUES (N'D', CONCAT(N'D5. KH ', @KH, N' thêm ', @Ton + 1, N' cái MaSP ', @SP, N' vào giỏ'),
             CONCAT(N'50083: Chỉ còn ', @Ton, N' sản phẩm trong kho.'),
             IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)),
             IIF(@So = 50083, 1, 0));
@@ -575,12 +581,11 @@ END
 GO
 
 -- D6. Trả vượt số đã mua (QT14) -> TR5 báo 50105
-DECLARE @HD INT, @GH INT, @BT INT, @SL INT, @Gia DECIMAL(12,0), @NV INT, @PDT INT, @So INT, @Msg NVARCHAR(2048);
-SELECT TOP (1) @HD = ct.MaHD, @GH = g.MaGH, @BT = ct.MaBT, @SL = ct.SoLuong, @Gia = ct.DonGia
-FROM dbo.CT_HoaDon AS ct JOIN dbo.HoaDon AS hd ON hd.MaHD = ct.MaHD
-JOIN dbo.GioHang AS g ON g.MaHD = hd.MaHD   -- phiếu đổi trả phải thuộc một giỏ hàng
+DECLARE @HD INT, @GH INT, @SP INT, @SL INT, @Gia DECIMAL(12,0), @NV INT, @PDT INT, @So INT, @Msg NVARCHAR(2048);
+SELECT TOP (1) @HD = hd.MaHD, @GH = hd.MaGH, @SP = ct.MaSP, @SL = ct.SoLuong, @Gia = ct.DonGia
+FROM dbo.HoaDon AS hd JOIN dbo.CT_GioHang AS ct ON ct.MaGH = hd.MaGH   -- phiếu đổi trả ghi giỏ của hóa đơn
 WHERE hd.TrangThai = 'HOANTHANH'
-ORDER BY ct.MaHD, ct.MaBT;
+ORDER BY hd.MaHD, ct.MaSP;
 SELECT TOP (1) @NV = MaNV FROM dbo.NhanVien WHERE TrangThai = 1 ORDER BY MaNV;
 
 IF @HD IS NULL OR @NV IS NULL
@@ -592,7 +597,7 @@ BEGIN
         BEGIN TRANSACTION;
         INSERT dbo.PhieuDoiTra (MaGH, MaNV, LoaiPhieu, LyDo) VALUES (@GH, @NV, 'TRA', N'Kiểm thử file 23');
         SET @PDT = SCOPE_IDENTITY();
-        INSERT dbo.CT_DoiTra (MaPDT, MaBT, SoLuong, DonGiaHoan) VALUES (@PDT, @BT, @SL + 1, @Gia);
+        INSERT dbo.CT_DoiTra (MaPDT, MaSP, SoLuong, DonGiaHoan) VALUES (@PDT, @SP, @SL + 1, @Gia);
     END TRY
     BEGIN CATCH
         SELECT @So = ERROR_NUMBER(), @Msg = ERROR_MESSAGE();
@@ -600,7 +605,7 @@ BEGIN
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', CONCAT(N'D6. Trả ', @SL + 1, N' cái MaBT ', @BT, N' của HĐ ', @HD, N' (mua ', @SL, N')'),
+    VALUES (N'D', CONCAT(N'D6. Trả ', @SL + 1, N' cái MaSP ', @SP, N' của HĐ ', @HD, N' (mua ', @SL, N')'),
             N'50105 (TR5)',
             IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)),
             IIF(@So = 50105, 1, 0));
@@ -631,8 +636,8 @@ END
 GO
 
 -- D8. Sửa chứng từ đổi trả -> TR6 báo 50109
-DECLARE @PDT INT, @BT INT, @So INT, @Msg NVARCHAR(2048);
-SELECT TOP (1) @PDT = MaPDT, @BT = MaBT FROM dbo.CT_DoiTra ORDER BY MaPDT, MaBT;
+DECLARE @PDT INT, @SP INT, @So INT, @Msg NVARCHAR(2048);
+SELECT TOP (1) @PDT = MaPDT, @SP = MaSP FROM dbo.CT_DoiTra ORDER BY MaPDT, MaSP;
 IF @PDT IS NULL
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
     VALUES (N'D', N'D8. Sửa chi tiết đổi trả', N'50109', N'Không có phiếu đổi trả', NULL);
@@ -640,7 +645,7 @@ ELSE
 BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
-        UPDATE dbo.CT_DoiTra SET SoLuong = SoLuong WHERE MaPDT = @PDT AND MaBT = @BT;  -- ghi lại đúng giá trị cũ vẫn bị chặn
+        UPDATE dbo.CT_DoiTra SET SoLuong = SoLuong WHERE MaPDT = @PDT AND MaSP = @SP;  -- ghi lại đúng giá trị cũ vẫn bị chặn
     END TRY
     BEGIN CATCH
         SELECT @So = ERROR_NUMBER(), @Msg = ERROR_MESSAGE();
@@ -705,15 +710,15 @@ BEGIN
 END
 GO
 
--- D11. Giá sale không thấp hơn giá bán -> TR9 báo 50201
-DECLARE @BT INT, @Gia DECIMAL(12,0), @MaSale INT, @So INT, @Msg NVARCHAR(2048);
-SELECT TOP (1) @BT = bt.MaBT, @Gia = bt.GiaBan
-FROM dbo.BienThe AS bt
-WHERE NOT EXISTS (SELECT 1 FROM dbo.CT_Sale AS c WHERE c.MaBT = bt.MaBT)
-ORDER BY bt.MaBT;
-IF @BT IS NULL
+-- D11. Giá sale không thấp hơn giá bán -> TR11 báo 50201
+DECLARE @SP INT, @Gia DECIMAL(12,0), @MaSale INT, @So INT, @Msg NVARCHAR(2048);
+SELECT TOP (1) @SP = sp.MaSP, @Gia = sp.GiaBan
+FROM dbo.SanPham AS sp
+WHERE NOT EXISTS (SELECT 1 FROM dbo.CT_Sale AS c WHERE c.MaSP = sp.MaSP)
+ORDER BY sp.MaSP;
+IF @SP IS NULL
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', N'D11. Giá sale >= giá bán', N'50201', N'Mọi biến thể đều đã có trong đợt sale', NULL);
+    VALUES (N'D', N'D11. Giá sale >= giá bán', N'50201', N'Mọi sản phẩm đều đã có trong đợt sale', NULL);
 ELSE
 BEGIN
     BEGIN TRY
@@ -721,7 +726,7 @@ BEGIN
         INSERT dbo.Sale (TenSale, NgayBatDau, NgayKetThuc)
         VALUES (N'ZZ kiểm thử file 23', SYSDATETIME(), DATEADD(DAY, 1, SYSDATETIME()));
         SET @MaSale = SCOPE_IDENTITY();
-        INSERT dbo.CT_Sale (MaSale, MaBT, GiaSale) VALUES (@MaSale, @BT, @Gia);
+        INSERT dbo.CT_Sale (MaSale, MaSP, GiaSale) VALUES (@MaSale, @SP, @Gia);
     END TRY
     BEGIN CATCH
         SELECT @So = ERROR_NUMBER(), @Msg = ERROR_MESSAGE();
@@ -729,13 +734,13 @@ BEGIN
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', CONCAT(N'D11. Sale MaBT ', @BT, N' giá ', @Gia, N' = giá bán (TR9)'), N'50201',
+    VALUES (N'D', CONCAT(N'D11. Sale MaSP ', @SP, N' giá ', @Gia, N' = giá bán (TR11)'), N'50201',
             IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)),
             IIF(@So = 50201, 1, 0));
 END
 GO
 
--- D12. Giao hàng cho hóa đơn tại quầy -> TR12 báo 50301
+-- D12. Giao hàng cho hóa đơn tại quầy -> TR13 báo 50301
 DECLARE @HD INT, @So INT, @Msg NVARCHAR(2048);
 SELECT @HD = MIN(hd.MaHD) FROM dbo.HoaDon AS hd
 WHERE hd.KenhBan = 'TAIQUAY' AND hd.TrangThai = 'HOANTHANH' AND NOT EXISTS (SELECT 1 FROM dbo.GiaoHang AS g WHERE g.MaHD = hd.MaHD);
@@ -755,21 +760,21 @@ BEGIN
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-    VALUES (N'D', CONCAT(N'D12. Giao hàng cho HĐ ', @HD, N' (TAIQUAY)'), N'50301 (TR12)',
+    VALUES (N'D', CONCAT(N'D12. Giao hàng cho HĐ ', @HD, N' (TAIQUAY)'), N'50301 (TR13)',
             IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)),
             IIF(@So = 50301, 1, 0));
 END
 GO
 
--- D13. Kiểm kê ghi sai tồn hệ thống -> TR14 báo 50402
-DECLARE @BT INT, @Ton INT, @NV INT, @PKK INT, @So INT, @Msg NVARCHAR(2048);
-SELECT TOP (1) @BT = MaBT, @Ton = SoLuongTon FROM dbo.BienThe ORDER BY MaBT;
+-- D13. Kiểm kê ghi sai tồn hệ thống -> TR15 báo 50402
+DECLARE @SP INT, @Ton INT, @NV INT, @PKK INT, @So INT, @Msg NVARCHAR(2048);
+SELECT TOP (1) @SP = MaSP, @Ton = SoLuongTon FROM dbo.SanPham ORDER BY MaSP;
 SELECT TOP (1) @NV = MaNV FROM dbo.NhanVien WHERE TrangThai = 1 ORDER BY MaNV;
 BEGIN TRY
     BEGIN TRANSACTION;
     INSERT dbo.PhieuKiemKe (MaNV, GhiChu) VALUES (@NV, N'Kiểm thử file 23');
     SET @PKK = SCOPE_IDENTITY();
-    INSERT dbo.CT_KiemKe (MaPKK, MaBT, SoLuongHeThong, SoLuongThucTe) VALUES (@PKK, @BT, @Ton + 1, @Ton + 1);
+    INSERT dbo.CT_KiemKe (MaPKK, MaSP, SoLuongHeThong, SoLuongThucTe) VALUES (@PKK, @SP, @Ton + 1, @Ton + 1);
 END TRY
 BEGIN CATCH
     SELECT @So = ERROR_NUMBER(), @Msg = ERROR_MESSAGE();
@@ -777,12 +782,12 @@ END CATCH;
 IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 
 INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
-VALUES (N'D', CONCAT(N'D13. Kiểm kê MaBT ', @BT, N' ghi tồn hệ thống ', @Ton + 1, N' (thật ', @Ton, N')'), N'50402 (TR14)',
+VALUES (N'D', CONCAT(N'D13. Kiểm kê MaSP ', @SP, N' ghi tồn hệ thống ', @Ton + 1, N' (thật ', @Ton, N')'), N'50402 (TR15)',
         IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)),
         IIF(@So = 50402, 1, 0));
 GO
 
--- D14. Trả nhà cung cấp vượt công nợ -> TR15 báo 50501
+-- D14. Trả nhà cung cấp vượt công nợ -> TR16 báo 50501
 DECLARE @PN INT, @ConNo DECIMAL(14,0), @NV INT, @So INT, @Msg NVARCHAR(2048);
 SELECT TOP (1) @PN = MaPN, @ConNo = ConNo FROM dbo.fn_CongNoPhieuNhap(SYSDATETIME()) ORDER BY MaPN;
 SELECT TOP (1) @NV = MaNV FROM dbo.NhanVien WHERE TrangThai = 1 ORDER BY MaNV;
@@ -803,13 +808,13 @@ BEGIN
 
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
     VALUES (N'D', CONCAT(N'D14. Trả PN ', @PN, N' số tiền ', IIF(@ConNo > 0, @ConNo, 0) + 1, N' (còn nợ ', @ConNo, N')'),
-            N'50501 (TR15)',
+            N'50501 (TR16)',
             IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)),
             IIF(@So = 50501, 1, 0));
 END
 GO
 
--- D15. Chi quỹ vượt số dư -> TR17 báo 50602
+-- D15. Chi quỹ vượt số dư -> TR18 báo 50602
 DECLARE @Quy INT, @SoDu DECIMAL(14,0), @DM INT, @NV INT, @So INT, @Msg NVARCHAR(2048);
 SELECT TOP (1) @Quy = sd.MaQuy, @SoDu = sd.SoDu
 FROM dbo.fn_SoDuQuy('9999-12-31T23:59:59') AS sd
@@ -835,7 +840,7 @@ BEGIN
 
     INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
     VALUES (N'D', CONCAT(N'D15. Chi quỹ ', @Quy, N' số tiền ', IIF(@SoDu > 0, @SoDu, 0) + 1, N' (số dư ', @SoDu, N')'),
-            N'50602 (TR17)',
+            N'50602 (TR18)',
             IIF(@So IS NULL, N'Không lỗi', CONCAT(@So, N': ', @Msg)),
             IIF(@So = 50602, 1, 0));
 END
@@ -884,6 +889,44 @@ VALUES (N'D', N'D17. sp_Web_GoiYMuaCung @Top = 0', N'50806',
         IIF(@So = 50806, 1, 0));
 GO
 
+-- D18. Sửa dòng giỏ của hóa đơn đã lập -> TR9 báo 50115 (dòng hàng của hóa đơn là chứng từ)
+-- D19. Xóa hóa đơn khi chưa bật cờ ChoPhepXoaHoaDon -> TR7 báo 50114
+DECLARE @HD INT, @GH INT, @SP INT, @So1 INT, @Msg1 NVARCHAR(2048), @So2 INT, @Msg2 NVARCHAR(2048);
+SELECT TOP (1) @HD = hd.MaHD, @GH = hd.MaGH, @SP = ct.MaSP
+FROM dbo.HoaDon AS hd JOIN dbo.CT_GioHang AS ct ON ct.MaGH = hd.MaGH
+ORDER BY hd.MaHD DESC, ct.MaSP;
+IF @HD IS NULL
+    INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
+    VALUES (N'D', N'D18-19. Khóa giỏ đã thành hóa đơn, chặn xóa hóa đơn', N'50115, 50114', N'Không có hóa đơn', NULL);
+ELSE
+BEGIN
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        UPDATE dbo.CT_GioHang SET SoLuong = SoLuong + 1 WHERE MaGH = @GH AND MaSP = @SP;
+    END TRY
+    BEGIN CATCH
+        SELECT @So1 = ERROR_NUMBER(), @Msg1 = ERROR_MESSAGE();
+    END CATCH;
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+
+    EXEC sys.sp_set_session_context N'ChoPhepXoaHoaDon', NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        DELETE dbo.HoaDon WHERE MaHD = @HD;
+    END TRY
+    BEGIN CATCH
+        SELECT @So2 = ERROR_NUMBER(), @Msg2 = ERROR_MESSAGE();
+    END CATCH;
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+
+    INSERT #KetQua (Phan, Ca, MongDoi, ThucTe, Dat)
+    VALUES (N'D', CONCAT(N'D18. Sửa số lượng dòng giỏ ', @GH, N' (đã thành HĐ ', @HD, N')'), N'50115 (TR9)',
+            IIF(@So1 IS NULL, N'Không lỗi', CONCAT(@So1, N': ', @Msg1)), IIF(@So1 = 50115, 1, 0)),
+           (N'D', CONCAT(N'D19. DELETE HĐ ', @HD, N' khi chưa bật cờ'), N'50114 (TR7)',
+            IIF(@So2 IS NULL, N'Không lỗi', CONCAT(@So2, N': ', @Msg2)), IIF(@So2 = 50114, 1, 0));
+END
+GO
+
 /* =====================================================================
    E. PHÂN QUYỀN (ma trận 4.1, file 09 + GRANT của 11, 17, 18, 21, 22)
    HAS_PERMS_BY_NAME trong ngữ cảnh EXECUTE AS USER: 1 = được, 0 = không.
@@ -909,11 +952,11 @@ INSERT @Q (NguoiDung, DoiTuong, Quyen, Cot, MongDoi) VALUES
     (N'thungan.anh', N'dbo.sp_BanHang',            N'EXECUTE', NULL, 1),
     (N'thungan.anh', N'dbo.sp_HuyHoaDon',          N'EXECUTE', NULL, 0),
     (N'thungan.anh', N'dbo.PhieuNhap',             N'SELECT',  NULL, 0),
-    (N'thungan.anh', N'dbo.BienThe',               N'UPDATE',  NULL, 0),
+    (N'thungan.anh', N'dbo.SanPham',               N'UPDATE',  NULL, 0),
     (N'thukho.nam',  N'dbo.sp_NhapHang',           N'EXECUTE', NULL, 1),
     (N'thukho.nam',  N'dbo.sp_AI_DuBaoNhapHang',   N'EXECUTE', NULL, 1),
     (N'thukho.nam',  N'dbo.HoaDon',                N'SELECT',  NULL, 0),
-    (N'thukho.nam',  N'dbo.BienThe',               N'UPDATE',  N'GiaBan', 0),
+    (N'thukho.nam',  N'dbo.SanPham',               N'UPDATE',  N'GiaBan', 0),
     (N'quanly.ha',   N'dbo.KhuyenMai',             N'UPDATE',  NULL, 1),
     (N'quanly.ha',   N'dbo.KhuyenMai',             N'DELETE',  NULL, 0),
     (N'quanly.ha',   N'dbo.NhanVien',              N'UPDATE',  N'LuongCoBan', 0),

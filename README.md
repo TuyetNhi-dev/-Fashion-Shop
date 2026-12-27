@@ -6,9 +6,9 @@
 ```
 .
 ├── BaoCao_ThietKe_CSDL.md      Báo cáo thiết kế CSDL (các mục được nhắc trong file SQL)
-├── ERD_QLShopThoiTrang.png     ERD toàn hệ thống (N–N là hình thoi, không có bảng chi tiết)
-├── hinh/                       Hình minh họa cho báo cáo
-│   ├── erd_*.png               ERD theo từng nhóm nghiệp vụ
+├── ERD_QLShopThoiTrang_v3.png  ERD toàn hệ thống (bản 3: SanPham = một màu × một size, hóa đơn lập từ giỏ hàng)
+├── ERD_QLShopThoiTrang_v3.drawio  Bản vẽ gốc của ERD
+├── hinh/                       Sơ đồ UML cho báo cáo (vẽ theo thiết kế cũ, sẽ vẽ lại)
 │   ├── class_*.png             Sơ đồ lớp
 │   ├── act_*.png               Sơ đồ hoạt động
 │   └── seq_*.png               Sơ đồ tuần tự
@@ -25,12 +25,12 @@
 
 | File | Nội dung |
 |------|----------|
-| `01_TaoCSDL_Bang.sql` | Tạo CSDL `QLShopThoiTrang` và 21 bảng |
+| `01_TaoCSDL_Bang.sql` | Tạo CSDL `QLShopThoiTrang` và 19 bảng |
 | `02_Function_View.sql` | 4 function, 4 view |
 | `03_StoredProcedure.sql` | Kiểu bảng (TVP) và 9 stored procedure |
-| `04_Trigger.sql` | 8 trigger |
+| `04_Trigger.sql` | 10 trigger |
 | `05_DuLieuMau.sql` | Dữ liệu mẫu |
-| `06_KiemThu.sql` | 12 ca kiểm thử |
+| `06_KiemThu.sql` | 16 ca kiểm thử |
 | `07_TranhChap/` | Kịch bản tranh chấp đồng thời (lost update, dirty read, phantom, giỏ hàng); mỗi kịch bản có file `_A` và `_B` chạy ở 2 cửa sổ SSMS, bắt đầu bằng `0_ChuanBi.sql`, kết thúc bằng `9_DonDep.sql` |
 | `08_Index.sql` | Index và so sánh execution plan |
 | `09_PhanQuyen.sql` | Phân quyền (role, user) |
@@ -48,6 +48,7 @@
 | `20_DanhMuc.sql` | Quản lý danh mục sản phẩm |
 | `21_Web_ChinhSach.sql` | Quyền đọc cho trang chính sách khách hàng |
 | `22_AI_DuBao_GoiY.sql` | Dự báo số lượng bán (hồi quy tuyến tính) và gợi ý sản phẩm mua cùng (luật kết hợp) |
+| `23_KiemThu_TongHop.sql` | Kiểm thử tổng hợp sau khi chạy hết 01 → 22: số đối tượng, toàn vẹn dữ liệu, các trigger và procedure chính |
 
 ### `backend/QLShopApi/` (backend)
 
@@ -85,7 +86,7 @@ Nhân viên làm mọi việc trên trang quản trị của website, không có
 | Vai trò | Chức năng |
 |---|---|
 | Admin | Tất cả chức năng bên dưới, cộng nhân viên (cấp tài khoản, sửa vai trò, đặt lại mật khẩu, khóa / mở lại), vai trò, tài khoản |
-| Quản lý | Báo cáo doanh thu theo khoảng ngày, sản phẩm, biến thể, ảnh sản phẩm, đổi giá, khuyến mãi, coupon, hạng thành viên, hóa đơn, khách hàng, tồn kho |
+| Quản lý | Báo cáo doanh thu theo khoảng ngày, sản phẩm (mỗi màu × size một mã), ảnh sản phẩm, đổi giá, khuyến mãi, coupon, hạng thành viên, hóa đơn, khách hàng, tồn kho |
 | Thu ngân | Bán hàng tại quầy (tìm khách theo số điện thoại, nhập mã giao dịch thẻ / chuyển khoản / ví), đổi trả, thêm khách hàng, hóa đơn, khách hàng, tồn kho |
 | Thủ kho | Nhập hàng, nhà cung cấp (thêm, sửa), kiểm kê, tồn kho |
 

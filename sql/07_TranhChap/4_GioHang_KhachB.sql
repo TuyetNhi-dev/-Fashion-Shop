@@ -1,7 +1,7 @@
 ﻿/* =====================================================================
    Kịch bản 5.4 - KHÁCH B (MaKH 6) bấm "Thanh toán" gần như cùng lúc
    Chạy trong vòng 2 giây SAU 4_GioHang_KhachA.sql. Phiên A in tổng kết.
-   sp_BanHang của B xin khóa U trên cùng dòng BienThe 40 và bị chặn. Khi A COMMIT,
+   sp_BanHang của B xin khóa U trên cùng dòng SanPham 40 và bị chặn. Khi A COMMIT,
    B đọc tồn 0 < 1 nên THROW 50012, ROLLBACK toàn bộ: không hóa đơn, không thanh
    toán, giỏ B vẫn DANGMUA (QT-GH4).
    ===================================================================== */

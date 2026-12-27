@@ -52,14 +52,17 @@ END;
 GO
 
 /* =====================================================================
-   F2. fn_TongTonKhoSanPham: tổng tồn của mọi biến thể của một sản phẩm
-   Sản phẩm không có biến thể (hoặc không tồn tại) trả về 0.
+   F2. fn_TongTonKhoSanPham: tổng tồn của mọi màu/size cùng mẫu với @MaSP
+   (cùng TenSP và cùng thương hiệu). Mã không tồn tại trả về 0.
    ===================================================================== */
 CREATE OR ALTER FUNCTION dbo.fn_TongTonKhoSanPham (@MaSP INT)
 RETURNS INT
 AS
 BEGIN
-    RETURN (SELECT ISNULL(SUM(SoLuongTon), 0) FROM dbo.BienThe WHERE MaSP = @MaSP);
+    RETURN (SELECT ISNULL(SUM(cung.SoLuongTon), 0)
+            FROM dbo.SanPham AS sp
+            JOIN dbo.SanPham AS cung ON cung.TenSP = sp.TenSP AND cung.MaTH = sp.MaTH
+            WHERE sp.MaSP = @MaSP);
 END;
 GO
 
@@ -108,8 +111,10 @@ FULL JOIN Hoan AS h ON h.Ngay = b.Ngay;
 GO
 
 /* =====================================================================
-   F4. fn_TopSanPhamBanChay: top @Top sản phẩm theo số lượng bán
-   TienHangBan = SUM(CT_HoaDon.ThanhTien), tức giá trước giảm giá cấp hóa đơn.
+   F4. fn_TopSanPhamBanChay: top @Top mẫu sản phẩm theo số lượng bán
+   Gộp mọi màu/size cùng TenSP và thương hiệu thành một dòng; MaSP là mã nhỏ
+   nhất của mẫu (đại diện). Dòng hàng của hóa đơn = CT_GioHang của giỏ.
+   TienHangBan = SUM(CT_GioHang.ThanhTien), tức giá trước giảm giá cấp hóa đơn.
    Người gọi tự ORDER BY SoLuongBan DESC (TOP trong TVF không bảo đảm thứ tự trả về).
    ===================================================================== */
 CREATE OR ALTER FUNCTION dbo.fn_TopSanPhamBanChay (@Top INT, @Tu DATE, @Den DATE)
@@ -117,55 +122,56 @@ RETURNS TABLE
 AS
 RETURN
 SELECT TOP (@Top)
-       sp.MaSP,
+       m.MaSPDaiDien           AS MaSP,
        sp.TenSP,
        th.TenTH,
        SUM(ct.SoLuong)         AS SoLuongBan,
-       COUNT(DISTINCT ct.MaHD) AS SoHoaDon,
+       COUNT(DISTINCT hd.MaHD) AS SoHoaDon,
        SUM(ct.ThanhTien)       AS TienHangBan
-FROM dbo.CT_HoaDon  AS ct
-JOIN dbo.HoaDon     AS hd ON hd.MaHD = ct.MaHD
-JOIN dbo.BienThe    AS bt ON bt.MaBT = ct.MaBT
-JOIN dbo.SanPham    AS sp ON sp.MaSP = bt.MaSP
+FROM dbo.HoaDon     AS hd
+JOIN dbo.CT_GioHang AS ct ON ct.MaGH = hd.MaGH
+JOIN dbo.SanPham    AS sp ON sp.MaSP = ct.MaSP
 JOIN dbo.ThuongHieu AS th ON th.MaTH = sp.MaTH
+-- mã đại diện lấy trên cả mẫu, không chỉ các màu/size đã bán (khớp file 18, 22 và website)
+JOIN (SELECT TenSP, MaTH, MIN(MaSP) AS MaSPDaiDien FROM dbo.SanPham GROUP BY TenSP, MaTH) AS m
+  ON m.TenSP = sp.TenSP AND m.MaTH = sp.MaTH
 WHERE hd.TrangThai = 'HOANTHANH'
   AND CAST(hd.NgayLap AS DATE) BETWEEN @Tu AND @Den
-GROUP BY sp.MaSP, sp.TenSP, th.TenTH
-ORDER BY SoLuongBan DESC, TienHangBan DESC, sp.MaSP;  -- MaSP để kết quả hòa nhau luôn ổn định
+GROUP BY sp.TenSP, sp.MaTH, th.TenTH, m.MaSPDaiDien
+ORDER BY SoLuongBan DESC, TienHangBan DESC, m.MaSPDaiDien;  -- MaSP để kết quả hòa nhau luôn ổn định
 GO
 
 /* =====================================================================
-   V1. vw_TonKho: tồn kho theo biến thể và tình trạng (QT3)
+   V1. vw_TonKho: tồn kho theo sản phẩm (mỗi màu × size) và tình trạng (QT3)
    Website (r_WebApp) được SELECT view này, nên không đưa giá nhập vào.
    ===================================================================== */
 CREATE OR ALTER VIEW dbo.vw_TonKho
 AS
-SELECT bt.MaBT,
-       bt.SKU,
-       sp.MaSP,
+SELECT sp.MaSP,
+       sp.SKU,
        sp.TenSP,
        dm.TenDM,
        th.TenTH,
        ms.TenMau,
        kc.TenKichCo,
        kc.ThuTu       AS ThuTuKichCo,
-       bt.GiaBan,
-       bt.SoLuongTon,
-       bt.TonToiThieu,
-       CASE WHEN bt.SoLuongTon = 0               THEN N'Hết hàng'
-            WHEN bt.SoLuongTon <= bt.TonToiThieu THEN N'Sắp hết'
-            ELSE N'Còn hàng' END                                       AS TinhTrang,
-       CAST(IIF(bt.TrangThai = 1 AND sp.TrangThai = 1, 1, 0) AS BIT)   AS DangKinhDoanh
-FROM dbo.BienThe    AS bt
-JOIN dbo.SanPham    AS sp ON sp.MaSP     = bt.MaSP
+       sp.GiaBan,
+       sp.SoLuongTon,
+       sp.TonToiThieu,
+       CASE WHEN sp.SoLuongTon = 0               THEN N'Hết hàng'
+            WHEN sp.SoLuongTon <= sp.TonToiThieu THEN N'Sắp hết'
+            ELSE N'Còn hàng' END  AS TinhTrang,
+       sp.TrangThai               AS DangKinhDoanh
+FROM dbo.SanPham    AS sp
 JOIN dbo.DanhMuc    AS dm ON dm.MaDM     = sp.MaDM
 JOIN dbo.ThuongHieu AS th ON th.MaTH     = sp.MaTH
-JOIN dbo.MauSac     AS ms ON ms.MaMau    = bt.MaMau
-JOIN dbo.KichCo     AS kc ON kc.MaKichCo = bt.MaKichCo;
+JOIN dbo.MauSac     AS ms ON ms.MaMau    = sp.MaMau
+JOIN dbo.KichCo     AS kc ON kc.MaKichCo = sp.MaKichCo;
 GO
 
 /* =====================================================================
    V2. vw_ChiTietHoaDon: mỗi dòng hàng kèm thông tin đầu hóa đơn (in / tra cứu)
+   Dòng hàng = CT_GioHang của giỏ đã chốt; khách = GioHang.MaKH.
    Không lấy Email/địa chỉ khách: thu ngân chỉ được xem vài cột KhachHang (mục 7.1).
    ===================================================================== */
 CREATE OR ALTER VIEW dbo.vw_ChiTietHoaDon
@@ -174,14 +180,15 @@ SELECT hd.MaHD,
        hd.NgayLap,
        hd.KenhBan,
        hd.TrangThai,
-       hd.MaKH,
+       hd.MaGH,
+       gh.MaKH,
        ISNULL(kh.HoTen, N'Khách lẻ') AS TenKhachHang,
        kh.SoDienThoai                AS SoDienThoaiKH,
        hd.MaNV,
        nv.HoTen                      AS ThuNgan,
        km.MaCode,
-       ct.MaBT,
-       bt.SKU,
+       ct.MaSP,
+       sp.SKU,
        sp.TenSP,
        ms.TenMau,
        kc.TenKichCo,
@@ -195,12 +202,12 @@ SELECT hd.MaHD,
        hd.DiemTichDuoc,
        hd.ThanhTien
 FROM dbo.HoaDon          AS hd
-JOIN dbo.CT_HoaDon       AS ct ON ct.MaHD     = hd.MaHD
-JOIN dbo.BienThe         AS bt ON bt.MaBT     = ct.MaBT
-JOIN dbo.SanPham         AS sp ON sp.MaSP     = bt.MaSP
-JOIN dbo.MauSac          AS ms ON ms.MaMau    = bt.MaMau
-JOIN dbo.KichCo          AS kc ON kc.MaKichCo = bt.MaKichCo
-LEFT JOIN dbo.KhachHang  AS kh ON kh.MaKH     = hd.MaKH
+JOIN dbo.GioHang         AS gh ON gh.MaGH     = hd.MaGH
+JOIN dbo.CT_GioHang      AS ct ON ct.MaGH     = hd.MaGH
+JOIN dbo.SanPham         AS sp ON sp.MaSP     = ct.MaSP
+JOIN dbo.MauSac          AS ms ON ms.MaMau    = sp.MaMau
+JOIN dbo.KichCo          AS kc ON kc.MaKichCo = sp.MaKichCo
+LEFT JOIN dbo.KhachHang  AS kh ON kh.MaKH     = gh.MaKH
 LEFT JOIN dbo.NhanVien   AS nv ON nv.MaNV     = hd.MaNV
 LEFT JOIN dbo.KhuyenMai  AS km ON km.MaKM     = hd.MaKM;
 GO
@@ -244,10 +251,11 @@ SELECT kh.MaKH,
        m.LanMuaGanNhat
 FROM dbo.KhachHang      AS kh
 JOIN dbo.HangThanhVien  AS h ON h.MaHang = kh.MaHang
-LEFT JOIN (SELECT MaKH, COUNT(*) AS SoLanMua, MAX(NgayLap) AS LanMuaGanNhat
-           FROM dbo.HoaDon
-           WHERE TrangThai = 'HOANTHANH' AND MaKH IS NOT NULL
-           GROUP BY MaKH) AS m ON m.MaKH = kh.MaKH;
+LEFT JOIN (SELECT gh.MaKH, COUNT(*) AS SoLanMua, MAX(hd.NgayLap) AS LanMuaGanNhat
+           FROM dbo.HoaDon AS hd
+           JOIN dbo.GioHang AS gh ON gh.MaGH = hd.MaGH
+           WHERE hd.TrangThai = 'HOANTHANH' AND gh.MaKH IS NOT NULL
+           GROUP BY gh.MaKH) AS m ON m.MaKH = kh.MaKH;
 GO
 
 /* =====================================================================

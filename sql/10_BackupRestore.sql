@@ -28,7 +28,7 @@
      1. Kiểm tra điều kiện, tạo thư mục
      2. Full -> thêm khách 1 -> Diff -> thêm khách 2 -> Log1 -> thêm khách 3
         -> ghi @ThoiDiemAnToan
-     3. SỰ CỐ: UPDATE BienThe SET GiaBan = 1000 quên WHERE (hỏng giá mọi biến thể)
+     3. SỰ CỐ: UPDATE SanPham SET GiaBan = 1000 quên WHERE (hỏng giá mọi sản phẩm)
         -> Log2 (chứa cả sự cố)
      4. Restore sang CSDL mới QLShopThoiTrang_KhoiPhuc:
         FULL (NORECOVERY) -> DIFF (NORECOVERY) -> LOG1 (NORECOVERY)
@@ -86,8 +86,8 @@ CREATE TABLE #ThamSo (
     IdentLS         BIGINT        NULL,
     ThoiDiemAnToan  DATETIME      NULL
 );
-CREATE TABLE #GiaTruoc      (MaBT INT PRIMARY KEY, GiaBan DECIMAL(12,0) NOT NULL);
-CREATE TABLE #GiaKhoiPhuc   (MaBT INT PRIMARY KEY, GiaBan DECIMAL(12,0) NOT NULL);
+CREATE TABLE #GiaTruoc      (MaSP INT PRIMARY KEY, GiaBan DECIMAL(12,0) NOT NULL);
+CREATE TABLE #GiaKhoiPhuc   (MaSP INT PRIMARY KEY, GiaBan DECIMAL(12,0) NOT NULL);
 CREATE TABLE #KhachKhoiPhuc (MaKH INT PRIMARY KEY, SoDienThoai VARCHAR(15) NOT NULL);
 CREATE TABLE #KetQua (
     STT      INT IDENTITY(1,1) PRIMARY KEY,
@@ -104,7 +104,7 @@ BEGIN TRY
         THROW 50000, N'Cần chạy file 10 bằng tài khoản sysadmin.', 1;
     IF (SELECT recovery_model_desc FROM sys.databases WHERE name = N'QLShopThoiTrang') <> N'FULL'
         THROW 50000, N'CSDL phải ở recovery model FULL (file 01) thì mới sao lưu log được.', 1;
-    IF NOT EXISTS (SELECT 1 FROM dbo.BienThe)
+    IF NOT EXISTS (SELECT 1 FROM dbo.SanPham)
         THROW 50000, N'Chưa có dữ liệu mẫu: chạy file 05 trước file 10.', 1;
 
     -- Tạo thư mục bằng tài khoản dịch vụ SQL Server (đã có thì không làm gì)
@@ -114,8 +114,7 @@ BEGIN TRY
     DELETE kh
     FROM dbo.KhachHang AS kh
     WHERE kh.SoDienThoai IN ('0388000001', '0388000002', '0388000003')
-      AND NOT EXISTS (SELECT 1 FROM dbo.HoaDon  AS hd WHERE hd.MaKH = kh.MaKH)
-      AND NOT EXISTS (SELECT 1 FROM dbo.GioHang AS gh WHERE gh.MaKH = kh.MaKH);
+      AND NOT EXISTS (SELECT 1 FROM dbo.GioHang AS gh WHERE gh.MaKH = kh.MaKH);  -- hóa đơn của khách cũng đi qua giỏ
 
     INSERT #ThamSo (Thu, FileFull, FileDiff, FileLog1, FileLog2, DonDuLieuDemo,
                     SoKhachTruoc, SoLSTruoc, IdentKH, IdentLS)
@@ -205,16 +204,16 @@ GO
 DECLARE @Log2 NVARCHAR(400), @Buoc NVARCHAR(100), @Loi NVARCHAR(2048);
 SELECT @Log2 = FileLog2 FROM #ThamSo;
 
-INSERT #GiaTruoc (MaBT, GiaBan) SELECT MaBT, GiaBan FROM dbo.BienThe;
+INSERT #GiaTruoc (MaSP, GiaBan) SELECT MaSP, GiaBan FROM dbo.SanPham;
 
 BEGIN TRY
     SET @Buoc = N'sự cố';
-    UPDATE dbo.BienThe SET GiaBan = 1000;   -- SỰ CỐ: quên WHERE (TR3 ghi LichSuGia cho từng biến thể)
+    UPDATE dbo.SanPham SET GiaBan = 1000;   -- SỰ CỐ: quên WHERE (TR3 ghi LichSuGia cho từng sản phẩm)
 
     INSERT #KetQua (KiemTra, MongDoi, ThucTe)
-    SELECT N'Sự cố: số biến thể bị đổi giá thành 1.000',
+    SELECT N'Sự cố: số sản phẩm bị đổi giá thành 1.000',
            CAST((SELECT COUNT(*) FROM #GiaTruoc) AS NVARCHAR(20)),
-           CAST((SELECT COUNT(*) FROM dbo.BienThe WHERE GiaBan = 1000) AS NVARCHAR(20));
+           CAST((SELECT COUNT(*) FROM dbo.SanPham WHERE GiaBan = 1000) AS NVARCHAR(20));
 
     SET @Buoc = N'Log 2';
     BACKUP LOG QLShopThoiTrang TO DISK = @Log2
@@ -300,19 +299,19 @@ GO
 DECLARE @Loi NVARCHAR(2048), @ConSai INT;
 
 BEGIN TRY
-    INSERT #GiaKhoiPhuc (MaBT, GiaBan)
-    EXEC (N'SELECT MaBT, GiaBan FROM QLShopThoiTrang_KhoiPhuc.dbo.BienThe;');
+    INSERT #GiaKhoiPhuc (MaSP, GiaBan)
+    EXEC (N'SELECT MaSP, GiaBan FROM QLShopThoiTrang_KhoiPhuc.dbo.SanPham;');
     INSERT #KhachKhoiPhuc (MaKH, SoDienThoai)
     EXEC (N'SELECT MaKH, SoDienThoai FROM QLShopThoiTrang_KhoiPhuc.dbo.KhachHang;');
 
     INSERT #KetQua (KiemTra, MongDoi, ThucTe) VALUES
-        (N'Bản khôi phục: số biến thể có giá 1.000 (sự cố)',
+        (N'Bản khôi phục: số sản phẩm có giá 1.000 (sự cố)',
          N'0',
          CAST((SELECT COUNT(*) FROM #GiaKhoiPhuc WHERE GiaBan = 1000) AS NVARCHAR(20))),
-        (N'Bản khôi phục: số biến thể khác giá ngay trước sự cố',
+        (N'Bản khôi phục: số sản phẩm khác giá ngay trước sự cố',
          N'0',
          CAST((SELECT COUNT(*) FROM #GiaTruoc AS g
-               LEFT JOIN #GiaKhoiPhuc AS k ON k.MaBT = g.MaBT
+               LEFT JOIN #GiaKhoiPhuc AS k ON k.MaSP = g.MaSP
                WHERE k.GiaBan IS NULL OR k.GiaBan <> g.GiaBan) AS NVARCHAR(20))),
         (N'Bản khôi phục: có đủ 3 khách demo (sau Full, sau Diff, sau Log1)',
          N'3',
@@ -325,18 +324,18 @@ BEGIN TRY
     -- Chép giá đúng từ bản khôi phục về CSDL chính (TR3 ghi LichSuGia cho lần sửa này)
     UPDATE bt
     SET GiaBan = k.GiaBan
-    FROM dbo.BienThe AS bt
-    JOIN #GiaKhoiPhuc AS k ON k.MaBT = bt.MaBT
+    FROM dbo.SanPham AS bt
+    JOIN #GiaKhoiPhuc AS k ON k.MaSP = bt.MaSP
     WHERE bt.GiaBan <> k.GiaBan;
 
     SELECT @ConSai = COUNT(*)
     FROM #GiaTruoc AS g
-    JOIN dbo.BienThe AS bt ON bt.MaBT = g.MaBT
+    JOIN dbo.SanPham AS bt ON bt.MaSP = g.MaSP
     WHERE bt.GiaBan <> g.GiaBan;
 
     INSERT #KetQua (KiemTra, MongDoi, ThucTe)
-    VALUES (N'CSDL chính sau khi chép giá về: số biến thể còn sai giá', N'0', CAST(@ConSai AS NVARCHAR(20)));
-    PRINT CONCAT(N'Số biến thể còn sai giá: ', @ConSai);
+    VALUES (N'CSDL chính sau khi chép giá về: số sản phẩm còn sai giá', N'0', CAST(@ConSai AS NVARCHAR(20)));
+    PRINT CONCAT(N'Số sản phẩm còn sai giá: ', @ConSai);
 END TRY
 BEGIN CATCH
     SET @Loi = CONCAT(ERROR_NUMBER(), N': ', ERROR_MESSAGE());
@@ -358,21 +357,21 @@ DECLARE @SuaTuBanChup INT, @SoSai INT, @IdentKH BIGINT, @IdentLS BIGINT, @Loi NV
 /* ---------- Lưới an toàn: giá trong CSDL chính phải bằng giá ngay trước sự cố ---------- */
 SELECT @SuaTuBanChup = COUNT(*)
 FROM #GiaTruoc AS g
-JOIN dbo.BienThe AS bt ON bt.MaBT = g.MaBT
+JOIN dbo.SanPham AS bt ON bt.MaSP = g.MaSP
 WHERE bt.GiaBan <> g.GiaBan;
 
 IF @SuaTuBanChup > 0
 BEGIN
     UPDATE bt
     SET GiaBan = g.GiaBan
-    FROM dbo.BienThe AS bt
-    JOIN #GiaTruoc AS g ON g.MaBT = bt.MaBT
+    FROM dbo.SanPham AS bt
+    JOIN #GiaTruoc AS g ON g.MaSP = bt.MaSP
     WHERE bt.GiaBan <> g.GiaBan;
-    RAISERROR(N'Khôi phục không thành công: đã trả giá của %d biến thể về từ bản chụp trước sự cố.', 16, 1, @SuaTuBanChup);
+    RAISERROR(N'Khôi phục không thành công: đã trả giá của %d sản phẩm về từ bản chụp trước sự cố.', 16, 1, @SuaTuBanChup);
 END
 
 INSERT #KetQua (KiemTra, MongDoi, ThucTe)
-VALUES (N'Lưới an toàn: số biến thể phải sửa giá từ bản chụp (khác 0 = khôi phục thất bại)',
+VALUES (N'Lưới an toàn: số sản phẩm phải sửa giá từ bản chụp (khác 0 = khôi phục thất bại)',
         N'0', CAST(ISNULL(@SuaTuBanChup, 0) AS NVARCHAR(20)));
 
 /* ---------- Dọn dữ liệu demo để dữ liệu mẫu giữ nguyên ---------- */
@@ -384,8 +383,7 @@ BEGIN
         DELETE kh
         FROM dbo.KhachHang AS kh
         WHERE kh.SoDienThoai IN ('0388000001', '0388000002', '0388000003')
-          AND NOT EXISTS (SELECT 1 FROM dbo.HoaDon  AS hd WHERE hd.MaKH = kh.MaKH)
-          AND NOT EXISTS (SELECT 1 FROM dbo.GioHang AS gh WHERE gh.MaKH = kh.MaKH);
+          AND NOT EXISTS (SELECT 1 FROM dbo.GioHang AS gh WHERE gh.MaKH = kh.MaKH);  -- hóa đơn của khách cũng đi qua giỏ
 
         -- Dòng LichSuGia của sự cố và của lần chép giá về
         DELETE dbo.LichSuGia WHERE MaLS > @IdentLS;

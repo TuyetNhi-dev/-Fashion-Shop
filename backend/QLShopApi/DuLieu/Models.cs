@@ -2,13 +2,14 @@ using Microsoft.Data.SqlClient;
 
 namespace QLShopWeb;
 
-/// <summary>Một dòng của vw_Web_SanPham. GiaBan = giá gốc, GiaHienTai = giá khách trả (có tính sale).</summary>
-public record BienThe(int MaBT, string SKU, int MaSP, string TenSP, string TenDM, string TenTH,
+/// <summary>Một dòng của vw_Web_SanPham = một sản phẩm (một màu × một size). MaSPDaiDien = MaSP nhỏ nhất của mẫu
+/// (cùng TenSP + thương hiệu), dùng làm mã trang sản phẩm. GiaBan = giá gốc, GiaHienTai = giá khách trả (có tính sale).</summary>
+public record SanPhamWeb(int MaSP, string SKU, int MaSPDaiDien, string TenSP, string TenDM, string TenTH,
                       string TenMau, string TenKichCo, decimal GiaBan, decimal GiaHienTai, string? TenSale,
                       int SoLuongTon, string TinhTrang, string? DuongDanAnh)
 {
-    public static BienThe Doc(SqlDataReader r) => new(
-        r.GetInt32(r.GetOrdinal("MaBT")), r.GetString(r.GetOrdinal("SKU")), r.GetInt32(r.GetOrdinal("MaSP")),
+    public static SanPhamWeb Doc(SqlDataReader r) => new(
+        r.GetInt32(r.GetOrdinal("MaSP")), r.GetString(r.GetOrdinal("SKU")), r.GetInt32(r.GetOrdinal("MaSPDaiDien")),
         r.GetString(r.GetOrdinal("TenSP")), r.GetString(r.GetOrdinal("TenDM")), r.GetString(r.GetOrdinal("TenTH")),
         r.GetString(r.GetOrdinal("TenMau")), r.GetString(r.GetOrdinal("TenKichCo")),
         r.GetDecimal(r.GetOrdinal("GiaBan")), r.GetDecimal(r.GetOrdinal("GiaHienTai")),
@@ -37,11 +38,11 @@ public record KhachHangWeb(int MaKH, string HoTen, int DiemTichLuy, string TenHa
 }
 
 /// <summary>Một món trong giỏ (sp_Web_XemGioHang). GiaBan = giá khách trả lúc này (có tính sale).</summary>
-public record DongGio(int MaBT, string SKU, string TenSP, string TenMau, string TenKichCo, decimal GiaBan, decimal GiaGoc,
+public record DongGio(int MaSP, string SKU, string TenSP, string TenMau, string TenKichCo, decimal GiaBan, decimal GiaGoc,
                       int SoLuong, int SoLuongTon, bool DangKinhDoanh, decimal ThanhTien)
 {
     public static DongGio Doc(SqlDataReader r) => new(
-        r.GetInt32(r.GetOrdinal("MaBT")), r.GetString(r.GetOrdinal("SKU")), r.GetString(r.GetOrdinal("TenSP")),
+        r.GetInt32(r.GetOrdinal("MaSP")), r.GetString(r.GetOrdinal("SKU")), r.GetString(r.GetOrdinal("TenSP")),
         r.GetString(r.GetOrdinal("TenMau")), r.GetString(r.GetOrdinal("TenKichCo")), r.GetDecimal(r.GetOrdinal("GiaBan")),
         r.GetDecimal(r.GetOrdinal("GiaGoc")),
         r.GetInt32(r.GetOrdinal("SoLuong")), r.GetInt32(r.GetOrdinal("SoLuongTon")),

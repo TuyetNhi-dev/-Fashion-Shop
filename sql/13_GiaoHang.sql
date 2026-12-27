@@ -24,7 +24,7 @@
    (giữ nguyên số liệu hóa đơn của các file trước).
 
    BẢNG MÃ LỖI 503xx
-   TR12 trg_GiaoHang_TrangThai  50301 giao hàng cho hóa đơn không phải ONLINE
+   TR13 trg_GiaoHang_TrangThai  50301 giao hàng cho hóa đơn không phải ONLINE
                                 50302 dòng giao hàng mới không ở trạng thái CHOXACNHAN
                                 50303 bước chuyển trạng thái không được phép
                                 50304 hóa đơn đã hủy mà giao hàng chuyển sang trạng thái khác DAHUY
@@ -62,7 +62,7 @@ CREATE TABLE dbo.DonViVanChuyen (
 GO
 
 CREATE TABLE dbo.GiaoHang (
-    MaHD             INT               NOT NULL,  -- 1-1 với HoaDon ONLINE (TR12 kiểm tra kênh)
+    MaHD             INT               NOT NULL,  -- 1-1 với HoaDon ONLINE (TR13 kiểm tra kênh)
     TenNguoiNhan     NVARCHAR(100)     NOT NULL,  -- có thể khác chủ tài khoản (mua tặng)
     SoDienThoaiNhan  VARCHAR(15)       NOT NULL,
     DiaChiNhan       NVARCHAR(200)     NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE dbo.GiaoHang (
     MaDVVC           INT               NULL,      -- gán khi bàn giao cho đơn vị vận chuyển
     MaVanDon         VARCHAR(30)       NULL,
     TrangThai        VARCHAR(12)       NOT NULL CONSTRAINT DF_GiaoHang_TrangThai DEFAULT ('CHOXACNHAN'),
-    GhiChu           NVARCHAR(200)     NULL,      -- ghi chú của lần đổi trạng thái gần nhất (TR12 chép vào lịch sử)
+    GhiChu           NVARCHAR(200)     NULL,      -- ghi chú của lần đổi trạng thái gần nhất (TR13 chép vào lịch sử)
     CONSTRAINT PK_GiaoHang PRIMARY KEY (MaHD),
     CONSTRAINT FK_GiaoHang_HoaDon FOREIGN KEY (MaHD) REFERENCES dbo.HoaDon (MaHD),
     CONSTRAINT FK_GiaoHang_DonViVanChuyen FOREIGN KEY (MaDVVC) REFERENCES dbo.DonViVanChuyen (MaDVVC),
@@ -89,7 +89,7 @@ CREATE UNIQUE NONCLUSTERED INDEX UQ_GiaoHang_DVVC_MaVanDon
     ON dbo.GiaoHang (MaDVVC, MaVanDon) WHERE MaVanDon IS NOT NULL;
 GO
 
--- Ghi bởi TR12, giống LichSuGia ghi bởi TR3
+-- Ghi bởi TR13, giống LichSuGia ghi bởi TR3
 CREATE TABLE dbo.LichSuGiaoHang (
     MaLSGH        INT IDENTITY(1,1) NOT NULL,
     MaHD          INT               NOT NULL,
@@ -105,7 +105,7 @@ CREATE TABLE dbo.LichSuGiaoHang (
 GO
 
 /* =====================================================================
-   2. TRIGGER TR12: kênh bán, bước chuyển trạng thái, hủy theo hóa đơn, ghi lịch sử
+   2. TRIGGER TR13: kênh bán, bước chuyển trạng thái, hủy theo hóa đơn, ghi lịch sử
    shortcut: hủy hóa đơn bằng sp_HuyHoaDon không tự chuyển GiaoHang sang DAHUY
    (TR7 ở file 04 không biết bảng này); sau khi hủy thì cập nhật GiaoHang sang DAHUY.
    ===================================================================== */
@@ -153,7 +153,7 @@ GO
 
 /* =====================================================================
    3. DỮ LIỆU MẪU (một transaction)
-   Đi qua từng bước bằng UPDATE để TR12 tự ghi lịch sử, rồi đặt lại
+   Đi qua từng bước bằng UPDATE để TR13 tự ghi lịch sử, rồi đặt lại
    LichSuGiaoHang.ThoiGian theo dòng thời gian mẫu (cách 12 giờ một bước
    kể từ lúc lập hóa đơn), giống cách file 05 sửa LichSuGia.NgayThayDoi.
    Kết quả: HĐ6, 9, 18 đã giao; HĐ13 giao thất bại một lần rồi giao lại
@@ -176,7 +176,8 @@ BEGIN TRANSACTION;
            IIF(hd.MaHD = 18, '0909555018', kh.SoDienThoai),
            IIF(hd.MaHD = 18, N'Q. Hải Châu, TP. Đà Nẵng', kh.DiaChi),
            IIF(hd.MaHD = 18, 45000, 30000)
-    FROM dbo.HoaDon AS hd JOIN dbo.KhachHang AS kh ON kh.MaKH = hd.MaKH
+    FROM dbo.HoaDon AS hd JOIN dbo.GioHang AS gh ON gh.MaGH = hd.MaGH
+    JOIN dbo.KhachHang AS kh ON kh.MaKH = gh.MaKH
     WHERE hd.MaHD IN (6, 9, 13, 18, 22);
 
     UPDATE dbo.GiaoHang SET TrangThai = 'DAXACNHAN', GhiChu = N'Shop đã xác nhận và đóng gói';
@@ -208,15 +209,15 @@ GO
    ===================================================================== */
 DECLARE @Ca TABLE (STT INT IDENTITY PRIMARY KEY, KiemTra NVARCHAR(200), MongDoi INT, Lenh NVARCHAR(MAX), ThucTe INT NULL);
 INSERT @Ca (KiemTra, MongDoi, Lenh) VALUES
-    (N'TR12: giao hàng cho hóa đơn tại quầy (HĐ1) bị chặn', 50301,
+    (N'TR13: giao hàng cho hóa đơn tại quầy (HĐ1) bị chặn', 50301,
      N'INSERT dbo.GiaoHang (MaHD, TenNguoiNhan, SoDienThoaiNhan, DiaChiNhan) VALUES (1, N''A'', ''0909000001'', N''B'');'),
-    (N'TR12: dòng giao hàng mới không ở CHOXACNHAN bị chặn', 50302,
+    (N'TR13: dòng giao hàng mới không ở CHOXACNHAN bị chặn', 50302,
      N'INSERT dbo.GiaoHang (MaHD, TenNguoiNhan, SoDienThoaiNhan, DiaChiNhan, TrangThai) VALUES (1, N''A'', ''0909000001'', N''B'', ''DAXACNHAN'');'),
-    (N'TR12: lùi trạng thái DAGIAO -> DANGGIAO (HĐ6) bị chặn', 50303,
+    (N'TR13: lùi trạng thái DAGIAO -> DANGGIAO (HĐ6) bị chặn', 50303,
      N'UPDATE dbo.GiaoHang SET TrangThai = ''DANGGIAO'' WHERE MaHD = 6;'),
-    (N'TR12: hủy đơn đã giao DAGIAO -> DAHUY (HĐ6) bị chặn', 50303,
+    (N'TR13: hủy đơn đã giao DAGIAO -> DAHUY (HĐ6) bị chặn', 50303,
      N'UPDATE dbo.GiaoHang SET TrangThai = ''DAHUY'' WHERE MaHD = 6;'),
-    (N'TR12: DANGGIAO -> DAGIAO (HĐ22) thì được, ghi thêm 1 dòng lịch sử', 0,
+    (N'TR13: DANGGIAO -> DAGIAO (HĐ22) thì được, ghi thêm 1 dòng lịch sử', 0,
      N'DECLARE @n INT = (SELECT COUNT(*) FROM dbo.LichSuGiaoHang WHERE MaHD = 22);
        UPDATE dbo.GiaoHang SET TrangThai = ''DAGIAO'' WHERE MaHD = 22;
        IF (SELECT COUNT(*) FROM dbo.LichSuGiaoHang WHERE MaHD = 22) <> @n + 1 THROW 50399, N''Không ghi lịch sử'', 1;'),
@@ -226,14 +227,14 @@ INSERT @Ca (KiemTra, MongDoi, Lenh) VALUES
      N'UPDATE g SET MaDVVC = x.MaDVVC, MaVanDon = x.MaVanDon
        FROM dbo.GiaoHang AS g CROSS JOIN (SELECT MaDVVC, MaVanDon FROM dbo.GiaoHang WHERE MaHD = 6) AS x
        WHERE g.MaHD = 22;'),
-    (N'TR12: giao thất bại rồi hủy (HĐ22) thì hóa đơn bị hủy, tồn MaBT 12 +1', 0,
-     N'DECLARE @Ton INT = (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 12);
+    (N'TR13: giao thất bại rồi hủy (HĐ22) thì hóa đơn bị hủy, tồn MaSP 12 +1', 0,
+     N'DECLARE @Ton INT = (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 12);
        UPDATE dbo.GiaoHang SET TrangThai = ''GIAOTHATBAI'', GhiChu = N''Sai địa chỉ'' WHERE MaHD = 22;
        UPDATE dbo.GiaoHang SET TrangThai = ''DAHUY'',       GhiChu = N''Hoàn về shop'' WHERE MaHD = 22;
        IF (SELECT TrangThai FROM dbo.HoaDon WHERE MaHD = 22) <> ''DAHUY''
-          OR (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 12) <> @Ton + 1
+          OR (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 12) <> @Ton + 1
            THROW 50399, N''Hủy giao hàng không hủy hóa đơn'', 1;'),
-    (N'TR12: hóa đơn đã hủy thì giao hàng không đi tiếp được', 50304,
+    (N'TR13: hóa đơn đã hủy thì giao hàng không đi tiếp được', 50304,
      N'UPDATE dbo.HoaDon SET TrangThai = ''DAHUY'' WHERE MaHD = 22;
        UPDATE dbo.GiaoHang SET TrangThai = ''GIAOTHATBAI'' WHERE MaHD = 22;');
 

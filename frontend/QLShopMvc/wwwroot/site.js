@@ -1,7 +1,7 @@
 /* =====================================================================
    Website bán hàng gọi REST API /api (Api.cs) thay vì gửi form và tải lại trang:
      - Trang sản phẩm: "Mua ngay" -> POST /api/giohang
-     - Giỏ hàng: sửa số lượng / bỏ món -> PUT /api/giohang/{maBT}; đặt hàng -> POST /api/giohang/thanhtoan
+     - Giỏ hàng: sửa số lượng / bỏ món -> PUT /api/giohang/{maSP}; đặt hàng -> POST /api/giohang/thanhtoan
    Trình duyệt tắt JavaScript thì các form vẫn gửi như cũ (Razor Pages xử lý).
    ===================================================================== */
 'use strict';
@@ -57,12 +57,12 @@ document.addEventListener('submit', async e => {
     const f = e.target;
     if (!f.matches('form[action*="handler=Them"]')) return;
     e.preventDefault();
-    const maBT = Number(new FormData(f).get('maBT'));
+    const maSP = Number(new FormData(f).get('maSPChon'));
     const soLuong = Number(new FormData(f).get('soLuong')) || 1;
     const nut = f.querySelector('button[type="submit"]');
     nut.disabled = true;
     try {
-        const kq = await goiApi('POST', '/giohang', { maBT, soLuong });
+        const kq = await goiApi('POST', '/giohang', { maSP, soLuong });
         const gio = await goiApi('GET', '/giohang');
         capNhatIconGio(gio.soMon);
         bao(`Đã thêm vào giỏ (món này đang có ${kq.soLuong} cái).`);
@@ -77,9 +77,9 @@ document.addEventListener('submit', async e => {
 async function veLaiGio() {
     const gio = await goiApi('GET', '/giohang');
     if (gio.dong.length === 0) return location.reload();  // hiện trạng thái "giỏ trống" của trang
-    const theo = new Map(gio.dong.map(d => [d.maBT, d]));
-    for (const li of document.querySelectorAll('.ds-gio li[data-mabt]')) {
-        const d = theo.get(Number(li.dataset.mabt));
+    const theo = new Map(gio.dong.map(d => [d.maSP, d]));
+    for (const li of document.querySelectorAll('.ds-gio li[data-masp]')) {
+        const d = theo.get(Number(li.dataset.masp));
         if (!d) { li.remove(); continue; }
         li.classList.toggle('thieu', !d.duHang);
         li.querySelector('.tien').textContent = tienVi(d.thanhTien);
@@ -99,10 +99,10 @@ document.addEventListener('submit', async e => {
     if (!f.matches('form[action*="handler=Sua"]')) return;
     e.preventDefault();
     const fd = new FormData(f);
-    const maBT = Number(fd.get('maBT'));
+    const maSP = Number(fd.get('maSP'));
     const soLuong = Number(fd.get('soLuong'));
     try {
-        await goiApi('PUT', `/giohang/${maBT}`, { soLuong });
+        await goiApi('PUT', `/giohang/${maSP}`, { soLuong });
         await veLaiGio();
         bao(soLuong === 0 ? 'Đã bỏ món khỏi giỏ.' : 'Đã cập nhật số lượng.');
     } catch (err) {
@@ -147,7 +147,7 @@ document.addEventListener('click', e => {
     if (nut) doiAnhChinh(nut);
 });
 document.addEventListener('change', e => {
-    if (!e.target.matches('.ct-form input[name="maBT"]')) return;
+    if (!e.target.matches('.ct-form input[name="maSPChon"]')) return;
     doiAnhChinh(e.target);
     const tt = document.getElementById('tinh-trang');
     if (tt) tt.textContent = e.target.dataset.ton;

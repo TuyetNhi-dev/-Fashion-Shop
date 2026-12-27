@@ -141,15 +141,16 @@ DENY  EXECUTE ON dbo.sp_HuyHoaDon     TO r_ThuNgan;
 -- Đọc
 GRANT SELECT ON dbo.vw_TonKho        TO r_ThuNgan;
 GRANT SELECT ON dbo.vw_ChiTietHoaDon TO r_ThuNgan;  -- tra cứu hóa đơn khi đổi trả (view không có Email, địa chỉ)
-GRANT SELECT ON dbo.BienThe          TO r_ThuNgan;
+GRANT SELECT ON dbo.SanPham          TO r_ThuNgan;
 GRANT SELECT ON dbo.KhuyenMai        TO r_ThuNgan;
 GRANT SELECT ON dbo.HangThanhVien    TO r_ThuNgan;
 GRANT SELECT (MaKH, HoTen, SoDienThoai, DiemTichLuy, MaHang) ON dbo.KhachHang TO r_ThuNgan;  -- mức cột
 
 -- Cấm
-DENY UPDATE                 ON dbo.BienThe      TO r_ThuNgan;
+DENY UPDATE                 ON dbo.SanPham      TO r_ThuNgan;
 DENY INSERT, UPDATE, DELETE ON dbo.HoaDon       TO r_ThuNgan;
-DENY INSERT, UPDATE, DELETE ON dbo.CT_HoaDon    TO r_ThuNgan;
+DENY INSERT, UPDATE, DELETE ON dbo.GioHang      TO r_ThuNgan;  -- giỏ tại quầy chỉ do sp_BanHang tạo
+DENY INSERT, UPDATE, DELETE ON dbo.CT_GioHang   TO r_ThuNgan;
 DENY SELECT                 ON dbo.PhieuNhap    TO r_ThuNgan;  -- giá nhập là bí mật kinh doanh
 DENY SELECT                 ON dbo.CT_PhieuNhap TO r_ThuNgan;
 DENY SELECT                 ON dbo.NhanVien     TO r_ThuNgan;  -- có cột lương
@@ -161,16 +162,16 @@ GRANT EXECUTE ON TYPE::dbo.KieuDanhSachNhap TO r_ThuKho;
 GRANT SELECT ON dbo.PhieuNhap    TO r_ThuKho;
 GRANT SELECT ON dbo.CT_PhieuNhap TO r_ThuKho;
 GRANT SELECT ON dbo.vw_TonKho    TO r_ThuKho;
-GRANT SELECT ON dbo.SanPham      TO r_ThuKho;  -- tra cứu khi tạo biến thể mới
 GRANT SELECT ON dbo.MauSac       TO r_ThuKho;
 GRANT SELECT ON dbo.KichCo       TO r_ThuKho;
 GRANT SELECT, INSERT, UPDATE ON dbo.NhaCungCap TO r_ThuKho;  -- "quản lý nhà cung cấp" (mục 1.1)
 
-GRANT SELECT, INSERT ON dbo.BienThe TO r_ThuKho;
-GRANT UPDATE (TonToiThieu, TrangThai) ON dbo.BienThe TO r_ThuKho;  -- mức cột: không sửa được GiaBan, SoLuongTon
+GRANT SELECT, INSERT ON dbo.SanPham TO r_ThuKho;  -- thêm màu/size mới (mỗi màu × size là một sản phẩm)
+GRANT UPDATE (TonToiThieu, TrangThai) ON dbo.SanPham TO r_ThuKho;  -- mức cột: không sửa được GiaBan, SoLuongTon
 
 DENY SELECT ON dbo.HoaDon    TO r_ThuKho;
-DENY SELECT ON dbo.CT_HoaDon TO r_ThuKho;
+DENY SELECT ON dbo.GioHang    TO r_ThuKho;  -- dòng giỏ = dòng hàng của hóa đơn
+DENY SELECT ON dbo.CT_GioHang TO r_ThuKho;
 DENY SELECT ON dbo.KhachHang TO r_ThuKho;
 
 /* ---------- r_WebApp: tài khoản website bán online ---------- */
@@ -201,8 +202,8 @@ GO
    Câu lệnh SELECT gán vào biến để không in bảng kết quả ra màn hình.
    Riêng sp_BaoCaoDoanhThu vẫn in 3 bảng (rỗng) trước bảng kết quả kiểm thử.
 
-   Số liệu từ file 05: MaBT 33 tồn 6; MaBT 19 = SP005-M08-L; HĐ22 chưa hủy và
-   chưa có phiếu đổi trả; KH1 có giỏ đang mua (MaBT 22, 29); MaNCC 1 có sẵn.
+   Số liệu từ file 05: MaSP 33 tồn 6; MaSP 19 = SP005-M08-L; HĐ22 chưa hủy và
+   chưa có phiếu đổi trả; KH1 có giỏ đang mua (MaSP 22, 29); MaNCC 1 có sẵn.
    ROLLBACK không trả lại số IDENTITY đã cấp, nên cuối phần này đặt lại
    IDENTITY về giá trị trước khi kiểm thử (hóa đơn tiếp theo vẫn là MaHD 24).
    ===================================================================== */
@@ -225,8 +226,8 @@ INSERT @Ca (VaiTro, NguoiDung, ThaoTac, Lenh, MongDoi, GiuLai) VALUES
 -- Admin
 (N'Admin',    N'admin.quan',  N'SELECT NhanVien.LuongCoBan',
  N'DECLARE @n DECIMAL(12,0); SELECT @n = MAX(LuongCoBan) FROM dbo.NhanVien;', N'Được', 0),
-(N'Admin',    N'admin.quan',  N'UPDATE trực tiếp BienThe.GiaBan (db_owner)',
- N'UPDATE dbo.BienThe SET GiaBan = GiaBan + 1000 WHERE MaBT = 19;', N'Được', 0),
+(N'Admin',    N'admin.quan',  N'UPDATE trực tiếp SanPham.GiaBan (db_owner)',
+ N'UPDATE dbo.SanPham SET GiaBan = GiaBan + 1000 WHERE MaSP = 19;', N'Được', 0),
 
 -- Quản lý
 (N'Quản lý',  N'quanly.ha',   N'Xem báo cáo: SELECT vw_DoanhThuThang',
@@ -257,11 +258,13 @@ INSERT @Ca (VaiTro, NguoiDung, ThaoTac, Lenh, MongDoi, GiuLai) VALUES
  N'DECLARE @n DECIMAL(12,0); SELECT @n = MAX(DonGiaNhap) FROM dbo.CT_PhieuNhap;', N'Bị chặn', 0),
 (N'Thu ngân', N'thungan.anh', N'SELECT NhanVien',
  N'DECLARE @x NVARCHAR(100); SELECT TOP (1) @x = HoTen FROM dbo.NhanVien;', N'Bị chặn', 0),
-(N'Thu ngân', N'thungan.anh', N'UPDATE trực tiếp BienThe.SoLuongTon',
- N'UPDATE dbo.BienThe SET SoLuongTon = 999 WHERE MaBT = 19;', N'Bị chặn', 0),
+(N'Thu ngân', N'thungan.anh', N'UPDATE trực tiếp SanPham.SoLuongTon',
+ N'UPDATE dbo.SanPham SET SoLuongTon = 999 WHERE MaSP = 19;', N'Bị chặn', 0),
 (N'Thu ngân', N'thungan.anh', N'UPDATE trực tiếp HoaDon (tự hủy HĐ22)',
  N'UPDATE dbo.HoaDon SET TrangThai = ''DAHUY'' WHERE MaHD = 22;', N'Bị chặn', 0),
-(N'Thu ngân', N'thungan.anh', N'EXEC sp_BanHang (khách lẻ, 1 × MaBT 33)',
+(N'Thu ngân', N'thungan.anh', N'UPDATE trực tiếp CT_GioHang (sửa dòng hàng của hóa đơn)',
+ N'UPDATE dbo.CT_GioHang SET SoLuong = 9 WHERE MaGH = 1;', N'Bị chặn', 0),
+(N'Thu ngân', N'thungan.anh', N'EXEC sp_BanHang (khách lẻ, 1 × MaSP 33)',
  N'DECLARE @Ds dbo.KieuDanhSachHang; INSERT @Ds VALUES (33, 1); EXEC dbo.sp_BanHang @MaNV = 4, @DanhSach = @Ds;', N'Được', 0),
 (N'Thu ngân', N'thungan.anh', N'EXEC sp_ThemKhachHang',
  N'EXEC dbo.sp_ThemKhachHang @HoTen = N''Khách thử phân quyền'', @SoDienThoai = ''0399999999'';', N'Được', 0),
@@ -269,17 +272,17 @@ INSERT @Ca (VaiTro, NguoiDung, ThaoTac, Lenh, MongDoi, GiuLai) VALUES
  N'EXEC dbo.sp_HuyHoaDon @MaHD = 22, @MaNV = 2;', N'Bị chặn', 0),
 
 -- Thủ kho
-(N'Thủ kho',  N'thukho.nam',  N'UPDATE BienThe.TonToiThieu (cấp mức cột)',
- N'UPDATE dbo.BienThe SET TonToiThieu = 3 WHERE MaBT = 19;', N'Được', 0),
-(N'Thủ kho',  N'thukho.nam',  N'UPDATE BienThe.GiaBan (không được cấp cột)',
- N'UPDATE dbo.BienThe SET GiaBan = 1000 WHERE MaBT = 19;', N'Bị chặn', 0),
+(N'Thủ kho',  N'thukho.nam',  N'UPDATE SanPham.TonToiThieu (cấp mức cột)',
+ N'UPDATE dbo.SanPham SET TonToiThieu = 3 WHERE MaSP = 19;', N'Được', 0),
+(N'Thủ kho',  N'thukho.nam',  N'UPDATE SanPham.GiaBan (không được cấp cột)',
+ N'UPDATE dbo.SanPham SET GiaBan = 1000 WHERE MaSP = 19;', N'Bị chặn', 0),
 (N'Thủ kho',  N'thukho.nam',  N'SELECT PhieuNhap',
  N'DECLARE @n INT; SELECT @n = COUNT(*) FROM dbo.PhieuNhap;', N'Được', 0),
 (N'Thủ kho',  N'thukho.nam',  N'SELECT HoaDon',
  N'DECLARE @n INT; SELECT @n = COUNT(*) FROM dbo.HoaDon;', N'Bị chặn', 0),
 (N'Thủ kho',  N'thukho.nam',  N'SELECT KhachHang',
  N'DECLARE @n INT; SELECT @n = COUNT(*) FROM dbo.KhachHang;', N'Bị chặn', 0),
-(N'Thủ kho',  N'thukho.nam',  N'EXEC sp_NhapHang (5 × MaBT 19)',
+(N'Thủ kho',  N'thukho.nam',  N'EXEC sp_NhapHang (5 × MaSP 19)',
  N'DECLARE @N dbo.KieuDanhSachNhap; INSERT @N VALUES (19, 5, 1000); EXEC dbo.sp_NhapHang @MaNCC = 1, @MaNV = 8, @DanhSach = @N;', N'Được', 0),
 (N'Thủ kho',  N'thukho.nam',  N'EXEC sp_HuyHoaDon',
  N'EXEC dbo.sp_HuyHoaDon @MaHD = 22, @MaNV = 2;', N'Bị chặn', 0),
@@ -290,7 +293,7 @@ INSERT @Ca (VaiTro, NguoiDung, ThaoTac, Lenh, MongDoi, GiuLai) VALUES
 (N'WebApp',   N'web.shop',    N'SELECT KhuyenMai',
  N'DECLARE @n INT; SELECT @n = COUNT(*) FROM dbo.KhuyenMai;', N'Được', 0),
 (N'WebApp',   N'web.shop',    N'EXEC sp_ThemVaoGioHang rồi sp_ThanhToanGioHang (KH1)',
- N'EXEC dbo.sp_ThemVaoGioHang @MaKH = 1, @MaBT = 22, @SoLuong = 1; EXEC dbo.sp_ThanhToanGioHang @MaKH = 1, @PhuongThuc = ''VIDIENTU'', @MaGiaoDich = ''ZZTEST-WEB-0001'';', N'Được', 0),
+ N'EXEC dbo.sp_ThemVaoGioHang @MaKH = 1, @MaSP = 22, @SoLuong = 1; EXEC dbo.sp_ThanhToanGioHang @MaKH = 1, @PhuongThuc = ''VIDIENTU'', @MaGiaoDich = ''ZZTEST-WEB-0001'';', N'Được', 0),
 (N'WebApp',   N'web.shop',    N'DELETE trực tiếp CT_GioHang',
  N'DELETE dbo.CT_GioHang WHERE MaGH = 1;', N'Bị chặn', 0),
 (N'WebApp',   N'web.shop',    N'SELECT HoaDon.MaGiaoDich',
@@ -325,12 +328,12 @@ INSERT @Ca (VaiTro, NguoiDung, ThaoTac, Lenh, MongDoi, GiuLai) VALUES
  N'DECLARE @n INT; SELECT @n = COUNT(*) FROM dbo.CT_PhieuNhap;', N'Bị chặn', 0),
 
 -- c) REVOKE một DENY: chỉ gỡ lệnh cấm, không tự sinh ra quyền
-(N'(dbo)',    NULL,           N'c1. REVOKE UPDATE ON BienThe FROM r_ThuNgan (gỡ DENY)',
- N'REVOKE UPDATE ON dbo.BienThe FROM r_ThuNgan;', N'Được', 1),
-(N'Thu ngân', N'thungan.anh', N'c2. UPDATE BienThe sau khi gỡ DENY: vẫn chặn vì chưa có GRANT',
- N'UPDATE dbo.BienThe SET TonToiThieu = 3 WHERE MaBT = 19;', N'Bị chặn', 0),
-(N'(dbo)',    NULL,           N'c3. DENY UPDATE ON BienThe TO r_ThuNgan (đặt lại như ma trận)',
- N'DENY UPDATE ON dbo.BienThe TO r_ThuNgan;', N'Được', 1),
+(N'(dbo)',    NULL,           N'c1. REVOKE UPDATE ON SanPham FROM r_ThuNgan (gỡ DENY)',
+ N'REVOKE UPDATE ON dbo.SanPham FROM r_ThuNgan;', N'Được', 1),
+(N'Thu ngân', N'thungan.anh', N'c2. UPDATE SanPham sau khi gỡ DENY: vẫn chặn vì chưa có GRANT',
+ N'UPDATE dbo.SanPham SET TonToiThieu = 3 WHERE MaSP = 19;', N'Bị chặn', 0),
+(N'(dbo)',    NULL,           N'c3. DENY UPDATE ON SanPham TO r_ThuNgan (đặt lại như ma trận)',
+ N'DENY UPDATE ON dbo.SanPham TO r_ThuNgan;', N'Được', 1),
 
 -- d) WITH GRANT OPTION và REVOKE GRANT OPTION FOR ... CASCADE
 (N'(dbo)',    NULL,           N'd1. GRANT SELECT ON vw_DoanhThuThang TO r_QuanLy WITH GRANT OPTION',

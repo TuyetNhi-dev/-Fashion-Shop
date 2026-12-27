@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
    File 20: thêm danh mục sản phẩm (trang quản trị /quanly/ -> Danh mục)
             sp_ThemDanhMuc  thêm tay một danh mục

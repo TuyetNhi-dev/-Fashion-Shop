@@ -60,11 +60,11 @@ public abstract class CoSo(Db db) : Controller
                                  string? linkSua = null, string? linkThem = null)
         => View("~/Views/Shared/Bang.cshtml", new BangVM(tieuDe, dong, ghiChu, bang, khoa, linkSua, linkThem));
 
-    /// <summary>Gom các ô sl_{MaBT} (và dg_{MaBT} khi nhập hàng) của trang chọn hàng thành bảng cho TVP; ô trống / 0 bị bỏ qua.</summary>
+    /// <summary>Gom các ô sl_{MaSP} (và dg_{MaSP} khi nhập hàng) của trang chọn hàng thành bảng cho TVP; ô trống / 0 bị bỏ qua.</summary>
     protected DataTable Chon(bool coGia)
     {
         var t = new DataTable();
-        t.Columns.Add("MaBT", typeof(int)); t.Columns.Add("SoLuong", typeof(int));
+        t.Columns.Add("MaSP", typeof(int)); t.Columns.Add("SoLuong", typeof(int));
         if (coGia) t.Columns.Add("DonGiaNhap", typeof(int));
         foreach (var k in Request.Form.Keys.Where(k => k.StartsWith("sl_")))
         {
@@ -78,8 +78,8 @@ public abstract class CoSo(Db db) : Controller
         return t;
     }
 
-    protected async Task<List<Dictionary<string, object?>>> DsBienThe() => await db.BangAsync(
-        "SELECT MaBT, SKU, TenSP, TenMau, TenKichCo, GiaBan, SoLuongTon FROM dbo.vw_TonKho WHERE DangKinhDoanh = 1 ORDER BY TenSP, TenMau, ThuTuKichCo");
+    protected async Task<List<Dictionary<string, object?>>> DsHang() => await db.BangAsync(
+        "SELECT MaSP, SKU, TenSP, TenMau, TenKichCo, GiaBan, SoLuongTon FROM dbo.vw_TonKho WHERE DangKinhDoanh = 1 ORDER BY TenSP, TenMau, ThuTuKichCo");
 
     protected IActionResult Form(string tieuDe, string action, string? ghiChu, params Truong[] t)
         => View("~/Views/Shared/Form.cshtml", new FormVM(tieuDe, action, t, ghiChu));
@@ -313,19 +313,22 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     const string QL = "Admin,QuanLy";
 
     // ---------- Ảnh sản phẩm: tải lên từ web, lưu file vào wwwroot/images và ghi đường dẫn vào HinhAnh ----------
+    // Ảnh gắn theo MaSP; các size cùng màu dùng chung ảnh, nên trang gom theo (tên, thương hiệu, màu)
+    // và một lần tải làm ảnh chính cho mọi size của màu đó. MaSP trong form = MaSP nhỏ nhất của màu.
     [Authorize(Roles = QL), HttpGet]
     public async Task<IActionResult> AnhSanPham() => View(await db.BangAsync(
         """
-        SELECT x.MaSP, sp.TenSP, x.MaMau, m.TenMau, h.DuongDan
-        FROM (SELECT DISTINCT MaSP, MaMau FROM dbo.BienThe) x
-        JOIN dbo.SanPham sp ON sp.MaSP = x.MaSP
+        SELECT x.MaSP, x.TenSP, m.TenMau, x.SoSize, a.DuongDan
+        FROM (SELECT MIN(MaSP) AS MaSP, TenSP, MaTH, MaMau, COUNT(*) AS SoSize FROM dbo.SanPham GROUP BY TenSP, MaTH, MaMau) x
         JOIN dbo.MauSac m ON m.MaMau = x.MaMau
-        LEFT JOIN dbo.HinhAnh h ON h.MaSP = x.MaSP AND h.MaMau = x.MaMau
-        ORDER BY x.MaSP, x.MaMau
+        OUTER APPLY (SELECT TOP (1) h.DuongDan FROM dbo.HinhAnh h JOIN dbo.SanPham s ON s.MaSP = h.MaSP
+                     WHERE s.TenSP = x.TenSP AND s.MaTH = x.MaTH AND s.MaMau = x.MaMau
+                     ORDER BY h.LaAnhChinh DESC, h.ThuTu, h.MaSP) a
+        ORDER BY x.TenSP, x.MaMau
         """));
 
     [Authorize(Roles = QL), HttpPost, RequestSizeLimit(6_000_000)]
-    public async Task<IActionResult> AnhSanPham(int maSP, int maMau, IFormFile? file)
+    public async Task<IActionResult> AnhSanPham(int maSP, IFormFile? file)
     {
         string? Loi()
         {
@@ -345,46 +348,54 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
                  : dau is [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50] ? ".webp" : null;
         if (duoi is null) { TempData["Err"] = "Chỉ nhận ảnh JPG, PNG hoặc WEBP."; return RedirectToAction(nameof(AnhSanPham)); }
 
-        var ten = $"sp{maSP:000}-m{maMau:00}-{DateTime.Now:yyyyMMddHHmmss}{duoi}";  // tên mới mỗi lần tải để trình duyệt không giữ ảnh cũ
+        // tên mới mỗi lần tải để trình duyệt không giữ ảnh cũ; tiền tố web- để phân biệt với ảnh mẫu (sp001-m01.jpg)
+        var ten = $"web-sp{maSP:000}-{DateTime.Now:yyyyMMddHHmmss}{duoi}";
         var thuMuc = Path.Combine(env.WebRootPath, "images");
         Directory.CreateDirectory(thuMuc);
         var duongDan = "/images/" + ten;
-        var cu = (await db.BangAsync("SELECT DuongDan FROM dbo.HinhAnh WHERE MaSP = @sp AND MaMau = @m", P("@sp", maSP), P("@m", maMau))).FirstOrDefault()?["DuongDan"] as string;
+        // các size cùng màu với @sp (cùng TenSP, thương hiệu, màu)
+        const string CungMau = "SELECT s.MaSP FROM dbo.SanPham s JOIN dbo.SanPham g ON g.MaSP = @sp AND s.TenSP = g.TenSP AND s.MaTH = g.MaTH AND s.MaMau = g.MaMau";
+        var cu = (await db.BangAsync($"SELECT DISTINCT DuongDan FROM dbo.HinhAnh WHERE LaAnhChinh = 1 AND MaSP IN ({CungMau})", P("@sp", maSP)))
+                 .Select(r => (string)r["DuongDan"]!).ToList();
         await using (var f = System.IO.File.Create(Path.Combine(thuMuc, ten))) await file.CopyToAsync(f);
         try
         {
-            await db.LenhAsync(
-                """
-                IF EXISTS (SELECT 1 FROM dbo.HinhAnh WHERE MaSP = @sp AND MaMau = @m)
-                    UPDATE dbo.HinhAnh SET DuongDan = @d WHERE MaSP = @sp AND MaMau = @m;
-                ELSE
-                    INSERT dbo.HinhAnh (MaSP, MaMau, DuongDan, ThuTu, LaAnhChinh)
-                    VALUES (@sp, @m, @d, ISNULL((SELECT MAX(ThuTu) FROM dbo.HinhAnh WHERE MaSP = @sp), 0) + 1,
-                            IIF(EXISTS (SELECT 1 FROM dbo.HinhAnh WHERE MaSP = @sp AND LaAnhChinh = 1), 0, 1));
-                SELECT 1;
-                """, P("@sp", maSP), P("@m", maMau), P("@d", duongDan));
+            var n = await db.LenhAsync(
+                $"""
+                SET XACT_ABORT ON;
+                BEGIN TRAN;
+                UPDATE dbo.HinhAnh SET DuongDan = @d WHERE LaAnhChinh = 1 AND MaSP IN ({CungMau});
+                INSERT dbo.HinhAnh (MaSP, DuongDan, ThuTu, LaAnhChinh)
+                SELECT c.MaSP, @d, ISNULL((SELECT MAX(h.ThuTu) FROM dbo.HinhAnh h WHERE h.MaSP = c.MaSP), 0) + 1, 1
+                FROM ({CungMau}) c
+                WHERE NOT EXISTS (SELECT 1 FROM dbo.HinhAnh h WHERE h.MaSP = c.MaSP AND h.LaAnhChinh = 1);
+                COMMIT;
+                SELECT COUNT(*) FROM ({CungMau}) c;
+                """, P("@sp", maSP), P("@d", duongDan));
+            if (n == 0) throw new InvalidOperationException();
         }
-        catch (SqlException ex)
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException)
         {
             System.IO.File.Delete(Path.Combine(thuMuc, ten));
-            TempData["Err"] = ThongBao(ex);
+            TempData["Err"] = ex is SqlException sql ? ThongBao(sql) : "Không có sản phẩm này.";
             return RedirectToAction(nameof(AnhSanPham));
         }
-        // xóa file ảnh cũ do web tải lên (không đụng ảnh khác); lỗi xóa không quan trọng
-        if (cu is not null && cu.StartsWith("/images/sp") && Path.GetFileName(cu) is { } tenCu && tenCu != ten)
-            try { System.IO.File.Delete(Path.Combine(thuMuc, tenCu)); } catch (IOException) { }
+        // xóa file ảnh cũ do web tải lên (không đụng ảnh mẫu); lỗi xóa không quan trọng
+        foreach (var c in cu.Where(c => c.StartsWith("/images/web-")).Select(Path.GetFileName).OfType<string>().Where(c => c != ten))
+            try { System.IO.File.Delete(Path.Combine(thuMuc, c)); } catch (IOException) { }
         TempData["Msg"] = "Đã lưu ảnh.";
         return RedirectToAction(nameof(AnhSanPham));
     }
 
     static readonly Dictionary<string, BangCfg> Cfg = new()
     {
-        ["SanPham"] = new("SanPham", "MaSP", "Sản phẩm", "SELECT * FROM dbo.SanPham ORDER BY MaSP", true,
-            [new("TenSP", "Tên sản phẩm"), new("MaDM", "Mã danh mục", "number"), new("MaTH", "Mã thương hiệu", "number"), new("ChatLieu", "Chất liệu"),
-             new("DoiTuong", "Đối tượng"), new("MoTa", "Mô tả"), new("TrangThai", "Đang bán (1/0)", "number")]),
-        ["BienThe"] = new("BienThe", "MaBT", "Biến thể", "SELECT MaBT, MaSP, MaMau, MaKichCo, SKU, GiaBan, SoLuongTon, TonToiThieu, TrangThai FROM dbo.BienThe ORDER BY MaBT", true,
-            [new("MaSP", "Mã sản phẩm", "number", true), new("MaMau", "Mã màu", "number", true), new("MaKichCo", "Mã kích cỡ", "number", true), new("SKU", "SKU", "text", true),
-             new("GiaBan", "Giá bán (đổi sau bằng Đổi giá)", "number", true), new("TonToiThieu", "Tồn tối thiểu", "number"), new("TrangThai", "Đang bán (1/0)", "number")]),
+        // Mỗi dòng một màu × một size. Tên, thương hiệu, màu, size, SKU chỉ nhập lúc thêm (đổi thì thành sản phẩm khác);
+        // giá đổi bằng Đổi giá (TR3 ghi lịch sử); tồn chỉ đổi qua nhập / bán / kiểm kê.
+        ["SanPham"] = new("SanPham", "MaSP", "Sản phẩm", "SELECT MaSP, SKU, TenSP, MaDM, MaTH, MaMau, MaKichCo, GiaBan, SoLuongTon, TonToiThieu, ChatLieu, DoiTuong, MoTa, TrangThai, NgayTao FROM dbo.SanPham ORDER BY MaSP", true,
+            [new("SKU", "SKU", "text", true), new("TenSP", "Tên sản phẩm", "text", true), new("MaTH", "Mã thương hiệu", "number", true),
+             new("MaMau", "Mã màu", "number", true), new("MaKichCo", "Mã kích cỡ", "number", true), new("GiaBan", "Giá bán (đổi sau bằng Đổi giá)", "number", true),
+             new("MaDM", "Mã danh mục", "number"), new("ChatLieu", "Chất liệu"), new("DoiTuong", "Đối tượng (Nam/Nữ/Unisex/Trẻ em)"), new("MoTa", "Mô tả"),
+             new("TonToiThieu", "Tồn tối thiểu", "number"), new("TrangThai", "Đang bán (1/0)", "number")]),
         ["KhuyenMai"] = new("KhuyenMai", "MaKM", "Khuyến mãi", "SELECT * FROM dbo.KhuyenMai ORDER BY MaKM DESC", true,
             [new("MaCode", "Mã code"), new("TenKM", "Tên khuyến mãi"), new("LoaiGiam", "Loại giảm (PHANTRAM/SOTIEN)"), new("GiaTriGiam", "Giá trị giảm", "number"),
              new("DonToiThieu", "Đơn tối thiểu", "number"), new("GiamToiDa", "Giảm tối đa", "number"), new("NgayBatDau", "Bắt đầu", "datetime-local"),
@@ -398,7 +409,6 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     async Task<IActionResult> Ds(string k) => Bang(Cfg[k].TieuDe, await db.BangAsync(Cfg[k].Sql), null, k, Cfg[k].Khoa);
 
     [Authorize(Roles = QL)] public Task<IActionResult> SanPham() => Ds("SanPham");
-    [Authorize(Roles = QL)] public Task<IActionResult> BienThe() => Ds("BienThe");
     [Authorize(Roles = QL)] public Task<IActionResult> KhuyenMai() => Ds("KhuyenMai");
     [Authorize(Roles = QL)] public Task<IActionResult> Coupon() => Ds("Coupon");
     [Authorize(Roles = QL)] public Task<IActionResult> HangThanhVien() => Ds("HangThanhVien");
@@ -412,7 +422,8 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     public Task<IActionResult> Them(string bang, IFormCollection _) => !Cfg.ContainsKey(bang) ? Task.FromResult<IActionResult>(NotFound()) : Chay(async () =>
     {
         var c = Cfg[bang];
-        var cot = c.Cot;
+        var cot = c.Cot.Where(x => F(x.Ten) is not null).ToArray();  // ô trống: bỏ cột để CSDL dùng DEFAULT (vd. TonToiThieu = 5)
+        if (cot.Length == 0) throw new FormatException();
         await db.LenhAsync($"INSERT dbo.{c.Bang} ({string.Join(", ", cot.Select(x => x.Ten))}) VALUES ({string.Join(", ", cot.Select((_, i) => "@p" + i))}); SELECT 1",
                            cot.Select((x, i) => P("@p" + i, GiaTri(x))).ToArray());
         return "Đã thêm.";
@@ -465,15 +476,15 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     };
 
     [Authorize(Roles = QL), HttpGet]
-    public IActionResult DoiGia() => Form("Đổi giá bán", "DoiGia", "Một biến thể: nhập Mã BT + Giá mới. Cả sản phẩm: nhập Mã SP + % (ví dụ 10 hoặc -20).",
-        new("MaBT", "Mã biến thể", "number"), new("GiaMoi", "Giá mới", "number"), new("MaSP", "Mã sản phẩm", "number"), new("PhanTram", "Phần trăm", "number"));
+    public IActionResult DoiGia() => Form("Đổi giá bán", "DoiGia", "Nhập Mã SP và một trong hai: Giá mới (chỉ sản phẩm đó) hoặc % (ví dụ 10 hoặc -20: mọi màu, size cùng tên và thương hiệu).",
+        new("MaSP", "Mã sản phẩm", "number"), new("GiaMoi", "Giá mới", "number"), new("PhanTram", "Phần trăm", "number"));
 
     [Authorize(Roles = QL), HttpPost]
     public Task<IActionResult> DoiGia(IFormCollection _) => Chay(async () =>
     {
-        await db.ChayAsync("dbo.sp_CapNhatGiaBan", P("@MaBT", FInt("MaBT")), P("@GiaMoi", FInt("GiaMoi")), P("@MaSP", FInt("MaSP")), P("@PhanTram", FInt("PhanTram")));
+        await db.ChayAsync("dbo.sp_CapNhatGiaBan", P("@MaSP", FInt("MaSP")), P("@GiaMoi", FInt("GiaMoi")), P("@PhanTram", FInt("PhanTram")));
         return "Đã đổi giá.";
-    }, nameof(BienThe));
+    }, nameof(SanPham));
 
     /// <summary>Báo cáo doanh thu theo khoảng ngày: sp_BaoCaoDoanhThu trả 3 bảng (theo ngày, top 5 sản phẩm, theo thu ngân).
     /// Mặc định từ đầu tháng đến hôm nay.</summary>
@@ -509,7 +520,7 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     }, nameof(KhachHang));
 
     [Authorize(Roles = TN), HttpGet]
-    public async Task<IActionResult> BanHang() => View(await DsBienThe());
+    public async Task<IActionResult> BanHang() => View(await DsHang());
 
     [Authorize(Roles = TN), HttpPost]
     public Task<IActionResult> BanHang(IFormCollection _) => Chay(async () =>
@@ -534,7 +545,7 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     }, nameof(BanHang));
 
     [Authorize(Roles = TN), HttpGet]
-    public IActionResult DoiTra() => Form("Đổi / trả hàng", "DoiTra", "Loại phiếu: DOI hoặc TRA. Mỗi dòng: mãBT trả, số lượng[, mãBT đổi sang (chỉ phiếu DOI)]. Đơn bán tại quầy không có giỏ nên không lập được.",
+    public IActionResult DoiTra() => Form("Đổi / trả hàng", "DoiTra", "Loại phiếu: DOI hoặc TRA. Mỗi dòng: mã SP trả, số lượng[, mã SP đổi sang (chỉ phiếu DOI: cùng tên và thương hiệu, khác màu hoặc size)]. Món trả phải có trong giỏ của hóa đơn.",
         new("MaHD", "Mã hóa đơn", "number"), new("LoaiPhieu", "Loại phiếu (DOI/TRA)"), new("DanhSach", "Danh sách hàng", "area", "1,1,2"), new("LyDo", "Lý do"));
 
     [Authorize(Roles = TN), HttpPost]
@@ -542,21 +553,21 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     {
         var ma = PRa("@MaPDT");
         await db.ChayAsync("dbo.sp_DoiTraHang", P("@MaHD", FInt("MaHD")), P("@MaNV", MaDangNhap), P("@LoaiPhieu", F("LoaiPhieu")?.ToUpperInvariant()),
-                           PBang("@DanhSach", "dbo.KieuDanhSachDoiTra", Dong(F("DanhSach"), "MaBT", "SoLuong", "MaBTDoi")),
+                           PBang("@DanhSach", "dbo.KieuDanhSachDoiTra", Dong(F("DanhSach"), "MaSP", "SoLuong", "MaSPDoi")),
                            P("@LyDo", F("LyDo")), P("@NgayDoiTra", DateTime.Now), ma);
         return $"Đã lập phiếu đổi trả số {ma.Value}.";
     }, nameof(DoiTra));
 
     [Authorize(Roles = "Admin,QuanLy,ThuNgan")]
     public async Task<IActionResult> HoaDon() => Bang("Hóa đơn gần nhất", await db.BangAsync(
-        "SELECT TOP 200 MaHD, NgayLap, KenhBan, MaKH, TongTienHang, ThanhTien, PhuongThuc, TrangThai FROM dbo.HoaDon ORDER BY MaHD DESC"));
+        "SELECT TOP 200 hd.MaHD, hd.NgayLap, hd.KenhBan, hd.MaGH, gh.MaKH, hd.TongTienHang, hd.ThanhTien, hd.PhuongThuc, hd.TrangThai FROM dbo.HoaDon hd JOIN dbo.GioHang gh ON gh.MaGH = hd.MaGH ORDER BY hd.MaHD DESC"));
 
     // ---------- Kho ----------
     const string Kho = "Admin,ThuKho";
 
     [Authorize(Roles = "Admin,QuanLy,ThuNgan,ThuKho")]
     public async Task<IActionResult> TonKho() => Bang("Tồn kho", await db.BangAsync(
-        "SELECT MaBT, SKU, TenSP, TenMau, TenKichCo, GiaBan, SoLuongTon, TonToiThieu, TinhTrang FROM dbo.vw_TonKho ORDER BY TenSP, TenMau, ThuTuKichCo"));
+        "SELECT MaSP, SKU, TenSP, TenMau, TenKichCo, GiaBan, SoLuongTon, TonToiThieu, TinhTrang FROM dbo.vw_TonKho ORDER BY TenSP, TenMau, ThuTuKichCo"));
 
     [Authorize(Roles = Kho)]
     public async Task<IActionResult> NhaCungCap() => Bang("Nhà cung cấp", await db.BangAsync(
@@ -598,7 +609,7 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     public async Task<IActionResult> NhapHang()
     {
         ViewBag.NCC = await db.BangAsync("SELECT MaNCC, TenNCC FROM dbo.NhaCungCap ORDER BY TenNCC");
-        return View(await DsBienThe());
+        return View(await DsHang());
     }
 
     [Authorize(Roles = Kho), HttpPost]
@@ -633,9 +644,9 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
         var p = await db.BangAsync("SELECT TrangThai FROM dbo.PhieuKiemKe WHERE MaPKK = @id", P("@id", id));
         if (p.Count == 0) return NotFound();
         ViewBag.Ma = id; ViewBag.DangKiem = (string)p[0]["TrangThai"]! == "DANGKIEM";
-        ViewBag.BienThe = await DsBienThe();
+        ViewBag.DsHang = await DsHang();
         return View(await db.BangAsync(
-            "SELECT c.MaBT, b.SKU, c.SoLuongHeThong, c.SoLuongThucTe, c.ChenhLech, c.LyDo FROM dbo.CT_KiemKe c JOIN dbo.BienThe b ON b.MaBT = c.MaBT WHERE c.MaPKK = @id ORDER BY c.MaBT", P("@id", id)));
+            "SELECT c.MaSP, sp.SKU, c.SoLuongHeThong, c.SoLuongThucTe, c.ChenhLech, c.LyDo FROM dbo.CT_KiemKe c JOIN dbo.SanPham sp ON sp.MaSP = c.MaSP WHERE c.MaPKK = @id ORDER BY c.MaSP", P("@id", id)));
     }
 
     [Authorize(Roles = Kho), HttpPost]
@@ -646,13 +657,13 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
             // số hệ thống lấy đúng tồn lúc ghi; ghi lại dòng đã có thì cập nhật (có chênh lệch thì trigger bắt buộc lý do)
             var n = await db.LenhAsync(
                 """
-                IF EXISTS (SELECT 1 FROM dbo.CT_KiemKe WHERE MaPKK = @id AND MaBT = @bt)
-                    UPDATE dbo.CT_KiemKe SET SoLuongHeThong = (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = @bt), SoLuongThucTe = @tt, LyDo = @ld WHERE MaPKK = @id AND MaBT = @bt;
+                IF EXISTS (SELECT 1 FROM dbo.CT_KiemKe WHERE MaPKK = @id AND MaSP = @sp)
+                    UPDATE dbo.CT_KiemKe SET SoLuongHeThong = (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = @sp), SoLuongThucTe = @tt, LyDo = @ld WHERE MaPKK = @id AND MaSP = @sp;
                 ELSE
-                    INSERT dbo.CT_KiemKe (MaPKK, MaBT, SoLuongHeThong, SoLuongThucTe, LyDo) SELECT @id, MaBT, SoLuongTon, @tt, @ld FROM dbo.BienThe WHERE MaBT = @bt;
+                    INSERT dbo.CT_KiemKe (MaPKK, MaSP, SoLuongHeThong, SoLuongThucTe, LyDo) SELECT @id, MaSP, SoLuongTon, @tt, @ld FROM dbo.SanPham WHERE MaSP = @sp;
                 SELECT @@ROWCOUNT;
-                """, P("@id", id), P("@bt", FInt("MaBT")), P("@tt", FInt("SoLuongThucTe")), P("@ld", F("LyDo")));
-            TempData[n == 0 ? "Err" : "Msg"] = n == 0 ? "Không có biến thể này." : "Đã ghi số đếm.";
+                """, P("@id", id), P("@sp", FInt("MaSP")), P("@tt", FInt("SoLuongThucTe")), P("@ld", F("LyDo")));
+            TempData[n == 0 ? "Err" : "Msg"] = n == 0 ? "Không có sản phẩm này." : "Đã ghi số đếm.";
         }
         catch (SqlException ex) { TempData["Err"] = ThongBao(ex); }
         catch (FormatException) { TempData["Err"] = "Dữ liệu nhập không hợp lệ."; }

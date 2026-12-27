@@ -3,9 +3,9 @@
    File 07_TranhChap/0_ChuanBi.sql: chuẩn bị các kịch bản tranh chấp (mục 5)
    - Bật ALLOW_SNAPSHOT_ISOLATION (mục 5.2, 5.3), tắt READ_COMMITTED_SNAPSHOT
      (để READ COMMITTED vẫn khóa như mặc định, đúng như mục 5.2 mô tả).
-   - Đặt tồn biến thể 19 (SP005-M08-L, Bomber Xanh rêu L, giá 890.000đ) = 5.
-     Đây là ghi thẳng vào BienThe để dựng tình huống; 9_DonDep.sql tính lại tồn
-     của mọi biến thể theo nhập - bán + trả về - đổi ra.
+   - Đặt tồn sản phẩm 19 (SP005-M08-L, Bomber Xanh rêu L, giá 890.000đ) = 5.
+     Đây là ghi thẳng vào SanPham để dựng tình huống; 9_DonDep.sql tính lại tồn
+     của mọi sản phẩm theo nhập - bán + trả về - đổi ra.
 
    CÁCH CHẠY: mở 2 cửa sổ query trong SSMS (2 phiên), chạy file _A trước rồi
    trong vòng 1-2 giây chạy file _B (riêng kịch bản 3 chạy _B trước).
@@ -45,7 +45,7 @@ IF (SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = N'QLSho
     ALTER DATABASE QLShopThoiTrang SET READ_COMMITTED_SNAPSHOT OFF WITH ROLLBACK IMMEDIATE;
 GO
 
-UPDATE dbo.BienThe SET SoLuongTon = 5 WHERE MaBT = 19;
+UPDATE dbo.SanPham SET SoLuongTon = 5 WHERE MaSP = 19;
 
 DECLARE @HomNay DATETIME2(0) = CAST(CAST(SYSDATETIME() AS DATE) AS DATETIME2(0));
 
@@ -59,9 +59,9 @@ SELECT N'READ_COMMITTED_SNAPSHOT', N'OFF',
        IIF(is_read_committed_snapshot_on = 0, N'Đạt', N'SAI')
 FROM sys.databases WHERE name = N'QLShopThoiTrang'
 UNION ALL
-SELECT N'Tồn MaBT 19 (SP005-M08-L)', N'5', CAST(SoLuongTon AS NVARCHAR(20)),
+SELECT N'Tồn MaSP 19 (SP005-M08-L)', N'5', CAST(SoLuongTon AS NVARCHAR(20)),
        IIF(SoLuongTon = 5, N'Đạt', N'SAI')
-FROM dbo.BienThe WHERE MaBT = 19;
+FROM dbo.SanPham WHERE MaSP = 19;
 
 -- Thông tin tham khảo: số hóa đơn hôm nay (kịch bản 3 đếm các hóa đơn này)
 SELECT COUNT(*) AS SoHoaDonHomNay, ISNULL(SUM(ThanhTien), 0) AS DoanhThuHomNay

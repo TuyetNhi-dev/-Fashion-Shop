@@ -74,16 +74,16 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- GiaBan = giá khách sẽ trả lúc này (có tính sale); GiaGoc = BienThe.GiaBan
-    SELECT tk.MaBT, tk.SKU, tk.TenSP, tk.TenMau, tk.TenKichCo, g.GiaHienTai AS GiaBan, g.GiaGoc,
+    -- GiaBan = giá khách sẽ trả lúc này (có tính sale); GiaGoc = SanPham.GiaBan
+    SELECT tk.MaSP, tk.SKU, tk.TenSP, tk.TenMau, tk.TenKichCo, g.GiaHienTai AS GiaBan, g.GiaGoc,
            ct.SoLuong, tk.SoLuongTon, tk.DangKinhDoanh,
            CAST(ct.SoLuong * g.GiaHienTai AS DECIMAL(14,0)) AS ThanhTien
     FROM dbo.GioHang    AS gh
     JOIN dbo.CT_GioHang AS ct ON ct.MaGH = gh.MaGH
-    JOIN dbo.vw_TonKho  AS tk ON tk.MaBT = ct.MaBT
-    JOIN dbo.fn_GiaBanHienTai(SYSDATETIME()) AS g ON g.MaBT = ct.MaBT
+    JOIN dbo.vw_TonKho  AS tk ON tk.MaSP = ct.MaSP
+    JOIN dbo.fn_GiaBanHienTai(SYSDATETIME()) AS g ON g.MaSP = ct.MaSP
     WHERE gh.MaKH = @MaKH AND gh.TrangThai = 'DANGMUA'
-    ORDER BY ct.NgayThem, tk.MaBT;
+    ORDER BY ct.NgayThem, tk.MaSP;
 END;
 GO
 
@@ -97,11 +97,13 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT MaHD, NgayLap, KenhBan, TongTienHang, GiamGiaKM, GiamGiaTV,
-           DiemSuDung, DiemTichDuoc, ThanhTien, TrangThai
-    FROM dbo.HoaDon
-    WHERE MaKH = @MaKH
-    ORDER BY NgayLap DESC, MaHD DESC;
+    -- khách của hóa đơn nằm ở giỏ sinh ra nó
+    SELECT hd.MaHD, hd.NgayLap, hd.KenhBan, hd.TongTienHang, hd.GiamGiaKM, hd.GiamGiaTV,
+           hd.DiemSuDung, hd.DiemTichDuoc, hd.ThanhTien, hd.TrangThai
+    FROM dbo.GioHang AS gh
+    JOIN dbo.HoaDon  AS hd ON hd.MaGH = gh.MaGH
+    WHERE gh.MaKH = @MaKH
+    ORDER BY hd.NgayLap DESC, hd.MaHD DESC;
 END;
 GO
 
@@ -115,34 +117,36 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT ct.MaHD, tk.TenSP, tk.TenMau, tk.TenKichCo, ct.SoLuong, ct.DonGia, ct.ThanhTien
-    FROM dbo.HoaDon    AS hd
-    JOIN dbo.CT_HoaDon AS ct ON ct.MaHD = hd.MaHD
-    JOIN dbo.vw_TonKho AS tk ON tk.MaBT = ct.MaBT
-    WHERE hd.MaKH = @MaKH
-    ORDER BY ct.MaHD DESC, tk.TenSP, tk.ThuTuKichCo;
+    SELECT hd.MaHD, tk.TenSP, tk.TenMau, tk.TenKichCo, ct.SoLuong, ct.DonGia, ct.ThanhTien
+    FROM dbo.GioHang    AS gh
+    JOIN dbo.HoaDon     AS hd ON hd.MaGH = gh.MaGH
+    JOIN dbo.CT_GioHang AS ct ON ct.MaGH = gh.MaGH
+    JOIN dbo.vw_TonKho  AS tk ON tk.MaSP = ct.MaSP
+    WHERE gh.MaKH = @MaKH
+    ORDER BY hd.MaHD DESC, tk.TenSP, tk.ThuTuKichCo;
 END;
 GO
 
 /* =====================================================================
    W5. vw_Web_SanPham: danh sách bán cho trang chủ
-   Ảnh: ảnh đúng màu của biến thể; không có thì ảnh chung (MaMau NULL) hoặc ảnh chính
-   của sản phẩm; không có ảnh nào thì NULL (website hiện ảnh thay thế).
+   Ảnh: ảnh chính của sản phẩm, không có thì ảnh có ThuTu nhỏ nhất; không có ảnh nào
+   thì NULL (website hiện ảnh thay thế).
+   MaSPDaiDien = MaSP nhỏ nhất của cùng mẫu (TenSP, thương hiệu): website gom các
+   màu/size của một mẫu thành một thẻ sản phẩm theo cột này.
    Không có giá nhập, không có Coupon (mã riêng của từng khách).
    ===================================================================== */
 CREATE OR ALTER VIEW dbo.vw_Web_SanPham
 AS
-SELECT tk.MaBT, tk.SKU, tk.MaSP, tk.TenSP, tk.TenDM, tk.TenTH, tk.TenMau, tk.TenKichCo, tk.ThuTuKichCo,
+SELECT tk.MaSP, tk.SKU, MIN(tk.MaSP) OVER (PARTITION BY tk.TenSP, tk.TenTH) AS MaSPDaiDien, tk.TenSP, tk.TenDM, tk.TenTH, tk.TenMau, tk.TenKichCo, tk.ThuTuKichCo,
        g.GiaGoc AS GiaBan, g.GiaHienTai, g.TenSale,
        tk.SoLuongTon, tk.TinhTrang, tk.DangKinhDoanh,
        anh.DuongDan AS DuongDanAnh
 FROM dbo.vw_TonKho AS tk
-JOIN dbo.BienThe   AS bt ON bt.MaBT = tk.MaBT
-JOIN dbo.fn_GiaBanHienTai(SYSDATETIME()) AS g ON g.MaBT = tk.MaBT
+JOIN dbo.fn_GiaBanHienTai(SYSDATETIME()) AS g ON g.MaSP = tk.MaSP
 OUTER APPLY (SELECT TOP (1) ha.DuongDan
              FROM dbo.HinhAnh AS ha
-             WHERE ha.MaSP = bt.MaSP AND (ha.MaMau = bt.MaMau OR ha.MaMau IS NULL OR ha.LaAnhChinh = 1)
-             ORDER BY IIF(ha.MaMau = bt.MaMau, 0, 1), ha.LaAnhChinh DESC, ha.ThuTu) AS anh;
+             WHERE ha.MaSP = tk.MaSP
+             ORDER BY ha.LaAnhChinh DESC, ha.ThuTu) AS anh;
 GO
 
 /* =====================================================================
@@ -165,10 +169,10 @@ DECLARE @ToiLa SYSNAME = USER_NAME(), @MaKH INT = 1,
         @So INT, @Msg NVARCHAR(2048), @n INT;
 DECLARE @KH  TABLE (MaKH INT, HoTen NVARCHAR(100), DiemTichLuy INT, TenHang NVARCHAR(50), TyLeGiam DECIMAL(5,2));
 DECLARE @KH0 TABLE (MaKH INT, HoTen NVARCHAR(100), DiemTichLuy INT, TenHang NVARCHAR(50), TyLeGiam DECIMAL(5,2));
-DECLARE @GH  TABLE (MaBT INT, SKU VARCHAR(30), TenSP NVARCHAR(150), TenMau NVARCHAR(50), TenKichCo VARCHAR(10),
+DECLARE @GH  TABLE (MaSP INT, SKU VARCHAR(30), TenSP NVARCHAR(150), TenMau NVARCHAR(50), TenKichCo VARCHAR(10),
                     GiaBan DECIMAL(12,0), GiaGoc DECIMAL(12,0), SoLuong INT, SoLuongTon INT, DangKinhDoanh BIT,
                     ThanhTien DECIMAL(14,0));
-DECLARE @SP  TABLE (MaBT INT, GiaBan DECIMAL(12,0), GiaHienTai DECIMAL(12,0), DuongDanAnh VARCHAR(300));
+DECLARE @SP  TABLE (MaSP INT, GiaBan DECIMAL(12,0), GiaHienTai DECIMAL(12,0), DuongDanAnh VARCHAR(300));
 DECLARE @SoAnh INT;
 DECLARE @HD  TABLE (MaHD INT, NgayLap DATETIME2(0), KenhBan VARCHAR(10), TongTienHang DECIMAL(14,0),
                     GiamGiaKM DECIMAL(14,0), GiamGiaTV DECIMAL(14,0), DiemSuDung INT, DiemTichDuoc INT,
@@ -183,7 +187,7 @@ BEGIN TRY
         INSERT @GH  EXEC dbo.sp_Web_XemGioHang     @MaKH = @MaKH;
         INSERT @HD  EXEC dbo.sp_Web_DonHangCuaToi  @MaKH = @MaKH;
         INSERT @CT  EXEC dbo.sp_Web_ChiTietDonHang @MaKH = @MaKH;
-        INSERT @SP  SELECT MaBT, GiaBan, GiaHienTai, DuongDanAnh FROM dbo.vw_Web_SanPham;
+        INSERT @SP  SELECT MaSP, GiaBan, GiaHienTai, DuongDanAnh FROM dbo.vw_Web_SanPham;
     REVERT;
 END TRY
 BEGIN CATCH
@@ -225,27 +229,29 @@ FROM (VALUES
               WHERE gh.MaKH = @MaKH AND gh.TrangThai = 'DANGMUA') AS NVARCHAR(20)),
         CAST((SELECT COUNT(*) FROM @GH) AS NVARCHAR(20))),
     (N'W3: số hóa đơn của KH1',
-        CAST((SELECT COUNT(*) FROM dbo.HoaDon WHERE MaKH = @MaKH) AS NVARCHAR(20)),
+        CAST((SELECT COUNT(*) FROM dbo.HoaDon AS hd JOIN dbo.GioHang AS gh ON gh.MaGH = hd.MaGH
+              WHERE gh.MaKH = @MaKH) AS NVARCHAR(20)),
         CAST((SELECT COUNT(*) FROM @HD) AS NVARCHAR(20))),
     (N'W4: số dòng hàng trong các hóa đơn của KH1',
-        CAST((SELECT COUNT(*) FROM dbo.CT_HoaDon AS ct JOIN dbo.HoaDon AS hd ON hd.MaHD = ct.MaHD
-              WHERE hd.MaKH = @MaKH) AS NVARCHAR(20)),
+        CAST((SELECT COUNT(*) FROM dbo.HoaDon AS hd JOIN dbo.GioHang AS gh ON gh.MaGH = hd.MaGH
+              JOIN dbo.CT_GioHang AS ct ON ct.MaGH = gh.MaGH
+              WHERE gh.MaKH = @MaKH) AS NVARCHAR(20)),
         CAST((SELECT COUNT(*) FROM @CT) AS NVARCHAR(20))),
     (N'web.shop SELECT thẳng KhachHang vẫn bị chặn', N'229',
         ISNULL(CAST(@So AS NVARCHAR(20)), N'Không bị chặn')),
     (N'W2: thành tiền giỏ KH1 tính theo giá hiện tại (có sale)',
         CAST((SELECT ISNULL(SUM(ct.SoLuong * g.GiaHienTai), 0)
               FROM dbo.GioHang AS gh JOIN dbo.CT_GioHang AS ct ON ct.MaGH = gh.MaGH
-              JOIN dbo.fn_GiaBanHienTai(SYSDATETIME()) AS g ON g.MaBT = ct.MaBT
+              JOIN dbo.fn_GiaBanHienTai(SYSDATETIME()) AS g ON g.MaSP = ct.MaSP
               WHERE gh.MaKH = @MaKH AND gh.TrangThai = 'DANGMUA') AS NVARCHAR(20)),
         CAST((SELECT ISNULL(SUM(ThanhTien), 0) FROM @GH) AS NVARCHAR(20))),
-    (N'W5: web.shop đọc được, đủ mọi biến thể',
+    (N'W5: web.shop đọc được, đủ mọi sản phẩm',
         CAST((SELECT COUNT(*) FROM dbo.vw_TonKho) AS NVARCHAR(20)),
         CAST((SELECT COUNT(*) FROM @SP) AS NVARCHAR(20))),
-    (N'W5: số biến thể đang giảm giá = theo F7',
+    (N'W5: số sản phẩm đang giảm giá = theo F7',
         CAST((SELECT COUNT(*) FROM dbo.fn_GiaBanHienTai(SYSDATETIME()) WHERE GiaHienTai < GiaGoc) AS NVARCHAR(20)),
         CAST((SELECT COUNT(*) FROM @SP WHERE GiaHienTai < GiaBan) AS NVARCHAR(20))),
-    (N'W5: biến thể nào cũng có ảnh (dữ liệu file 12)',
+    (N'W5: sản phẩm nào cũng có ảnh (dữ liệu file 12)',
         CAST((SELECT COUNT(*) FROM @SP) AS NVARCHAR(20)),
         CAST((SELECT COUNT(*) FROM @SP WHERE DuongDanAnh IS NOT NULL) AS NVARCHAR(20))),
     (N'web.shop SELECT thẳng HinhAnh bị chặn', N'229',

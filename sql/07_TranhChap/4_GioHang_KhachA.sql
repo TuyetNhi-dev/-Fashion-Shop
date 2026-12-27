@@ -1,7 +1,7 @@
 ﻿/* =====================================================================
    Kịch bản 5.4 - KHÁCH A (MaKH 4) bấm "Thanh toán"
    Chạy 4_GioHang_ChuanBi.sql, rồi file này, trong vòng 2 giây chạy 4_GioHang_KhachB.sql.
-   sp_ThanhToanGioHang -> sp_BanHang đọc BienThe 40 WITH (UPDLOCK): tồn 1 >= 1, tạo
+   sp_ThanhToanGioHang -> sp_BanHang đọc SanPham 40 WITH (UPDLOCK): tồn 1 >= 1, tạo
    HĐ 24, TR1 trừ tồn còn 0 (khóa X), ghi phương thức thanh toán trên hóa đơn. Website đang chờ cổng thanh
    toán xác nhận (5 giây, vẫn trong transaction nên còn giữ khóa), rồi COMMIT.
    ===================================================================== */
@@ -26,7 +26,7 @@ IF OBJECT_ID(N'tempdb..##TC_NhatKy') IS NULL
                               LuuLuc DATETIME2(3) NOT NULL DEFAULT SYSDATETIME());
 DELETE ##TC_NhatKy WHERE KichBan = @KB;
 
-IF (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 40) <> 1
+IF (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 40) <> 1
    OR NOT EXISTS (SELECT 1 FROM dbo.GioHang WHERE MaKH = 4 AND TrangThai = 'DANGMUA')
    OR NOT EXISTS (SELECT 1 FROM dbo.GioHang WHERE MaKH = 6 AND TrangThai = 'DANGMUA')
 BEGIN
@@ -40,7 +40,7 @@ BEGIN TRY
     BEGIN TRANSACTION;
         EXEC dbo.sp_ThanhToanGioHang @MaKH = 4, @PhuongThuc = 'VIDIENTU', @MaGiaoDich = @MaGD, @MaHD = @MaHD OUTPUT;
         SET @Msg = CONCAT(N'Khách A: sp_ThanhToanGioHang tạo HĐ ', @MaHD, N', tồn túi còn ',
-                          (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 40),
+                          (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 40),
                           N'; đang chờ cổng thanh toán (giữ khóa X)');
         INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('BAN', @MaHD, @Msg); RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
 
@@ -85,9 +85,9 @@ SELECT @AMaHD   = MAX(IIF(Phien = 'A' AND SuKien = 'BAN',    GiaTri, NULL)),
        @BMoTa   = MAX(IIF(Phien = 'B' AND SuKien = 'LOI',    MoTa,   NULL)),
        @BCho    = MAX(IIF(Phien = 'B' AND SuKien = 'CHO',    GiaTri, NULL))
 FROM ##TC_NhatKy WHERE KichBan = @KB;
-SELECT @TonCuoi = SoLuongTon FROM dbo.BienThe WHERE MaBT = 40;
-SELECT @GioB  = MAX(TrangThai) FROM dbo.GioHang WHERE MaKH = 6 AND MaGH > 18;
-SELECT @HDKH6 = COUNT(*) FROM dbo.HoaDon WHERE MaKH = 6 AND MaHD > 23;
+SELECT @TonCuoi = SoLuongTon FROM dbo.SanPham WHERE MaSP = 40;
+SELECT @GioB  = MAX(TrangThai) FROM dbo.GioHang WHERE MaKH = 6 AND MaGH > 28;
+SELECT @HDKH6 = COUNT(*) FROM dbo.HoaDon AS hd JOIN dbo.GioHang AS gh ON gh.MaGH = hd.MaGH WHERE gh.MaKH = 6 AND hd.MaHD > 23;
 SELECT @TTA   = COUNT(*) FROM dbo.HoaDon WHERE MaHD = @AMaHD AND PhuongThuc = 'VIDIENTU' AND MaGiaoDich IS NOT NULL;
 
 INSERT @KL (KiemTra, MongDoi, ThucTe, Dat) VALUES

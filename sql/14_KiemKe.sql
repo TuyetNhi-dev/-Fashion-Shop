@@ -6,10 +6,10 @@
 
    Quy trình
      1. Thủ kho lập phiếu (TrangThai DANGKIEM).
-     2. Thêm từng dòng: SoLuongHeThong = tồn trên máy LÚC GHI (TR14 kiểm tra),
+     2. Thêm từng dòng: SoLuongHeThong = tồn trên máy LÚC GHI (TR15 kiểm tra),
         SoLuongThucTe = số đếm được. ChenhLech = ThucTe - HeThong (cột tính toán).
         Có chênh lệch thì bắt buộc ghi lý do.
-     3. Chốt (DACHOT, ghi NgayChot): TR13 CỘNG ChenhLech vào BienThe.SoLuongTon.
+     3. Chốt (DACHOT, ghi NgayChot): TR14 CỘNG ChenhLech vào SanPham.SoLuongTon.
         Cộng chênh lệch chứ không ghi đè bằng số đếm: hàng bán ra giữa lúc đếm
         và lúc chốt vẫn được trừ đúng (ca 2 phần tự kiểm tra).
         Hoặc hủy phiếu (DAHUY): tồn không đổi.
@@ -21,9 +21,9 @@
    phiếu có chênh lệch để ở DANGKIEM, nên các file đó vẫn đúng.
 
    BẢNG MÃ LỖI 504xx
-   TR14 trg_CTKiemKe_KhoaPhieu  50401 thêm/sửa/xóa dòng của phiếu không còn DANGKIEM
-                                50402 SoLuongHeThong khác tồn hiện tại của biến thể
-   TR13 trg_PhieuKiemKe_Chot    50403 phiếu mới không ở DANGKIEM, hoặc bước chuyển
+   TR15 trg_CTKiemKe_KhoaPhieu  50401 thêm/sửa/xóa dòng của phiếu không còn DANGKIEM
+                                50402 SoLuongHeThong khác tồn hiện tại của sản phẩm
+   TR14 trg_PhieuKiemKe_Chot    50403 phiếu mới không ở DANGKIEM, hoặc bước chuyển
                                       không phải DANGKIEM -> DACHOT / DAHUY
                                 50404 chốt phiếu làm tồn âm
    ===================================================================== */
@@ -35,7 +35,7 @@ GO
 USE QLShopThoiTrang;
 GO
 
-IF NOT EXISTS (SELECT 1 FROM dbo.BienThe WHERE MaBT = 35) OR NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = 9)
+IF NOT EXISTS (SELECT 1 FROM dbo.SanPham WHERE MaSP = 35) OR NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = 9)
 BEGIN
     RAISERROR(N'Chưa có dữ liệu mẫu: chạy file 01 -> 05 trước.', 16, 1);
     SET NOEXEC ON;
@@ -67,14 +67,14 @@ GO
 
 CREATE TABLE dbo.CT_KiemKe (
     MaPKK           INT           NOT NULL,
-    MaBT            INT           NOT NULL,
-    SoLuongHeThong  INT           NOT NULL,  -- tồn trên máy lúc ghi dòng (TR14)
+    MaSP            INT           NOT NULL,
+    SoLuongHeThong  INT           NOT NULL,  -- tồn trên máy lúc ghi dòng (TR15)
     SoLuongThucTe   INT           NOT NULL,  -- số đếm được
     ChenhLech       AS (SoLuongThucTe - SoLuongHeThong) PERSISTED,  -- âm = thiếu, dương = thừa
     LyDo            NVARCHAR(200) NULL,
-    CONSTRAINT PK_CT_KiemKe PRIMARY KEY (MaPKK, MaBT),
+    CONSTRAINT PK_CT_KiemKe PRIMARY KEY (MaPKK, MaSP),
     CONSTRAINT FK_CT_KiemKe_PhieuKiemKe FOREIGN KEY (MaPKK) REFERENCES dbo.PhieuKiemKe (MaPKK),
-    CONSTRAINT FK_CT_KiemKe_BienThe FOREIGN KEY (MaBT) REFERENCES dbo.BienThe (MaBT),
+    CONSTRAINT FK_CT_KiemKe_SanPham FOREIGN KEY (MaSP) REFERENCES dbo.SanPham (MaSP),
     CONSTRAINT CK_CT_KiemKe_SoLuong CHECK (SoLuongHeThong >= 0 AND SoLuongThucTe >= 0),
     CONSTRAINT CK_CT_KiemKe_LyDo CHECK (SoLuongThucTe = SoLuongHeThong OR LyDo IS NOT NULL)
 );
@@ -83,7 +83,7 @@ GO
 /* =====================================================================
    2. TRIGGER
    ===================================================================== */
--- TR14. Dòng kiểm kê chỉ thêm/sửa/xóa khi phiếu còn DANGKIEM; số hệ thống phải là tồn hiện tại
+-- TR15. Dòng kiểm kê chỉ thêm/sửa/xóa khi phiếu còn DANGKIEM; số hệ thống phải là tồn hiện tại
 CREATE OR ALTER TRIGGER dbo.trg_CTKiemKe_KhoaPhieu ON dbo.CT_KiemKe
 AFTER INSERT, UPDATE, DELETE
 AS
@@ -97,17 +97,17 @@ BEGIN
 
     -- chỉ kiểm khi thêm dòng hoặc sửa chính cột SoLuongHeThong
     IF EXISTS (SELECT 1 FROM inserted AS i
-               JOIN dbo.BienThe AS bt ON bt.MaBT = i.MaBT
-               LEFT JOIN deleted AS d ON d.MaPKK = i.MaPKK AND d.MaBT = i.MaBT
-               WHERE (d.MaBT IS NULL OR d.SoLuongHeThong <> i.SoLuongHeThong)
-                 AND i.SoLuongHeThong <> bt.SoLuongTon)
-        THROW 50402, N'SoLuongHeThong phải bằng tồn hiện tại của biến thể (lấy từ BienThe.SoLuongTon).', 1;
+               JOIN dbo.SanPham AS sp ON sp.MaSP = i.MaSP
+               LEFT JOIN deleted AS d ON d.MaPKK = i.MaPKK AND d.MaSP = i.MaSP
+               WHERE (d.MaSP IS NULL OR d.SoLuongHeThong <> i.SoLuongHeThong)
+                 AND i.SoLuongHeThong <> sp.SoLuongTon)
+        THROW 50402, N'SoLuongHeThong phải bằng tồn hiện tại của sản phẩm (lấy từ SanPham.SoLuongTon).', 1;
 END
 GO
 
--- TR13. Trạng thái phiếu; chốt thì cộng chênh lệch vào tồn (xử lý theo tập hợp, gộp theo MaBT)
+-- TR14. Trạng thái phiếu; chốt thì cộng chênh lệch vào tồn (xử lý theo tập hợp, gộp theo MaSP)
 -- shortcut: kiểm tồn âm rồi mới UPDATE; nếu có bán chen giữa hai bước thì
--- CK_BienThe_SoLuongTon (lỗi 547) vẫn chặn. Muốn báo lỗi 50404 cả lúc đó thì
+-- CK_SanPham_SoLuongTon (lỗi 547) vẫn chặn. Muốn báo lỗi 50404 cả lúc đó thì
 -- làm như TR1: UPDATE ... WHERE SoLuongTon + Lech >= 0 rồi so số dòng đã cập nhật.
 CREATE OR ALTER TRIGGER dbo.trg_PhieuKiemKe_Chot ON dbo.PhieuKiemKe
 AFTER INSERT, UPDATE
@@ -121,33 +121,33 @@ BEGIN
                   OR (d.TrangThai <> i.TrangThai AND d.TrangThai <> 'DANGKIEM'))
         THROW 50403, N'Phiếu kiểm kê mới phải ở DANGKIEM; chỉ được chuyển DANGKIEM -> DACHOT hoặc DAHUY.', 1;
 
-    DECLARE @Lech TABLE (MaBT INT PRIMARY KEY, Lech INT NOT NULL);
-    INSERT @Lech (MaBT, Lech)
-    SELECT ct.MaBT, SUM(ct.ChenhLech)
+    DECLARE @Lech TABLE (MaSP INT PRIMARY KEY, Lech INT NOT NULL);
+    INSERT @Lech (MaSP, Lech)
+    SELECT ct.MaSP, SUM(ct.ChenhLech)
     FROM inserted AS i
     JOIN deleted AS d ON d.MaPKK = i.MaPKK
     JOIN dbo.CT_KiemKe AS ct ON ct.MaPKK = i.MaPKK
     WHERE d.TrangThai = 'DANGKIEM' AND i.TrangThai = 'DACHOT'
-    GROUP BY ct.MaBT
+    GROUP BY ct.MaSP
     HAVING SUM(ct.ChenhLech) <> 0;
 
     IF NOT EXISTS (SELECT 1 FROM @Lech) RETURN;
 
-    IF EXISTS (SELECT 1 FROM @Lech AS l JOIN dbo.BienThe AS bt ON bt.MaBT = l.MaBT
-               WHERE bt.SoLuongTon + l.Lech < 0)
+    IF EXISTS (SELECT 1 FROM @Lech AS l JOIN dbo.SanPham AS sp ON sp.MaSP = l.MaSP
+               WHERE sp.SoLuongTon + l.Lech < 0)
         THROW 50404, N'Chốt phiếu làm tồn âm: hàng đã bán sau lúc đếm, kiểm lại số thực tế.', 1;
 
-    UPDATE bt SET SoLuongTon = bt.SoLuongTon + l.Lech
-    FROM dbo.BienThe AS bt JOIN @Lech AS l ON l.MaBT = bt.MaBT;
+    UPDATE sp SET SoLuongTon = sp.SoLuongTon + l.Lech
+    FROM dbo.SanPham AS sp JOIN @Lech AS l ON l.MaSP = sp.MaSP;
 END
 GO
 
 /* =====================================================================
    3. DỮ LIỆU MẪU (một transaction)
-   Phiếu 1 (ThuKho1): kiểm nhóm áo thun MaBT 1-6, khớp hết, đã chốt.
-   Phiếu 2 (ThuKho2): kiểm MaBT 33-35, đang kiểm: MaBT 33 thiếu 1,
-   MaBT 34 thừa 1, MaBT 35 khớp. Chưa chốt nên tồn chưa đổi.
-   SoLuongHeThong lấy tồn lúc chạy file (đúng quy tắc của TR14).
+   Phiếu 1 (ThuKho1): kiểm nhóm áo thun MaSP 1-6, khớp hết, đã chốt.
+   Phiếu 2 (ThuKho2): kiểm MaSP 33-35, đang kiểm: MaSP 33 thiếu 1,
+   MaSP 34 thừa 1, MaSP 35 khớp. Chưa chốt nên tồn chưa đổi.
+   SoLuongHeThong lấy tồn lúc chạy file (đúng quy tắc của TR15).
    ===================================================================== */
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
@@ -158,16 +158,16 @@ BEGIN TRANSACTION;
         (2, 9, '2026-11-30T08:00:00', N'Kiểm kê cuối tháng 11: nhóm đầm');
     SET IDENTITY_INSERT dbo.PhieuKiemKe OFF;
 
-    INSERT dbo.CT_KiemKe (MaPKK, MaBT, SoLuongHeThong, SoLuongThucTe, LyDo)
-    SELECT 1, MaBT, SoLuongTon, SoLuongTon, NULL FROM dbo.BienThe WHERE MaBT BETWEEN 1 AND 6
+    INSERT dbo.CT_KiemKe (MaPKK, MaSP, SoLuongHeThong, SoLuongThucTe, LyDo)
+    SELECT 1, MaSP, SoLuongTon, SoLuongTon, NULL FROM dbo.SanPham WHERE MaSP BETWEEN 1 AND 6
     UNION ALL
-    SELECT 2, MaBT, SoLuongTon,
-           CASE MaBT WHEN 33 THEN IIF(SoLuongTon > 0, SoLuongTon - 1, 0)
+    SELECT 2, MaSP, SoLuongTon,
+           CASE MaSP WHEN 33 THEN IIF(SoLuongTon > 0, SoLuongTon - 1, 0)
                      WHEN 34 THEN SoLuongTon + 1
                      ELSE SoLuongTon END,
-           CASE MaBT WHEN 33 THEN N'Thiếu 1, nghi thất lạc khi trưng bày'
+           CASE MaSP WHEN 33 THEN N'Thiếu 1, nghi thất lạc khi trưng bày'
                      WHEN 34 THEN N'Thừa 1, hàng khách thử để nhầm kệ' END
-    FROM dbo.BienThe WHERE MaBT BETWEEN 33 AND 35;
+    FROM dbo.SanPham WHERE MaSP BETWEEN 33 AND 35;
 
     UPDATE dbo.PhieuKiemKe SET TrangThai = 'DACHOT', NgayChot = '2026-10-31T17:00:00' WHERE MaPKK = 1;
 
@@ -182,45 +182,45 @@ GO
    ===================================================================== */
 DECLARE @Ca TABLE (STT INT IDENTITY PRIMARY KEY, KiemTra NVARCHAR(200), MongDoi INT, Lenh NVARCHAR(MAX), ThucTe INT NULL);
 INSERT @Ca (KiemTra, MongDoi, Lenh) VALUES
-    (N'TR13: chốt phiếu 2 thì tồn MaBT 33 giảm 1, MaBT 34 tăng 1, MaBT 35 giữ nguyên', 0,
-     N'DECLARE @T TABLE (MaBT INT, Ton INT);
-       INSERT @T SELECT MaBT, SoLuongTon FROM dbo.BienThe WHERE MaBT BETWEEN 33 AND 35;
+    (N'TR14: chốt phiếu 2 thì tồn MaSP 33 giảm 1, MaSP 34 tăng 1, MaSP 35 giữ nguyên', 0,
+     N'DECLARE @T TABLE (MaSP INT, Ton INT);
+       INSERT @T SELECT MaSP, SoLuongTon FROM dbo.SanPham WHERE MaSP BETWEEN 33 AND 35;
        UPDATE dbo.PhieuKiemKe SET TrangThai = ''DACHOT'', NgayChot = ''2026-11-30T17:00:00'' WHERE MaPKK = 2;
-       IF EXISTS (SELECT 1 FROM @T AS t JOIN dbo.BienThe AS bt ON bt.MaBT = t.MaBT
-                  JOIN dbo.CT_KiemKe AS ct ON ct.MaPKK = 2 AND ct.MaBT = t.MaBT
-                  WHERE bt.SoLuongTon <> t.Ton + ct.ChenhLech)
+       IF EXISTS (SELECT 1 FROM @T AS t JOIN dbo.SanPham AS sp ON sp.MaSP = t.MaSP
+                  JOIN dbo.CT_KiemKe AS ct ON ct.MaPKK = 2 AND ct.MaSP = t.MaSP
+                  WHERE sp.SoLuongTon <> t.Ton + ct.ChenhLech)
            THROW 50499, N''Tồn sau khi chốt sai'', 1;'),
-    (N'TR13: bán 1 cái MaBT 33 sau lúc đếm rồi mới chốt: tồn = đếm được - 1 (cộng chênh lệch, không ghi đè)', 0,
-     N'UPDATE dbo.BienThe SET SoLuongTon = SoLuongTon - 1 WHERE MaBT = 33;  -- giả lập một lần bán
+    (N'TR14: bán 1 cái MaSP 33 sau lúc đếm rồi mới chốt: tồn = đếm được - 1 (cộng chênh lệch, không ghi đè)', 0,
+     N'UPDATE dbo.SanPham SET SoLuongTon = SoLuongTon - 1 WHERE MaSP = 33;  -- giả lập một lần bán
        UPDATE dbo.PhieuKiemKe SET TrangThai = ''DACHOT'', NgayChot = ''2026-11-30T17:00:00'' WHERE MaPKK = 2;
-       IF (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 33)
-          <> (SELECT SoLuongThucTe - 1 FROM dbo.CT_KiemKe WHERE MaPKK = 2 AND MaBT = 33)
+       IF (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 33)
+          <> (SELECT SoLuongThucTe - 1 FROM dbo.CT_KiemKe WHERE MaPKK = 2 AND MaSP = 33)
            THROW 50499, N''Chốt đã ghi đè tồn bằng số đếm'', 1;'),
-    (N'TR13: hủy phiếu 2 thì tồn không đổi', 0,
-     N'DECLARE @Tong INT = (SELECT SUM(SoLuongTon) FROM dbo.BienThe);
+    (N'TR14: hủy phiếu 2 thì tồn không đổi', 0,
+     N'DECLARE @Tong INT = (SELECT SUM(SoLuongTon) FROM dbo.SanPham);
        UPDATE dbo.PhieuKiemKe SET TrangThai = ''DAHUY'' WHERE MaPKK = 2;
-       IF (SELECT SUM(SoLuongTon) FROM dbo.BienThe) <> @Tong THROW 50499, N''Hủy phiếu làm đổi tồn'', 1;'),
-    (N'TR13: chốt làm tồn âm (MaBT 33 đã bán hết sau lúc đếm) bị chặn', 50404,
-     N'UPDATE dbo.BienThe SET SoLuongTon = 0 WHERE MaBT = 33;
+       IF (SELECT SUM(SoLuongTon) FROM dbo.SanPham) <> @Tong THROW 50499, N''Hủy phiếu làm đổi tồn'', 1;'),
+    (N'TR14: chốt làm tồn âm (MaSP 33 đã bán hết sau lúc đếm) bị chặn', 50404,
+     N'UPDATE dbo.SanPham SET SoLuongTon = 0 WHERE MaSP = 33;
        UPDATE dbo.PhieuKiemKe SET TrangThai = ''DACHOT'', NgayChot = ''2026-11-30T17:00:00'' WHERE MaPKK = 2;'),
-    (N'TR13: mở lại phiếu đã chốt (phiếu 1 về DANGKIEM) bị chặn', 50403,
+    (N'TR14: mở lại phiếu đã chốt (phiếu 1 về DANGKIEM) bị chặn', 50403,
      N'UPDATE dbo.PhieuKiemKe SET TrangThai = ''DANGKIEM'', NgayChot = NULL WHERE MaPKK = 1;'),
-    (N'TR13: tạo phiếu mới ở trạng thái DACHOT bị chặn', 50403,
+    (N'TR14: tạo phiếu mới ở trạng thái DACHOT bị chặn', 50403,
      N'INSERT dbo.PhieuKiemKe (MaNV, NgayKiemKe, TrangThai, NgayChot) VALUES (8, ''2026-12-01'', ''DACHOT'', ''2026-12-01'');'),
     (N'CHECK: chốt mà không ghi ngày chốt bị chặn', 547,
      N'UPDATE dbo.PhieuKiemKe SET TrangThai = ''DACHOT'' WHERE MaPKK = 2;'),
-    (N'TR14: sửa số đếm của phiếu đã chốt (phiếu 1) bị chặn', 50401,
-     N'UPDATE dbo.CT_KiemKe SET SoLuongThucTe = SoLuongThucTe + 1, LyDo = N''x'' WHERE MaPKK = 1 AND MaBT = 1;'),
-    (N'TR14: xóa dòng của phiếu đã chốt bị chặn', 50401,
-     N'DELETE dbo.CT_KiemKe WHERE MaPKK = 1 AND MaBT = 1;'),
-    (N'TR14: thêm dòng với số hệ thống khác tồn hiện tại bị chặn', 50402,
-     N'INSERT dbo.CT_KiemKe (MaPKK, MaBT, SoLuongHeThong, SoLuongThucTe, LyDo)
-       SELECT 2, MaBT, SoLuongTon + 5, SoLuongTon + 5, NULL FROM dbo.BienThe WHERE MaBT = 1;'),
-    (N'TR14: thêm dòng đúng tồn hiện tại vào phiếu đang kiểm thì được', 0,
-     N'INSERT dbo.CT_KiemKe (MaPKK, MaBT, SoLuongHeThong, SoLuongThucTe)
-       SELECT 2, MaBT, SoLuongTon, SoLuongTon FROM dbo.BienThe WHERE MaBT = 1;'),
+    (N'TR15: sửa số đếm của phiếu đã chốt (phiếu 1) bị chặn', 50401,
+     N'UPDATE dbo.CT_KiemKe SET SoLuongThucTe = SoLuongThucTe + 1, LyDo = N''x'' WHERE MaPKK = 1 AND MaSP = 1;'),
+    (N'TR15: xóa dòng của phiếu đã chốt bị chặn', 50401,
+     N'DELETE dbo.CT_KiemKe WHERE MaPKK = 1 AND MaSP = 1;'),
+    (N'TR15: thêm dòng với số hệ thống khác tồn hiện tại bị chặn', 50402,
+     N'INSERT dbo.CT_KiemKe (MaPKK, MaSP, SoLuongHeThong, SoLuongThucTe, LyDo)
+       SELECT 2, MaSP, SoLuongTon + 5, SoLuongTon + 5, NULL FROM dbo.SanPham WHERE MaSP = 1;'),
+    (N'TR15: thêm dòng đúng tồn hiện tại vào phiếu đang kiểm thì được', 0,
+     N'INSERT dbo.CT_KiemKe (MaPKK, MaSP, SoLuongHeThong, SoLuongThucTe)
+       SELECT 2, MaSP, SoLuongTon, SoLuongTon FROM dbo.SanPham WHERE MaSP = 1;'),
     (N'CHECK: có chênh lệch mà không ghi lý do bị chặn', 547,
-     N'UPDATE dbo.CT_KiemKe SET LyDo = NULL WHERE MaPKK = 2 AND MaBT = 33;');
+     N'UPDATE dbo.CT_KiemKe SET LyDo = NULL WHERE MaPKK = 2 AND MaSP = 33;');
 
 DECLARE @i INT = 1, @Lenh NVARCHAR(MAX), @So INT;
 WHILE @i <= (SELECT MAX(STT) FROM @Ca)
@@ -256,8 +256,8 @@ FROM (
                   (SELECT COUNT(*) FROM dbo.CT_KiemKe WHERE MaPKK = 2 AND ChenhLech > 0))
     UNION ALL
     SELECT 103, N'Số hệ thống của phiếu 2 = tồn hiện tại (tồn chưa bị đổi)', N'3',
-           CAST((SELECT COUNT(*) FROM dbo.CT_KiemKe AS ct JOIN dbo.BienThe AS bt ON bt.MaBT = ct.MaBT
-                 WHERE ct.MaPKK = 2 AND ct.SoLuongHeThong = bt.SoLuongTon) AS NVARCHAR(20))
+           CAST((SELECT COUNT(*) FROM dbo.CT_KiemKe AS ct JOIN dbo.SanPham AS sp ON sp.MaSP = ct.MaSP
+                 WHERE ct.MaPKK = 2 AND ct.SoLuongHeThong = sp.SoLuongTon) AS NVARCHAR(20))
 ) AS v (STT, [Kiểm tra], [Mong đợi], [Thực tế])
 ORDER BY STT;
 GO

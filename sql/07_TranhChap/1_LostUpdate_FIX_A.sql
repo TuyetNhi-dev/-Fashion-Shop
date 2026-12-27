@@ -21,7 +21,7 @@ DECLARE @Cach TINYINT = 1;   -- 1 | 2 | 3 | 4  (sửa giống ở file B)
 
 DECLARE @KB VARCHAR(30) = CONCAT('1_FIX_', @Cach), @Msg NVARCHAR(400), @Ton INT, @PB BINARY(8),
         @Lan INT = 1, @Cho INT = 0;
-DECLARE @Da  TABLE (MaBT INT);
+DECLARE @Da  TABLE (MaSP INT);
 DECLARE @Log TABLE (STT INT IDENTITY(1,1), SuKien VARCHAR(10), Vong INT, GiaTri INT, MoTa NVARCHAR(400),
                     LuuLuc DATETIME2(3) NOT NULL DEFAULT SYSDATETIME());
 
@@ -36,9 +36,9 @@ BEGIN
     RAISERROR(N'@Cach phải là 1, 2, 3 hoặc 4.', 16, 1);
     RETURN;
 END
-IF (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 19) <> 5
+IF (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 19) <> 5
 BEGIN
-    RAISERROR(N'Tồn MaBT 19 đang khác 5: chạy 0_ChuanBi.sql trước rồi chạy lại.', 16, 1);
+    RAISERROR(N'Tồn MaSP 19 đang khác 5: chạy 0_ChuanBi.sql trước rồi chạy lại.', 16, 1);
     RETURN;
 END
 
@@ -53,13 +53,13 @@ BEGIN TRY
     BEGIN
         BEGIN TRANSACTION;
             -- Khóa U giữ tới hết transaction; hai khóa U không tương thích nên B phải chờ
-            SELECT @Ton = SoLuongTon FROM dbo.BienThe WITH (UPDLOCK, ROWLOCK) WHERE MaBT = 19;
+            SELECT @Ton = SoLuongTon FROM dbo.SanPham WITH (UPDLOCK, ROWLOCK) WHERE MaSP = 19;
             SET @Msg = CONCAT(N'A: đọc tồn = ', @Ton, N' WITH (UPDLOCK), giữ khóa U');
             INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('DOC', @Ton, @Msg); RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
 
             WAITFOR DELAY '00:00:05';
 
-            UPDATE dbo.BienThe SET SoLuongTon = @Ton - 3 WHERE MaBT = 19;
+            UPDATE dbo.SanPham SET SoLuongTon = @Ton - 3 WHERE MaSP = 19;
             SET @Msg = CONCAT(N'A: bán 3, tồn = ', @Ton - 3, N', COMMIT');
             INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('BAN', 3, @Msg); RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
         COMMIT TRANSACTION;
@@ -67,15 +67,15 @@ BEGIN TRY
     ELSE IF @Cach = 2
     BEGIN
         BEGIN TRANSACTION;
-            -- Đọc và ghi trong cùng một câu lệnh; đếm dòng bằng OUTPUT (UPDATE BienThe còn kích hoạt TR3)
-            UPDATE dbo.BienThe SET SoLuongTon = SoLuongTon - 3
-            OUTPUT inserted.MaBT INTO @Da (MaBT)
-            WHERE MaBT = 19 AND SoLuongTon >= 3;
+            -- Đọc và ghi trong cùng một câu lệnh; đếm dòng bằng OUTPUT (UPDATE SanPham còn kích hoạt TR3)
+            UPDATE dbo.SanPham SET SoLuongTon = SoLuongTon - 3
+            OUTPUT inserted.MaSP INTO @Da (MaSP)
+            WHERE MaSP = 19 AND SoLuongTon >= 3;
 
             IF EXISTS (SELECT 1 FROM @Da)
             BEGIN
                 SET @Msg = CONCAT(N'A: UPDATE ... WHERE SoLuongTon >= 3 cập nhật 1 dòng, tồn = ',
-                                  (SELECT SoLuongTon FROM dbo.BienThe WHERE MaBT = 19), N'; giữ khóa X 5 giây');
+                                  (SELECT SoLuongTon FROM dbo.SanPham WHERE MaSP = 19), N'; giữ khóa X 5 giây');
                 INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('BAN', 3, @Msg);
             END
             ELSE
@@ -95,7 +95,7 @@ BEGIN TRY
         -- Không transaction, không khóa khi đọc: chỉ ghi được nếu PhienBan chưa đổi
         WHILE @Lan <= 3
         BEGIN
-            SELECT @Ton = SoLuongTon, @PB = PhienBan FROM dbo.BienThe WHERE MaBT = 19;
+            SELECT @Ton = SoLuongTon, @PB = PhienBan FROM dbo.SanPham WHERE MaSP = 19;
             SET @Msg = CONCAT(N'A: lần ', @Lan, N' đọc tồn = ', @Ton, N', PhienBan = ', CONVERT(VARCHAR(18), @PB, 1));
             INSERT @Log (SuKien, Vong, GiaTri, MoTa) VALUES ('DOC', @Lan, @Ton, @Msg); RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
 
@@ -109,9 +109,9 @@ BEGIN TRY
             END
 
             DELETE @Da;
-            UPDATE dbo.BienThe SET SoLuongTon = @Ton - 3
-            OUTPUT inserted.MaBT INTO @Da (MaBT)
-            WHERE MaBT = 19 AND PhienBan = @PB;
+            UPDATE dbo.SanPham SET SoLuongTon = @Ton - 3
+            OUTPUT inserted.MaSP INTO @Da (MaSP)
+            WHERE MaSP = 19 AND PhienBan = @PB;
 
             IF EXISTS (SELECT 1 FROM @Da)
             BEGIN
@@ -129,7 +129,7 @@ BEGIN TRY
     BEGIN
         SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
         BEGIN TRANSACTION;
-            SELECT @Ton = SoLuongTon FROM dbo.BienThe WHERE MaBT = 19;   -- khóa S giữ tới hết transaction
+            SELECT @Ton = SoLuongTon FROM dbo.SanPham WHERE MaSP = 19;   -- khóa S giữ tới hết transaction
             SET @Msg = CONCAT(N'A: REPEATABLE READ, đọc tồn = ', @Ton, N', giữ khóa S');
             INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('DOC', @Ton, @Msg); RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
 
@@ -137,7 +137,7 @@ BEGIN TRY
 
             SET @Msg = N'A: xin khóa X để ghi (B đang giữ khóa S)...';
             RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
-            UPDATE dbo.BienThe SET SoLuongTon = @Ton - 3 WHERE MaBT = 19;
+            UPDATE dbo.SanPham SET SoLuongTon = @Ton - 3 WHERE MaSP = 19;
             SET @Msg = CONCAT(N'A: bán 3, tồn = ', @Ton - 3, N', COMMIT');
             INSERT @Log (SuKien, GiaTri, MoTa) VALUES ('BAN', 3, @Msg); RAISERROR(N'%s', 0, 1, @Msg) WITH NOWAIT;
         COMMIT TRANSACTION;
@@ -184,7 +184,7 @@ SELECT @BDoc       = MAX(IIF(Phien = 'B' AND SuKien = 'DOC',    GiaTri, NULL)),
        @SoDeadlock = SUM(IIF(SuKien = 'LOI' AND GiaTri = 1205, 1, 0)),
        @TongBan    = ISNULL(SUM(IIF(SuKien = 'BAN', GiaTri, 0)), 0)
 FROM ##TC_NhatKy WHERE KichBan = @KB;
-SELECT @TonCuoi = SoLuongTon FROM dbo.BienThe WHERE MaBT = 19;
+SELECT @TonCuoi = SoLuongTon FROM dbo.SanPham WHERE MaSP = 19;
 
 IF @Cach = 1
     INSERT @KL (KiemTra, MongDoi, ThucTe, Dat) VALUES

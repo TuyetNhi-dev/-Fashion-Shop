@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
    File 21: quyền đọc cho trang "Chính sách khách hàng" của website (/ChinhSach)
    Trang hiển thị bảng hạng thành viên và đơn vị vận chuyển lấy thẳng từ CSDL,

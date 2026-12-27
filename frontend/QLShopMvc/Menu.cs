@@ -23,7 +23,6 @@ public static class AdminMenu
         new("Kho", "Nhà cung cấp", "NhaCungCap", AK),
         new("Kho", "Kiểm kê", "KiemKe", AK),
         new("Danh mục", "Sản phẩm", "SanPham", AQ),
-        new("Danh mục", "Biến thể", "BienThe", AQ),
         new("Danh mục", "Ảnh sản phẩm", "AnhSanPham", AQ),
         new("Danh mục", "Đổi giá", "DoiGia", AQ),
         new("Danh mục", "Khuyến mãi", "KhuyenMai", AQ),

@@ -1,7 +1,7 @@
 ﻿/* =====================================================================
    Kịch bản 5.3 - PHANTOM READ - THU NGÂN A lập thêm một hóa đơn
    Chạy trong vòng 1-2 giây SAU 3_Phantom_B.sql. Phiên B in tổng kết.
-   A gọi sp_BanHang: 1 × MaBT 5 (Áo thun Basic M, 219.000đ), khách lẻ, thu ngân MaNV 4.
+   A gọi sp_BanHang: 1 × MaSP 5 (Áo thun Basic M, 219.000đ), khách lẻ, thu ngân MaNV 4.
    ===================================================================== */
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
@@ -23,8 +23,8 @@ IF OBJECT_ID(N'tempdb..##TC_NhatKy') IS NULL
                               SuKien VARCHAR(10) NOT NULL, Vong INT NULL, GiaTri INT NULL, MoTa NVARCHAR(400) NULL,
                               LuuLuc DATETIME2(3) NOT NULL DEFAULT SYSDATETIME());
 
-INSERT @Ds (MaBT, SoLuong) VALUES (5, 1);
-RAISERROR(N'A: gọi sp_BanHang 1 × MaBT 5 (219.000đ)...', 0, 1) WITH NOWAIT;
+INSERT @Ds (MaSP, SoLuong) VALUES (5, 1);
+RAISERROR(N'A: gọi sp_BanHang 1 × MaSP 5 (219.000đ)...', 0, 1) WITH NOWAIT;
 
 SET @t0 = SYSDATETIME();
 BEGIN TRY

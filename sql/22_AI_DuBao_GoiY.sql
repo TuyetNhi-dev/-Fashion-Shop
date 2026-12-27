@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
    File 22: nhúng AI vào CSDL - dự báo số lượng bán và gợi ý sản phẩm mua cùng
    Chạy sau file 18 (cần vw_Web_BanChay và role r_WebApp, r_ThuKho của file 09).
@@ -25,6 +25,11 @@
       lần mới nhất (sp_Web_GoiYMuaCung) nên trả lời nhanh, không quét 200.000 hóa đơn.
       Giỏ của khách = giỏ DANGMUA; giỏ trống thì lấy 5 hóa đơn gần nhất; chưa mua gì
       thì gợi ý sản phẩm bán chạy. Chỉ gợi ý sản phẩm đang bán và còn hàng.
+
+   SẢN PHẨM Ở ĐÂY LÀ MẪU: mọi màu/size cùng TenSP và thương hiệu gộp thành một, mã của
+   mẫu là MaSP nhỏ nhất của nhóm (bảng ánh xạ "mau": MaSPCT = mã từng dòng, MaSP = mã mẫu;
+   giống vw_Web_SanPham.MaSPDaiDien, F4 và vw_Web_BanChay). Dự báo, luật mua cùng và gợi ý
+   đều lưu/trả mã mẫu này.
 
    BẢNG MÃ LỖI 508xx
      50801 số ngày dữ liệu huấn luyện ngoài 7..1095   50802 số HĐ tối thiểu < 1
@@ -106,12 +111,12 @@ Thang AS (   -- t = 1..N
       ON s.t <= k.N
 ),
 Ban AS (     -- số lượng bán theo sản phẩm, tháng
-    SELECT bt.MaSP, DATEDIFF(MONTH, k.TuThang, hd.NgayLap) + 1 AS t, SUM(ct.SoLuong) AS y
+    SELECT mau.MaSP, DATEDIFF(MONTH, k.TuThang, hd.NgayLap) + 1 AS t, SUM(ct.SoLuong) AS y
     FROM Khung AS k
-    JOIN dbo.HoaDon    AS hd ON hd.NgayLap >= k.TuThang AND hd.NgayLap < k.DauThang AND hd.TrangThai = 'HOANTHANH'
-    JOIN dbo.CT_HoaDon AS ct ON ct.MaHD = hd.MaHD
-    JOIN dbo.BienThe   AS bt ON bt.MaBT = ct.MaBT
-    GROUP BY bt.MaSP, DATEDIFF(MONTH, k.TuThang, hd.NgayLap) + 1
+    JOIN dbo.HoaDon     AS hd ON hd.NgayLap >= k.TuThang AND hd.NgayLap < k.DauThang AND hd.TrangThai = 'HOANTHANH'
+    JOIN dbo.CT_GioHang AS ct ON ct.MaGH = hd.MaGH
+    JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) AS mau ON mau.MaSPCT = ct.MaSP
+    GROUP BY mau.MaSP, DATEDIFF(MONTH, k.TuThang, hd.NgayLap) + 1
 ),
 Chuoi AS (   -- chuỗi đủ tháng (tháng không bán = 0), bắt đầu từ tháng bán đầu tiên của sản phẩm
     SELECT d.MaSP, CAST(th.t AS FLOAT) AS t, CAST(ISNULL(b.y, 0) AS FLOAT) AS y
@@ -165,24 +170,26 @@ BEGIN
     DECLARE @HetThang BIT = IIF(DATEADD(MONTH, 1, @ThangDuBao) <= CAST(SYSDATETIME() AS DATE), 1, 0);
 
     WITH ThucTe AS (
-        SELECT bt.MaSP, SUM(ct.SoLuong) AS SoLuong
-        FROM dbo.HoaDon    AS hd
-        JOIN dbo.CT_HoaDon AS ct ON ct.MaHD = hd.MaHD
-        JOIN dbo.BienThe   AS bt ON bt.MaBT = ct.MaBT
+        SELECT mau.MaSP, SUM(ct.SoLuong) AS SoLuong
+        FROM dbo.HoaDon     AS hd
+        JOIN dbo.CT_GioHang AS ct ON ct.MaGH = hd.MaGH
+        JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) AS mau ON mau.MaSPCT = ct.MaSP
         WHERE @HetThang = 1 AND hd.TrangThai = 'HOANTHANH'
           AND hd.NgayLap >= @ThangDuBao AND hd.NgayLap < DATEADD(MONTH, 1, @ThangDuBao)
-        GROUP BY bt.MaSP
+        GROUP BY mau.MaSP
     ),
-    Ton AS (
-        SELECT MaSP, SUM(SoLuongTon) AS TonHienTai
-        FROM dbo.BienThe WHERE TrangThai = 1
-        GROUP BY MaSP
+    Ton AS (     -- tồn của các màu/size còn kinh doanh; ConBan = 0 khi cả mẫu đã ngừng bán
+        SELECT mau.MaSP, SUM(IIF(sp.TrangThai = 1, sp.SoLuongTon, 0)) AS TonHienTai,
+               MAX(CAST(sp.TrangThai AS INT)) AS ConBan
+        FROM dbo.SanPham AS sp
+        JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) AS mau ON mau.MaSPCT = sp.MaSP
+        GROUP BY mau.MaSP
     )
     SELECT f.MaSP, sp.TenSP, dm.TenDM, f.ThangDuBao, f.SoThang, f.TrungBinhThang, f.TrungBinh3Thang,
            f.XuHuongThang, f.DuBao,
            IIF(@HetThang = 1, ISNULL(tt.SoLuong, 0), NULL) AS ThucTe,
            ISNULL(ton.TonHienTai, 0)                       AS TonHienTai,
-           IIF(sp.TrangThai = 0, 0,
+           IIF(ISNULL(ton.ConBan, 0) = 0, 0,
                IIF(CEILING(f.DuBao * @HeSoAnToan) > ISNULL(ton.TonHienTai, 0),
                    CAST(CEILING(f.DuBao * @HeSoAnToan) AS INT) - ISNULL(ton.TonHienTai, 0), 0)) AS DeXuatNhap
     FROM dbo.fn_AI_DuBaoBanHang(@ThangDuBao, @SoThang) AS f
@@ -218,12 +225,12 @@ BEGIN
         IF @Den IS NULL THROW 50803, N'Chưa có hóa đơn nào để huấn luyện.', 1;
         DECLARE @Tu DATETIME2(0) = DATEADD(DAY, -@SoNgay, @Den);
 
-        -- Giỏ = tập sản phẩm của mỗi hóa đơn (hai size của cùng một áo tính là một sản phẩm)
-        SELECT DISTINCT ct.MaHD, bt.MaSP
+        -- Giỏ = tập mẫu sản phẩm của mỗi hóa đơn (hai màu/size của cùng một áo tính là một)
+        SELECT DISTINCT hd.MaHD, mau.MaSP
         INTO #Gio
-        FROM dbo.HoaDon    AS hd
-        JOIN dbo.CT_HoaDon AS ct ON ct.MaHD = hd.MaHD
-        JOIN dbo.BienThe   AS bt ON bt.MaBT = ct.MaBT
+        FROM dbo.HoaDon     AS hd
+        JOIN dbo.CT_GioHang AS ct ON ct.MaGH = hd.MaGH
+        JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) AS mau ON mau.MaSPCT = ct.MaSP
         WHERE hd.TrangThai = 'HOANTHANH' AND hd.NgayLap > @Tu AND hd.NgayLap <= @Den;
         CREATE CLUSTERED INDEX IX_Gio ON #Gio (MaHD, MaSP);
 
@@ -277,27 +284,29 @@ BEGIN
     DECLARE @Gio TABLE (MaSP INT PRIMARY KEY);
 
     INSERT @Gio (MaSP)
-    SELECT DISTINCT bt.MaSP
+    SELECT DISTINCT mau.MaSP
     FROM dbo.GioHang    AS gh
     JOIN dbo.CT_GioHang AS ct ON ct.MaGH = gh.MaGH
-    JOIN dbo.BienThe    AS bt ON bt.MaBT = ct.MaBT
+    JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) AS mau ON mau.MaSPCT = ct.MaSP
     WHERE gh.MaKH = @MaKH AND gh.TrangThai = 'DANGMUA';
 
     IF NOT EXISTS (SELECT 1 FROM @Gio)
         INSERT @Gio (MaSP)
-        SELECT DISTINCT bt.MaSP
-        FROM (SELECT TOP (5) MaHD FROM dbo.HoaDon
-              WHERE MaKH = @MaKH AND TrangThai = 'HOANTHANH'
-              ORDER BY NgayLap DESC) AS h
-        JOIN dbo.CT_HoaDon AS ct ON ct.MaHD = h.MaHD
-        JOIN dbo.BienThe   AS bt ON bt.MaBT = ct.MaBT;
+        SELECT DISTINCT mau.MaSP
+        FROM (SELECT TOP (5) hd.MaGH
+              FROM dbo.GioHang AS gh
+              JOIN dbo.HoaDon  AS hd ON hd.MaGH = gh.MaGH
+              WHERE gh.MaKH = @MaKH AND hd.TrangThai = 'HOANTHANH'
+              ORDER BY hd.NgayLap DESC) AS h
+        JOIN dbo.CT_GioHang AS ct ON ct.MaGH = h.MaGH
+        JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) AS mau ON mau.MaSPCT = ct.MaSP;
 
     WITH ConHang AS (
-        SELECT bt.MaSP
-        FROM dbo.BienThe AS bt
-        JOIN dbo.SanPham AS sp ON sp.MaSP = bt.MaSP
-        WHERE sp.TrangThai = 1 AND bt.TrangThai = 1 AND bt.SoLuongTon > 0
-        GROUP BY bt.MaSP
+        SELECT mau.MaSP
+        FROM dbo.SanPham AS sp
+        JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) AS mau ON mau.MaSPCT = sp.MaSP
+        WHERE sp.TrangThai = 1 AND sp.SoLuongTon > 0
+        GROUP BY mau.MaSP
     ),
     Luat AS (
         SELECT l.MaSPB AS MaSP, l.MaSPA, l.DoTinCay, l.DoNang,
@@ -355,15 +364,16 @@ IF @Tu < DATEADD(MONTH, -6, @Thang) SET @Tu = DATEADD(MONTH, -6, @Thang);
 INSERT @KQ VALUES (1, N'F8: tổng TongBan = tổng số lượng bán thật trong khung',
     IIF((SELECT ISNULL(SUM(CAST(TongBan AS BIGINT)), 0) FROM dbo.fn_AI_DuBaoBanHang(@Thang, 6))
       = (SELECT ISNULL(SUM(CAST(ct.SoLuong AS BIGINT)), 0)
-         FROM dbo.HoaDon hd JOIN dbo.CT_HoaDon ct ON ct.MaHD = hd.MaHD
+         FROM dbo.HoaDon hd JOIN dbo.CT_GioHang ct ON ct.MaGH = hd.MaGH
          WHERE hd.TrangThai = 'HOANTHANH' AND hd.NgayLap >= @Tu AND hd.NgayLap < @Thang), N'Đạt', N'SAI'));
 
 -- KT2: tính lại hệ số b bằng công thức thứ hai Σ(t−t̄)(y−ȳ) / Σ(t−t̄)², dự báo phải khớp F8 (lệch ≤ 1)
-SELECT bt.MaSP, DATEDIFF(MONTH, @Tu, hd.NgayLap) + 1 AS t, SUM(ct.SoLuong) AS y
+SELECT mau.MaSP, DATEDIFF(MONTH, @Tu, hd.NgayLap) + 1 AS t, SUM(ct.SoLuong) AS y
 INTO #Ban
-FROM dbo.HoaDon hd JOIN dbo.CT_HoaDon ct ON ct.MaHD = hd.MaHD JOIN dbo.BienThe bt ON bt.MaBT = ct.MaBT
+FROM dbo.HoaDon hd JOIN dbo.CT_GioHang ct ON ct.MaGH = hd.MaGH
+JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) mau ON mau.MaSPCT = ct.MaSP
 WHERE hd.TrangThai = 'HOANTHANH' AND hd.NgayLap >= @Tu AND hd.NgayLap < @Thang
-GROUP BY bt.MaSP, DATEDIFF(MONTH, @Tu, hd.NgayLap) + 1;
+GROUP BY mau.MaSP, DATEDIFF(MONTH, @Tu, hd.NgayLap) + 1;
 DECLARE @N INT = DATEDIFF(MONTH, @Tu, @Thang);
 SELECT d.MaSP, CAST(s.t AS FLOAT) AS t, CAST(ISNULL(b.y, 0) AS FLOAT) AS y
 INTO #Chuoi
@@ -399,13 +409,13 @@ INSERT @KQ VALUES (6, N'Luật mua cùng: có luật, số HĐ chung và lift đ
                         WHERE x.MaLan = @MaLan AND (y.MaLan IS NULL OR y.SoHDCung <> x.SoHDCung OR ABS(y.DoNang - x.DoNang) > 0.001)),
         N'Đạt', N'SAI'));
 
--- KT7: gợi ý cho KH3 (giỏ file 05 có MaBT 1 = SP1): 1..4 dòng, không gợi ý lại sản phẩm đã có trong giỏ
+-- KT7: gợi ý cho KH3 (giỏ đang mua của file 05): 1..4 dòng, không gợi ý lại mẫu đã có trong giỏ
 DECLARE @GY TABLE (MaSP INT, DoTinCay DECIMAL(9,6), DoNang DECIMAL(12,4), LyDo NVARCHAR(200));
 INSERT @GY EXEC dbo.sp_Web_GoiYMuaCung @MaKH = 3, @Top = 4;
 INSERT @KQ VALUES (7, N'Gợi ý KH3: 1..4 sản phẩm, không trùng giỏ đang mua',
     IIF((SELECT COUNT(*) FROM @GY) BETWEEN 1 AND 4
-        AND NOT EXISTS (SELECT 1 FROM @GY g JOIN dbo.BienThe bt ON bt.MaSP = g.MaSP
-                        JOIN dbo.CT_GioHang ct ON ct.MaBT = bt.MaBT
+        AND NOT EXISTS (SELECT 1 FROM @GY g JOIN (SELECT MaSP AS MaSPCT, MIN(MaSP) OVER (PARTITION BY TenSP, MaTH) AS MaSP FROM dbo.SanPham) mau ON mau.MaSP = g.MaSP
+                        JOIN dbo.CT_GioHang ct ON ct.MaSP = mau.MaSPCT
                         JOIN dbo.GioHang gh ON gh.MaGH = ct.MaGH AND gh.MaKH = 3 AND gh.TrangThai = 'DANGMUA'), N'Đạt', N'SAI'));
 
 -- KT8: khách không tồn tại (chưa mua gì) -> chỉ gợi ý bán chạy
