@@ -148,7 +148,7 @@ GO
    CATCH chỉ giữ được thông báo cuối, nên kèm gợi ý nguyên nhân hay gặp.
    ===================================================================== */
 DECLARE @Full NVARCHAR(400), @Diff NVARCHAR(400), @Log1 NVARCHAR(400),
-        @Buoc NVARCHAR(100), @Loi NVARCHAR(2048);
+        @Buoc NVARCHAR(100), @Loi NVARCHAR(2048), @AnToan VARCHAR(23);
 SELECT @Full = FileFull, @Diff = FileDiff, @Log1 = FileLog1 FROM #ThamSo;
 
 BEGIN TRY
@@ -184,8 +184,9 @@ BEGIN TRY
     UPDATE #ThamSo SET ThoiDiemAnToan = GETDATE();
     WAITFOR DELAY '00:00:02';
 
-    PRINT CONCAT(N'Thời điểm an toàn (trước sự cố): ',
-                 (SELECT CONVERT(VARCHAR(23), ThoiDiemAnToan, 121) FROM #ThamSo));
+    -- PRINT không nhận truy vấn con, nên gán vào biến trước
+    SELECT @AnToan = CONVERT(VARCHAR(23), ThoiDiemAnToan, 121) FROM #ThamSo;
+    PRINT CONCAT(N'Thời điểm an toàn (trước sự cố): ', @AnToan);
 END TRY
 BEGIN CATCH
     SET @Loi = CONCAT(ERROR_NUMBER(), N': ', ERROR_MESSAGE(),
