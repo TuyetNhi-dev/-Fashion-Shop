@@ -46,6 +46,29 @@ public sealed class Db(string chuoiKetNoi)
             return dong;
         }, thamSo);
 
+    /// <summary>Gọi procedure trả nhiều bảng kết quả (ví dụ sp_BaoCaoDoanhThu): mỗi bảng một danh sách dòng.</summary>
+    public async Task<List<List<Dictionary<string, object?>>>> NhieuBangAsync(string tenProc, params SqlParameter[] thamSo)
+    {
+        await using var cn = new SqlConnection(chuoiKetNoi);
+        await using var cmd = new SqlCommand(tenProc, cn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddRange(thamSo);
+        await cn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        var kq = new List<List<Dictionary<string, object?>>>();
+        do
+        {
+            var bang = new List<Dictionary<string, object?>>();
+            while (await rd.ReadAsync())
+            {
+                var dong = new Dictionary<string, object?>(rd.FieldCount);
+                for (var i = 0; i < rd.FieldCount; i++) dong[rd.GetName(i)] = rd.IsDBNull(i) ? null : rd.GetValue(i);
+                bang.Add(dong);
+            }
+            kq.Add(bang);
+        } while (await rd.NextResultAsync());
+        return kq;
+    }
+
     /// <summary>Chạy câu lệnh ghi có tham số (INSERT/UPDATE), trả số nguyên mà câu lệnh SELECT ở cuối
     /// (SCOPE_IDENTITY() hoặc @@ROWCOUNT). Bảng có trigger không dùng được OUTPUT nên phải SELECT.</summary>
     public async Task<int> LenhAsync(string sql, params SqlParameter[] thamSo)

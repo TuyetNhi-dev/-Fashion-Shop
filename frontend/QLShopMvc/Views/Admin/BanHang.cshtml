@@ -2,9 +2,11 @@
 @{ Layout = "_AdminLayout"; ViewData["Title"] = "Bán hàng tại quầy"; }
 <form method="post" action="BanHang">
   <div class="qt-the qt-luoi-nhap">
-    <div class="qt-truong"><label for="MaKH">Mã khách (trống = khách lẻ)</label><input id="MaKH" type="number" name="MaKH" /></div>
+    <div class="qt-truong"><label for="SoDienThoai">SĐT khách thành viên (trống = khách lẻ)</label><input id="SoDienThoai" type="tel" name="SoDienThoai" /></div>
+    <div class="qt-truong"><label for="MaKH">hoặc Mã khách</label><input id="MaKH" type="number" name="MaKH" /></div>
     <div class="qt-truong"><label for="PhuongThuc">Phương thức thanh toán</label>
       <select id="PhuongThuc" name="PhuongThuc">@foreach (var p in NghiepVu.DsPhuongThuc) { <option value="@p.Ma">@p.Ten</option> }</select></div>
+    <div class="qt-truong"><label for="MaGiaoDich">Mã giao dịch (thẻ / chuyển khoản / ví; trống = tự sinh)</label><input id="MaGiaoDich" name="MaGiaoDich" maxlength="50" /></div>
     <div class="qt-truong"><label for="MaCode">Mã khuyến mãi</label><input id="MaCode" name="MaCode" /></div>
     <div class="qt-truong"><label for="DiemSuDung">Điểm sử dụng</label><input id="DiemSuDung" type="number" name="DiemSuDung" value="0" min="0" /></div>
     <div class="qt-truong"><button class="qt-nut qt-nut-chinh">Lập hóa đơn</button></div>

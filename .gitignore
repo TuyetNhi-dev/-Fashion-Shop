@@ -9,6 +9,3 @@ appsettings.*.json
 *.bak
 _tam/
 frontend/QLShopMvc/wwwroot/images/sp*-m*-*.*
-
-# Kho gốc Kaggle (~546 MB) chỉ giữ trên máy, không đưa lên git
-dataset/

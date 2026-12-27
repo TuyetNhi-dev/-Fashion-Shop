@@ -78,6 +78,19 @@ Frontend dùng lại lớp truy cập CSDL, băm mật khẩu của `backend/QLS
    ```
    Mở http://localhost:5090 (khách hàng) và http://localhost:5090/Admin/Login (nhân viên).
 
+### Trang quản trị `/Admin` (nhân viên)
+
+Nhân viên làm mọi việc trên trang quản trị của website, không có ứng dụng desktop riêng. Menu hiện theo vai trò:
+
+| Vai trò | Chức năng |
+|---|---|
+| Admin | Tất cả chức năng bên dưới, cộng nhân viên (cấp tài khoản, sửa vai trò, đặt lại mật khẩu, khóa / mở lại), vai trò, tài khoản |
+| Quản lý | Báo cáo doanh thu theo khoảng ngày, sản phẩm, biến thể, ảnh sản phẩm, đổi giá, khuyến mãi, coupon, hạng thành viên, hóa đơn, khách hàng, tồn kho |
+| Thu ngân | Bán hàng tại quầy (tìm khách theo số điện thoại, nhập mã giao dịch thẻ / chuyển khoản / ví), đổi trả, thêm khách hàng, hóa đơn, khách hàng, tồn kho |
+| Thủ kho | Nhập hàng, nhà cung cấp (thêm, sửa), kiểm kê, tồn kho |
+
+Vai trò khác (Kế toán, CSKH, Marketing, ...) đăng nhập được nhưng chỉ thấy trang Tổng quan.
+
 ### Tài khoản nhân viên mẫu (file `sql/19_TaiKhoanNhanVien.sql`)
 
 Mật khẩu = tên đăng nhập + `123`. Khách hàng không có tài khoản mẫu, tự bấm **Đăng ký** trên website.

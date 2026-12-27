@@ -1,0 +1,44 @@
+@model BaoCaoVM
+@{
+  Layout = "_AdminLayout"; ViewData["Title"] = "Báo cáo doanh thu";
+  // sp_BaoCaoDoanhThu trả 3 bảng theo thứ tự này
+  var tieuDe = new[] { "Doanh thu theo ngày", "Top 5 sản phẩm bán chạy", "Doanh thu theo thu ngân" };
+  var nhan = new Dictionary<string, string> {
+    ["Ngay"]="Ngày", ["SoHoaDon"]="Số hóa đơn", ["TongTienHang"]="Tiền hàng", ["GiamGiaKM"]="Giảm KM", ["GiamGiaTV"]="Giảm thành viên",
+    ["GiamDiem"]="Giảm điểm", ["DoanhThuBan"]="Doanh thu bán", ["TienHoan"]="Tiền hoàn", ["DoanhThuThuan"]="Doanh thu thuần",
+    ["MaSP"]="Mã SP", ["TenSP"]="Sản phẩm", ["TenTH"]="Thương hiệu", ["SoLuongBan"]="SL bán", ["TienHangBan"]="Tiền hàng bán",
+    ["MaNV"]="Mã NV", ["ThuNgan"]="Thu ngân", ["GiamGia"]="Giảm giá" };
+}
+@if (Model.Loi is not null) { <div class="qt-tb qt-tb-loi" role="alert">@Model.Loi</div> }
+<form method="get" action="BaoCao" class="qt-the qt-luoi-nhap">
+  <div class="qt-truong"><label for="tu">Từ ngày</label><input id="tu" type="date" name="tu" value="@Model.Tu.ToString("yyyy-MM-dd")" /></div>
+  <div class="qt-truong"><label for="den">Đến ngày</label><input id="den" type="date" name="den" value="@Model.Den.ToString("yyyy-MM-dd")" /></div>
+  <div class="qt-truong"><button class="qt-nut qt-nut-chinh">Xem báo cáo</button></div>
+</form>
+@for (var i = 0; i < Model.Bang.Count && i < tieuDe.Length; i++)
+{
+  var dong = Model.Bang[i];
+  <section class="qt-the" style="margin-top:1.25rem">
+    <h2 class="qt-h2">@tieuDe[i]</h2>
+    @if (dong.Count == 0) { <p class="qt-trong">Không có số liệu trong khoảng ngày này.</p> }
+    else
+    {
+      <div class="qt-cuon"><table class="qt-bang">
+        <thead><tr>@foreach (var c in dong[0].Keys) { <th class="@(dong[0][c] is decimal or int or long ? "so" : null)">@(nhan.GetValueOrDefault(c, c))</th> }</tr></thead>
+        <tbody>
+        @foreach (var d in dong)
+        {
+          <tr>
+          @foreach (var v in d.Values)
+          {
+            if (v is DateTime t) { <td class="ngay">@t.ToString("dd/MM/yyyy")</td> }
+            else if (v is decimal n) { <td class="so">@n.ToString("N0")</td> }
+            else if (v is int or long) { <td class="so">@v</td> }
+            else { <td>@v</td> }
+          }
+          </tr>
+        }
+        </tbody></table></div>
+    }
+  </section>
+}

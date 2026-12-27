@@ -27,12 +27,13 @@
     <input class="qt-loc" placeholder="Lọc nhanh trong bảng..." oninput="locBang(this.value)" @(Model.Dong.Count == 0 ? "hidden" : null) />
     <span class="qt-dem">@Model.Dong.Count dòng</span>
     @if (Model.Bang is not null) { <a class="qt-nut qt-nut-chinh" href="/Admin/Them?bang=@Model.Bang">+ Thêm mới</a> }
+    else if (Model.LinkThem is not null) { <a class="qt-nut qt-nut-chinh" href="@Model.LinkThem">+ Thêm mới</a> }
   </div>
   @if (Model.Dong.Count == 0) { <p class="qt-trong">Chưa có dữ liệu.</p> }
   else
   {
     <div class="qt-cuon"><table class="qt-bang" id="bang">
-      <thead><tr>@foreach (var c in Model.Dong[0].Keys) { <th class="@(Model.Dong[0][c] is decimal or int or long ? "so" : null)">@Nh(c)</th> }@if (Model.Bang is not null) { <th></th> }</tr></thead>
+      <thead><tr>@foreach (var c in Model.Dong[0].Keys) { <th class="@(Model.Dong[0][c] is decimal or int or long ? "so" : null)">@Nh(c)</th> }@if (Model.Bang is not null || Model.LinkSua is not null) { <th></th> }</tr></thead>
       <tbody>
       @foreach (var d in Model.Dong)
       {
@@ -54,6 +55,7 @@
             <form method="post" action="/Admin/Xoa?bang=@Model.Bang&id=@d[Model.Khoa!]" onsubmit="return confirm('Xóa dòng này?')"><button class="qt-nut qt-nut-xoa">Xóa</button></form>
           </td>
         }
+        else if (Model.LinkSua is not null) { <td class="hanhdong"><a class="qt-nut" href="@(Model.LinkSua + d[Model.Khoa!])">Sửa</a></td> }
         </tr>
       }
       </tbody></table></div>

@@ -55,6 +55,8 @@
 | **Khách hàng** | Mua tại quầy (khách lẻ hoặc thành viên) hoặc mua online qua giỏ hàng (phải có tài khoản thành viên) |
 | **Website** | Tài khoản ứng dụng gọi thủ tục giỏ hàng và thanh toán thay cho khách online |
 
+Admin, Quản lý, Thu ngân và Thủ kho làm việc trên trang quản trị `/Admin` của website (mục 8), menu hiện theo vai trò; hệ thống không có ứng dụng desktop riêng. Khách hàng dùng trang bán hàng của cùng website.
+
 ### 1.2. Các quy trình và quy tắc nghiệp vụ
 
 **a) Sản phẩm và biến thể.** Một *sản phẩm* (ví dụ "Áo thun cổ tròn Basic") thuộc một *danh mục* (danh mục có phân cấp cha con, như Áo → Áo thun) và một *thương hiệu*. Mỗi sản phẩm có nhiều *biến thể*, mỗi biến thể là một tổ hợp **màu × size**. Biến thể là đơn vị bán, đơn vị tính tồn kho và đơn vị mang giá.

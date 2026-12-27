@@ -12,6 +12,7 @@ public static class AdminMenu
     public static readonly MucMenu[] Ds =
     [
         new("", "Tổng quan", "Index", Tat),
+        new("", "Báo cáo doanh thu", "BaoCao", AQ),
         new("Bán hàng", "Bán hàng tại quầy", "BanHang", AT),
         new("Bán hàng", "Đổi / trả hàng", "DoiTra", AT),
         new("Bán hàng", "Thêm khách hàng", "ThemKhach", AT),

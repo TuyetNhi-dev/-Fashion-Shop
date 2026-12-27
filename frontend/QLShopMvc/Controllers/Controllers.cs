@@ -12,7 +12,9 @@ namespace QLShopMvc.Controllers;
 
 public record Truong(string Ten, string Nhan, string Loai = "text", string? Goi = null, string? Gt = null);
 public record FormVM(string TieuDe, string Action, Truong[] Truongs, string? GhiChu = null);
-public record BangVM(string TieuDe, List<Dictionary<string, object?>> Dong, string? GhiChu = null, string? Bang = null, string? Khoa = null);
+public record BangVM(string TieuDe, List<Dictionary<string, object?>> Dong, string? GhiChu = null, string? Bang = null, string? Khoa = null,
+                     string? LinkSua = null, string? LinkThem = null);
+public record BaoCaoVM(DateTime Tu, DateTime Den, List<List<Dictionary<string, object?>>> Bang, string? Loi);
 /// <summary>Một bảng sửa được qua trang quản trị. Tên bảng/cột là hằng trong mã (không lấy từ người dùng); giá trị luôn đi qua tham số.</summary>
 public record Cot(string Ten, string Nhan, string Loai = "text", bool ChiThem = false);
 public record BangCfg(string Bang, string Khoa, string TieuDe, string Sql, bool Sua, Cot[] Cot);
@@ -54,8 +56,9 @@ public abstract class CoSo(Db db) : Controller
 
     protected int MaDangNhap => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    protected IActionResult Bang(string tieuDe, List<Dictionary<string, object?>> dong, string? ghiChu = null, string? bang = null, string? khoa = null)
-        => View("~/Views/Shared/Bang.cshtml", new BangVM(tieuDe, dong, ghiChu, bang, khoa));
+    protected IActionResult Bang(string tieuDe, List<Dictionary<string, object?>> dong, string? ghiChu = null, string? bang = null, string? khoa = null,
+                                 string? linkSua = null, string? linkThem = null)
+        => View("~/Views/Shared/Bang.cshtml", new BangVM(tieuDe, dong, ghiChu, bang, khoa, linkSua, linkThem));
 
     /// <summary>Gom các ô sl_{MaBT} (và dg_{MaBT} khi nhập hàng) của trang chọn hàng thành bảng cho TVP; ô trống / 0 bị bỏ qua.</summary>
     protected DataTable Chon(bool coGia)
@@ -129,6 +132,22 @@ public class AccountController(Db db) : CoSo(db)
     public async Task<IActionResult> Login(string soDienThoai, string matKhau, string? returnUrl)
     {
         soDienThoai = soDienThoai.Trim();
+        // có @ = email khách: đổi ra số điện thoại rồi đăng nhập như thường.
+        // KhachHang.Email không có ràng buộc duy nhất, nên chỉ nhận khi khớp đúng một tài khoản web.
+        if (soDienThoai.Contains('@'))
+        {
+            var kh = await db.BangAsync(
+                "SELECT kh.SoDienThoai FROM dbo.KhachHang kh JOIN dbo.TaiKhoanWeb tw ON tw.MaKH = kh.MaKH WHERE kh.Email = @e",
+                P("@e", soDienThoai));
+            if (kh.Count != 1)
+            {
+                MatKhau.Dung(matKhau, NghiepVu.BamGia);  // tốn thời gian như khi kiểm tra thật
+                ViewBag.Loi = kh.Count > 1 ? "Email này gắn với nhiều tài khoản, vui lòng đăng nhập bằng số điện thoại."
+                                           : "Tài khoản hoặc mật khẩu không đúng.";
+                return View();
+            }
+            soDienThoai = (string)kh[0]["SoDienThoai"]!;
+        }
         // có chữ cái = tên đăng nhập nhân viên (như trang đăng nhập cũ): vào luôn trang quản trị
         if (!soDienThoai.All(char.IsAsciiDigit))
         {
@@ -267,8 +286,14 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
         if (id == MaDangNhap && vt != 1) return "Không thể tự bỏ vai trò Admin của chính mình.";
         if (F("MatKhauMoi") is { } mk && MatKhau.LoiDoManh(mk, "") is { } loi) return loi;
         await db.LenhAsync("UPDATE dbo.NhanVien SET MaVaiTro = @vt WHERE MaNV = @id; SELECT @@ROWCOUNT", P("@vt", vt), P("@id", id));
+        // Nhân viên chưa có dòng TaiKhoanNhanVien thì tạo mới, để mật khẩu đặt lại không bị bỏ qua
         if (F("MatKhauMoi") is { } mk2)
-            await db.LenhAsync("UPDATE dbo.TaiKhoanNhanVien SET MatKhauHash = @h, NgayDoiMK = SYSDATETIME() WHERE MaNV = @id; SELECT @@ROWCOUNT", P("@h", MatKhau.Bam(mk2)), P("@id", id));
+            await db.LenhAsync(
+                """
+                UPDATE dbo.TaiKhoanNhanVien SET MatKhauHash = @h, NgayDoiMK = SYSDATETIME() WHERE MaNV = @id;
+                IF @@ROWCOUNT = 0 INSERT dbo.TaiKhoanNhanVien (MaNV, MatKhauHash) VALUES (@id, @h);
+                SELECT 1
+                """, P("@h", MatKhau.Bam(mk2)), P("@id", id));
         return "Đã cập nhật tài khoản.";
     }, nameof(NhanVien));
 
@@ -450,6 +475,17 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
         return "Đã đổi giá.";
     }, nameof(BienThe));
 
+    /// <summary>Báo cáo doanh thu theo khoảng ngày: sp_BaoCaoDoanhThu trả 3 bảng (theo ngày, top 5 sản phẩm, theo thu ngân).
+    /// Mặc định từ đầu tháng đến hôm nay.</summary>
+    [Authorize(Roles = QL), HttpGet]
+    public async Task<IActionResult> BaoCao(DateTime? tu, DateTime? den)
+    {
+        var d = den?.Date ?? DateTime.Today;
+        var t = tu?.Date ?? new DateTime(d.Year, d.Month, 1);
+        try { return View(new BaoCaoVM(t, d, await db.NhieuBangAsync("dbo.sp_BaoCaoDoanhThu", P("@Tu", t), P("@Den", d)), null)); }
+        catch (SqlException ex) { return View(new BaoCaoVM(t, d, [], ThongBao(ex))); }
+    }
+
     // ---------- Thu ngân ----------
     const string TN = "Admin,ThuNgan";
 
@@ -479,11 +515,21 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     public Task<IActionResult> BanHang(IFormCollection _) => Chay(async () =>
     {
         var pt = F("PhuongThuc") ?? "TIENMAT";
+        // Khách thành viên: mã khách nếu có, không thì tra theo số điện thoại; cả hai trống = khách lẻ
+        var maKH = FInt("MaKH");
+        if (maKH is null && F("SoDienThoai") is { } sdt)
+        {
+            var kh = await db.BangAsync("SELECT MaKH FROM dbo.KhachHang WHERE SoDienThoai = @s", P("@s", sdt));
+            if (kh.Count == 0) return $"Không có khách hàng nào có số điện thoại {sdt}. Thêm khách trước, hoặc để trống để bán cho khách lẻ.";
+            maKH = (int)kh[0]["MaKH"]!;
+        }
+        // Mã giao dịch thật (số chuẩn chi, mã ví) nếu thu ngân nhập; để trống thì tự sinh. Tiền mặt không có mã.
+        var maGD = pt == "TIENMAT" ? null : F("MaGiaoDich") ?? $"POS-{pt}-{DateTime.Now:yyyyMMddHHmmssfff}";
         var maHD = PRa("@MaHD");
-        await db.ChayAsync("dbo.sp_BanHang", P("@MaNV", MaDangNhap), P("@MaKH", FInt("MaKH")),
+        await db.ChayAsync("dbo.sp_BanHang", P("@MaNV", MaDangNhap), P("@MaKH", maKH),
                            PBang("@DanhSach", "dbo.KieuDanhSachHang", Chon(false)),
                            P("@MaCode", F("MaCode")?.ToUpperInvariant()), P("@DiemSuDung", FInt("DiemSuDung") ?? 0), P("@KenhBan", "TAIQUAY"),
-                           P("@PhuongThuc", pt), P("@MaGiaoDich", pt == "TIENMAT" ? null : $"POS-{pt}-{DateTime.Now:yyyyMMddHHmmssfff}"), maHD);
+                           P("@PhuongThuc", pt), P("@MaGiaoDich", maGD), maHD);
         return $"Đã lập hóa đơn số {maHD.Value}.";
     }, nameof(BanHang));
 
@@ -514,7 +560,27 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
 
     [Authorize(Roles = Kho)]
     public async Task<IActionResult> NhaCungCap() => Bang("Nhà cung cấp", await db.BangAsync(
-        "SELECT MaNCC, TenNCC, SoDienThoai, Email, DiaChi, MaSoThue FROM dbo.NhaCungCap ORDER BY TenNCC"));
+        "SELECT MaNCC, TenNCC, SoDienThoai, Email, DiaChi, MaSoThue FROM dbo.NhaCungCap ORDER BY TenNCC"), khoa: "MaNCC", linkSua: "/Admin/SuaNCC?id=", linkThem: "/Admin/ThemNCC");
+
+    [Authorize(Roles = Kho), HttpGet]
+    public async Task<IActionResult> SuaNCC(int id)
+    {
+        var r = await db.BangAsync("SELECT TenNCC, SoDienThoai, Email, DiaChi, MaSoThue FROM dbo.NhaCungCap WHERE MaNCC = @id", P("@id", id));
+        if (r.Count == 0) return NotFound();
+        string? G(string c) => r[0][c]?.ToString();
+        return Form($"Sửa nhà cung cấp {G("TenNCC")}", $"SuaNCC?id={id}", null,
+            new("TenNCC", "Tên nhà cung cấp", Gt: G("TenNCC")), new("SoDienThoai", "Số điện thoại", Gt: G("SoDienThoai")),
+            new("Email", "Email", "email", Gt: G("Email")), new("DiaChi", "Địa chỉ", Gt: G("DiaChi")), new("MaSoThue", "Mã số thuế", Gt: G("MaSoThue")));
+    }
+
+    [Authorize(Roles = Kho), HttpPost]
+    public Task<IActionResult> SuaNCC(int id, IFormCollection _) => Chay(async () =>
+    {
+        var n = await db.LenhAsync(
+            "UPDATE dbo.NhaCungCap SET TenNCC = @a, SoDienThoai = @b, Email = @c, DiaChi = @d, MaSoThue = @e WHERE MaNCC = @id; SELECT @@ROWCOUNT",
+            P("@a", F("TenNCC")), P("@b", F("SoDienThoai")), P("@c", F("Email")), P("@d", F("DiaChi")), P("@e", F("MaSoThue")), P("@id", id));
+        return n == 1 ? "Đã cập nhật nhà cung cấp." : "Không tìm thấy nhà cung cấp.";
+    }, nameof(NhaCungCap));
 
     [Authorize(Roles = Kho), HttpGet]
     public IActionResult ThemNCC() => Form("Thêm nhà cung cấp", "ThemNCC", null,
