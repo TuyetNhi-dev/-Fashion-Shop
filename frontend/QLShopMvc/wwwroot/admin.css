@@ -9,6 +9,7 @@
 .qt-menu { background:var(--color-primary); color:var(--color-on-primary); position:sticky; top:0; height:100vh; overflow-y:auto; display:flex; flex-direction:column; padding:var(--space-4) var(--space-3); }
 .qt-menu :focus-visible { outline-color:var(--color-on-primary); outline-offset:-2px; }
 .qt-logo { color:var(--color-on-primary); text-decoration:none; font-family:var(--font-heading); font-weight:700; font-size:1.25rem; padding:var(--space-1) var(--space-3) var(--space-4); display:block; }
+.qt-logo img { display:block; width:auto; height:5rem; margin-bottom:var(--space-2); padding:var(--space-2); background:var(--color-card); border-radius:var(--radius-card); }   /* nền sáng để viền nâu của logo không chìm */
 .qt-logo:hover { color:var(--color-on-primary); }
 .qt-logo small { display:block; font-family:var(--font-body); font-weight:400; font-size:.8125rem; color:var(--color-on-primary-muted); }
 .qt-menu nav { display:flex; flex-direction:column; flex:1; }

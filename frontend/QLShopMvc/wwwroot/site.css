@@ -36,6 +36,7 @@ svg { flex: none; }
              display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-5); }
 .logo { font-family: var(--font-heading); font-weight: 700; font-size: 1.375rem; letter-spacing: .04em;
         text-decoration: none; color: var(--color-foreground); white-space: nowrap; }
+.logo img { display: block; width: auto; height: 3.5rem; }
 .dau .logo { display: inline-flex; align-items: center; min-height: var(--tap); }
 .dau .menu { display: flex; justify-content: center; gap: 0 var(--space-6); }
 .dau .tien-ich { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-1); }
@@ -79,7 +80,8 @@ svg { flex: none; }
 .chan h2 { font-size: 1.125rem; margin-bottom: var(--space-2); }
 .chan a { color: var(--color-foreground); text-decoration: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: var(--space-1) 0; }
 .chan a:hover { text-decoration: underline; }
-.chan .logo { font-size: 1.5rem; margin-bottom: var(--space-2); }
+.chan .logo { margin-bottom: var(--space-3); }
+.chan .logo img { height: 6rem; }
 .mxh, .the-tt { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .mxh a { justify-content: center; width: var(--tap); border-radius: var(--radius-control); transition: background var(--nhip); }
 .mxh a:hover { background: var(--color-muted); }
