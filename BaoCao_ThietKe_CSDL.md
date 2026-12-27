@@ -31,7 +31,7 @@
 | `21_Web_ChinhSach.sql` | Quyền đọc mức cột cho trang "Chính sách khách hàng" | 7 |
 | `22_AI_DuBao_GoiY.sql` | **AI:** 2 bảng AI_LanHuanLuyen, AI_LuatMuaCung; function F8 dự báo số lượng bán (hồi quy tuyến tính); procedure đề xuất nhập hàng, huấn luyện và gợi ý "thường được mua cùng" (luật kết hợp); tự kiểm tra và đánh giá mô hình | 9 |
 | `23_KiemThu_TongHop.sql` | Kiểm thử tổng hợp sau khi chạy hết: số đối tượng (36 bảng, 18 trigger, 16 index), toàn vẹn dữ liệu, các trigger và procedure chính; 90 dòng Đạt/SAI | 4 |
-| `ERD_QLShopThoiTrang_v3.png` | ERD toàn hệ thống (mục 2.1) | 2 |
+| `hinh/rd_qlshopthoitrang.png` | Sơ đồ quan hệ (RD) toàn hệ thống (mục 2.1) | 2 |
 | `hinh/*.png` | 10 sơ đồ UML: 3 sơ đồ lớp, 4 sơ đồ tuần tự, 3 sơ đồ hoạt động (vẽ theo thiết kế cũ, xem mục 8) | 8 |
 
 **Thứ tự chạy:** 01 → 02 → 03 → 04 → 05 → 06 → 09 → 10 → 07 → 08 → 12 → 13 → 14 → 15 → 16 → 11 → 17 → 18 → 19 → 20 → 21 → 22 → 23. Các file từ 02 đến 23 đều có phần tự kiểm tra, in bảng Đạt/SAI. Lần chạy sạch gần nhất (01 → 23 trên SQL Server 2022 Express): mọi dòng đều Đạt, 0 SAI.
@@ -119,9 +119,9 @@ Mỗi hóa đơn chỉ trả bằng một phương thức (`sp_BanHang` nhận m
 
 ### 2.1. ERD
 
-ERD toàn hệ thống (bản 3): [ERD_QLShopThoiTrang_v3.png](ERD_QLShopThoiTrang_v3.png). Bản vẽ gốc là `ERD_QLShopThoiTrang_v3.drawio`.
+Sơ đồ quan hệ (RD) toàn hệ thống: [hinh/rd_qlshopthoitrang.png](hinh/rd_qlshopthoitrang.png). Bản vẽ gốc là `hinh/rd_qlshopthoitrang.drawio`.
 
-![ERD toàn hệ thống](ERD_QLShopThoiTrang_v3.png)
+![Sơ đồ quan hệ toàn hệ thống](hinh/rd_qlshopthoitrang.png)
 
 **Thay đổi so với bản trước** (theo góp ý của giảng viên):
 1. **Bỏ bảng `BienThe`.** Mỗi sản phẩm (một màu × một size) có một mã riêng, nên `SanPham` mang luôn SKU, màu, size, giá bán và tồn kho. MaSP mới chính là MaBT cũ (1 đến 42).
@@ -1092,7 +1092,7 @@ Website (`frontend/QLShopMvc` + `backend/QLShopApi`, ASP.NET Core MVC .NET 10) g
 
 ### 8.1. Sơ đồ lớp (Class)
 
-Mỗi lớp ứng với một thực thể của ERD. Thuộc tính là cột của bảng (bỏ khóa ngoại, vì đã thể hiện bằng liên kết). Phương thức là thao tác nghiệp vụ, kèm tên đối tượng CSDL hiện thực nó trong dấu «…». Quan hệ **hợp thành** (◆) dùng khi phần không tồn tại được nếu thiếu toàn thể: GioHang ◆ DongGioHang; HoaDon ◆ GiaoHang; PhieuNhap ◆ DongPhieuNhap; SanPham ◆ HinhAnh; LanHuanLuyen ◆ LuatMuaCung. Các bảng `CT_*` thành lớp "Dòng…" (DongGioHang, DongPhieuNhap, …). HoaDon liên kết 1–1 với GioHang. *(Lưu ý: các ảnh sơ đồ lớp, tuần tự và hoạt động trong `hinh/` được vẽ theo thiết kế trước, khi còn bảng `BienThe` và `CT_HoaDon`, và sẽ được vẽ lại theo ERD v3. Phần chữ của mục 8 đã viết theo thiết kế hiện tại.)*
+Mỗi lớp ứng với một thực thể của ERD. Thuộc tính là cột của bảng (bỏ khóa ngoại, vì đã thể hiện bằng liên kết). Phương thức là thao tác nghiệp vụ, kèm tên đối tượng CSDL hiện thực nó trong dấu «…». Quan hệ **hợp thành** (◆) dùng khi phần không tồn tại được nếu thiếu toàn thể: GioHang ◆ DongGioHang; HoaDon ◆ GiaoHang; PhieuNhap ◆ DongPhieuNhap; SanPham ◆ HinhAnh; LanHuanLuyen ◆ LuatMuaCung. Các bảng `CT_*` thành lớp "Dòng…" (DongGioHang, DongPhieuNhap, …). HoaDon liên kết 1–1 với GioHang. Bản vẽ gốc của mọi sơ đồ (file `.drawio`) nằm cạnh ảnh trong `hinh/`.
 
 ![Class 1 – Bán hàng](hinh/class_1_banhang.png)
 

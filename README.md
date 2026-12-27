@@ -6,12 +6,13 @@
 ```
 .
 ├── BaoCao_ThietKe_CSDL.md      Báo cáo thiết kế CSDL (các mục được nhắc trong file SQL)
-├── ERD_QLShopThoiTrang_v3.png  ERD toàn hệ thống (bản 3: SanPham = một màu × một size, hóa đơn lập từ giỏ hàng)
-├── ERD_QLShopThoiTrang_v3.drawio  Bản vẽ gốc của ERD
-├── hinh/                       Sơ đồ UML cho báo cáo (vẽ theo thiết kế cũ, sẽ vẽ lại)
-│   ├── class_*.png             Sơ đồ lớp
-│   ├── act_*.png               Sơ đồ hoạt động
-│   └── seq_*.png               Sơ đồ tuần tự
+├── hinh/                       Sơ đồ cho báo cáo (mỗi sơ đồ có .png và bản vẽ gốc .drawio)
+│   ├── rd_qlshopthoitrang.*    Sơ đồ quan hệ (RD) toàn hệ thống: 36 bảng, 45 khóa ngoại
+│   ├── dfd_*.*                 DFD mức ngữ cảnh và mức 1
+│   ├── uc_usecase.*            Sơ đồ use case
+│   ├── class_*.*               Sơ đồ lớp
+│   ├── seq_*.*                 Sơ đồ tuần tự
+│   └── act_*.*                 Sơ đồ hoạt động
 ├── QLShop.sln                  Solution gồm 2 project backend + frontend
 ├── sql/                        Script SQL, chạy theo thứ tự số
 ├── backend/
