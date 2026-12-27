@@ -25,6 +25,7 @@
                                        hoặc lập phiếu chi ở trạng thái DAHUY
                                  50503 ngày chi trước ngày nhập
    TR17 trg_PhieuNhap_CongNo     50504 giảm phiếu nhập xuống dưới số đã trả
+                                 50505 TongTien khác tổng chi tiết (chỉ TR2 được tính)
    ===================================================================== */
 SET QUOTED_IDENTIFIER ON;   -- bắt buộc cho filtered index
 SET ANSI_NULLS ON;
@@ -109,12 +110,21 @@ GO
 
 -- TR17. Trigger thứ hai trên PhieuNhap. TR2 (file 04) tính lại TongTien khi sửa CT_PhieuNhap;
 -- UPDATE đó kích hoạt TR17 (trigger lồng nhau), nên giảm phiếu nhập dưới số đã trả bị rollback.
+-- TongTien là thuộc tính tổng hợp: phải luôn bằng SUM(SoLuong × DonGiaNhap); phiếu mới chưa có
+-- dòng nên là 0. Sửa tay TongTien (không qua TR2) bị chặn 50505.
 CREATE OR ALTER TRIGGER dbo.trg_PhieuNhap_CongNo ON dbo.PhieuNhap
-AFTER UPDATE
+AFTER INSERT, UPDATE
 AS
 BEGIN
     SET NOCOUNT ON;
-    IF NOT UPDATE(TongTien) OR OBJECT_ID(N'dbo.ThanhToanNCC') IS NULL RETURN;
+    IF NOT UPDATE(TongTien) RETURN;
+
+    IF EXISTS (SELECT 1 FROM inserted AS i
+               WHERE i.TongTien <> ISNULL((SELECT SUM(CAST(ct.SoLuong AS DECIMAL(14,0)) * ct.DonGiaNhap)
+                                           FROM dbo.CT_PhieuNhap AS ct WHERE ct.MaPN = i.MaPN), 0))
+        THROW 50505, N'Tổng tiền phiếu nhập phải bằng tổng chi tiết (do trigger TR2 tính).', 1;
+
+    IF OBJECT_ID(N'dbo.ThanhToanNCC') IS NULL RETURN;
 
     IF EXISTS (SELECT 1 FROM inserted AS i
                WHERE i.TongTien < (SELECT SUM(t.SoTien) FROM dbo.ThanhToanNCC AS t

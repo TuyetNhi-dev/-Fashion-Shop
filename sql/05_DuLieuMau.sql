@@ -79,9 +79,9 @@ GO
    0. ĐIỀU KIỆN CHẠY: đủ 8 trigger và CSDL còn trống
    Không đạt thì báo lỗi và bỏ qua phần còn lại của file (SET NOEXEC ON).
    ===================================================================== */
-IF (SELECT COUNT(*) FROM sys.triggers WHERE parent_class = 1) < 10
+IF (SELECT COUNT(*) FROM sys.triggers WHERE parent_class = 1) < 11
 BEGIN
-    RAISERROR(N'Chưa có đủ 10 trigger: chạy file 04 trước file 05.', 16, 1);
+    RAISERROR(N'Chưa có đủ 11 trigger: chạy file 04 trước file 05.', 16, 1);
     SET NOEXEC ON;
 END
 ELSE IF EXISTS (SELECT 1

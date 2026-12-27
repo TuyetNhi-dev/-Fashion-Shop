@@ -6,12 +6,13 @@
 ```
 .
 ├── BaoCao_ThietKe_CSDL.md      Báo cáo thiết kế CSDL (các mục được nhắc trong file SQL)
-├── ERD_QLShopThoiTrang_v3.png  ERD toàn hệ thống (bản 3: SanPham = một màu × một size, hóa đơn lập từ giỏ hàng)
-├── ERD_QLShopThoiTrang_v3.drawio  Bản vẽ gốc của ERD
-├── hinh/                       Sơ đồ UML cho báo cáo (vẽ theo thiết kế cũ, sẽ vẽ lại)
-│   ├── class_*.png             Sơ đồ lớp
-│   ├── act_*.png               Sơ đồ hoạt động
-│   └── seq_*.png               Sơ đồ tuần tự
+├── hinh/                       Sơ đồ cho báo cáo (mỗi sơ đồ có .png và bản vẽ gốc .drawio)
+│   ├── rd_qlshopthoitrang.*    Sơ đồ quan hệ (RD) toàn hệ thống: 36 bảng, 45 khóa ngoại
+│   ├── dfd_*.*                 DFD mức ngữ cảnh và mức 1
+│   ├── uc_usecase.*            Sơ đồ use case
+│   ├── class_*.*               Sơ đồ lớp
+│   ├── seq_*.*                 Sơ đồ tuần tự
+│   └── act_*.*                 Sơ đồ hoạt động
 ├── QLShop.sln                  Solution gồm 2 project backend + frontend
 ├── sql/                        Script SQL, chạy theo thứ tự số
 ├── backend/
@@ -28,7 +29,7 @@
 | `01_TaoCSDL_Bang.sql` | Tạo CSDL `QLShopThoiTrang` và 19 bảng |
 | `02_Function_View.sql` | 4 function, 4 view |
 | `03_StoredProcedure.sql` | Kiểu bảng (TVP) và 9 stored procedure |
-| `04_Trigger.sql` | 10 trigger |
+| `04_Trigger.sql` | 11 trigger |
 | `05_DuLieuMau.sql` | Dữ liệu mẫu |
 | `06_KiemThu.sql` | 16 ca kiểm thử |
 | `07_TranhChap/` | Kịch bản tranh chấp đồng thời (lost update, dirty read, phantom, giỏ hàng); mỗi kịch bản có file `_A` và `_B` chạy ở 2 cửa sổ SSMS, bắt đầu bằng `0_ChuanBi.sql`, kết thúc bằng `9_DonDep.sql` |
@@ -36,7 +37,7 @@
 | `09_PhanQuyen.sql` | Phân quyền (role, user) |
 | `10_BackupRestore.sql` | Sao lưu và phục hồi |
 | `10_SaoLuu_TheoLich.sql`, `10_*.bat` | Sao lưu theo lịch bằng Task Scheduler (SQL Express không có Agent) |
-| `11_Web.sql` | Procedure chỉ đọc cho website |
+| `11_Web.sql` | Procedure chỉ đọc cho website (chạy sau file 12) |
 | `12_Sale_Coupon_HinhAnh.sql` | Bảng Sale, CT_Sale, Coupon, HinhAnh |
 | `13_GiaoHang.sql` | Giao hàng và trạng thái đơn online |
 | `14_KiemKe.sql` | Kiểm kê kho |
@@ -49,6 +50,7 @@
 | `21_Web_ChinhSach.sql` | Quyền đọc cho trang chính sách khách hàng |
 | `22_AI_DuBao_GoiY.sql` | Dự báo số lượng bán (hồi quy tuyến tính) và gợi ý sản phẩm mua cùng (luật kết hợp) |
 | `23_KiemThu_TongHop.sql` | Kiểm thử tổng hợp sau khi chạy hết 01 → 22: số đối tượng, toàn vẹn dữ liệu, các trigger và procedure chính |
+| `24_RBTV.sql` | Kiểm chứng 31 ràng buộc toàn vẹn theo 7 loại (nội dung, bảng tầm ảnh hưởng: `design/RBTV.md`); chạy sau 23, không để lại dữ liệu |
 
 ### `backend/QLShopApi/` (backend)
 

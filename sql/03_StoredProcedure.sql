@@ -63,6 +63,7 @@
    sp_BaoCaoDoanhThu   50070 khoảng ngày không hợp lệ
    sp_ThemVaoGioHang   50080 khách không tồn tại   50081 sản phẩm không tồn tại / ngừng bán
                        50082 số lượng âm           50083 vượt tồn hiện tại (QT-GH2)
+                       50084 quá 20 cái một mặt hàng (CK_CT_GioHang_SoLuong)
    sp_ThanhToanGioHang 50090 không có giỏ đang mua   50091 giỏ trống
    ===================================================================== */
 SET QUOTED_IDENTIFIER ON;
@@ -1000,6 +1001,9 @@ BEGIN
                 SET @Loi = CONCAT(N'Chỉ còn ', @Ton, N' sản phẩm trong kho.');
                 THROW 50083, @Loi, 1;
             END
+            -- báo lỗi dễ hiểu thay cho lỗi 547 của CK_CT_GioHang_SoLuong
+            IF @SoLuong > 20
+                THROW 50084, N'Mỗi mặt hàng mua tối đa 20 cái trong một giỏ.', 1;
         END
 
         -- QT-GH5 (ghi ngay, không phụ thuộc phần sau thành công hay không)

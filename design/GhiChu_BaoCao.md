@@ -49,7 +49,7 @@ Quy tắc mới: mọi hóa đơn đều lập từ một giỏ.
 - Bán tại quầy: `sp_BanHang` tạo giỏ DANGLAP → ghi dòng giỏ có DonGia → INSERT HoaDon → TR1 trừ tồn và chuyển giỏ sang DADATHANG. Tất cả trong một transaction.
 - Đơn online: chốt DonGia trên các dòng của giỏ DANGMUA rồi lập hóa đơn.
 
-## 3. Trigger (mục 4.3): 10 trigger ở file 04, tổng 18
+## 3. Trigger (mục 4.3): 11 trigger ở file 04, tổng 19
 
 | Số | Tên | Thay đổi |
 |---|---|---|
@@ -183,3 +183,19 @@ Quy tắc mới: mọi hóa đơn đều lập từ một giỏ.
 - Báo cáo dùng `ERD_QLShopThoiTrang_v3`. Xóa `hinh/erd_0..erd_4` ở đợt 4.
 - **Chưa tìm thấy** `ERD_QLShopThoiTrang_v3.png` và `.drawio` ở thư mục gốc lúc làm đợt 2.
   Thư mục gốc chỉ có `ERD_QLShopThoiTrang.png` cũ (đã xóa ở đợt 4).
+
+## 11. Ràng buộc toàn vẹn (file 24, `design/RBTV.md`)
+
+- Thêm mục 2.5 (pointer sang `design/RBTV.md`) và dòng `24_RBTV.sql` trong danh sách file.
+- Bổ sung để mọi RBTV đều có chốt chặn ở mức dữ liệu:
+  - file 01: `CK_CT_GioHang_SoLuong` thành `SoLuong BETWEEN 1 AND 20`; file 03: `sp_ThemVaoGioHang` báo 50084.
+  - TR2: 50118 giá nhập ≥ giá bán.
+  - TR3: thêm AFTER INSERT, 50122 sản phẩm mới có tồn khác 0.
+  - TR7: 50114 cho cả NgayLap, KenhBan, MaKM, GiamGiaKM, GiamGiaTV, DiemSuDung, DiemTichDuoc.
+  - TR19 `trg_PhieuDoiTra_KiemTra` (mới, file 04): 50108, 50119, 50120, 50121.
+  - TR17 (file 15): thêm AFTER INSERT, 50505 TongTien khác tổng chi tiết.
+- File 23: kiểm thêm TR19 (91 ca); ca D6 lập phiếu với ngày đổi trả = ngày mua để qua TR19.
+- Mục 4.3 của báo cáo: 11 trigger, thêm dòng TR19 và mã lỗi 50118–50122; mục 4.9 thêm 50505.
+- Kết quả chạy (dựng lại 01 → 24): 24 ra 31/31 Đạt; 23 ra 90 Đạt, 0 SAI, 1 Bỏ qua (D16, chưa có tài khoản web).
+- Ca Q1 của file 08 đo 1.577 → 333 reads (mốc 5 lần) nên SAI; bản HEAD chưa sửa cũng ra đúng số này, không do thay đổi ở trên.
+  Số 2.032 ở mục 8 trên đây là của lần đo trước.
