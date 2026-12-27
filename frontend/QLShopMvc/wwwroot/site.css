@@ -1,17 +1,17 @@
 /* =====================================================================
    Shop Thời Trang - trang bán hàng. CSS thuần, không thư viện.
-   Nền xám nhạt, thẻ trắng bo tròn, nút đen bo tròn hẳn, chữ không chân.
+   Nền xám nhạt, thẻ trắng bo tròn, nút nâu bo tròn hẳn, tông nâu - kem - cam theo logo, chữ không chân.
    Khoảng cách và màu chung lấy từ theme.css (nạp trước); :root dưới đây chỉ đổi cho trang bán hàng, không ảnh hưởng admin.
    ===================================================================== */
 :root {
-    --color-primary: #202020;     --color-secondary: #444444;
-    --color-accent: #202020;      --color-accent-hover: #444444;
-    --color-background: #F5F5F5;  --color-foreground: #111111;
-    --color-muted: #F2F2F2;       --color-muted-foreground: #5A5A5A;
-    --color-border: #E2E2E2;      --color-ring: #111111;
+    --color-primary: #4A2412;     --color-secondary: #6B3A20;
+    --color-accent: #4A2412;      --color-accent-hover: #6B3A20;
+    --color-background: #FBF6EF;  --color-foreground: #24140B;
+    --color-muted: #F6EEE3;       --color-muted-foreground: #6B5546;
+    --color-border: #E8DCCD;      --color-ring: #4A2412;
     --color-danger: #D42A44;
-    --color-best: #3E7B27;        --color-new: #3F5FC4;        /* nhãn trên ảnh */
-    --color-ruou: #6B0A1B;        --color-hong: #FBDDFA;       --color-kem: #F7F1E6;   /* nền banner khi chưa có ảnh */
+    --color-best: #4F6B2A;        --color-new: #B4480F;        /* nhãn trên ảnh */
+    --color-nau: #4A2412;         --color-cam: #FFD9B0;        --color-kem: #FFF0DC;   /* nền banner khi chưa có ảnh */
     --radius-control: 12px;       --radius-card: 20px;         --radius-pill: 999px;
     --shadow-card: 0 8px 22px rgba(26, 20, 20, .08);
     --font-heading: var(--font-body);
@@ -149,7 +149,7 @@ button, .nut-chinh { display: inline-flex; align-items: center; justify-content:
 button:hover, .nut-chinh:hover { background: var(--color-secondary); border-color: var(--color-secondary); color: var(--color-on-primary); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 .nut-chinh.rong { width: 100%; }
-/* nút mua: Mua ngay / Đặt hàng (nền đen), Thêm vào giỏ (viền) */
+/* nút mua: Mua ngay / Đặt hàng (nền nâu), Thêm vào giỏ (viền) */
 .nut-mua { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
 .nut-mua:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); color: var(--color-on-accent); }
 .them button.nut-mua { background: var(--color-card); border-color: var(--color-primary); color: var(--color-primary); }
@@ -184,11 +184,11 @@ legend { font-weight: 600; font-size: .9375rem; margin-bottom: var(--space-2); p
 .slide strong { font-size: clamp(2rem, 6vw, 5rem); line-height: 1.15; font-weight: 700; text-wrap: balance; }
 .slide > span { font-size: clamp(1rem, 1.4vw, 1.25rem); max-width: 34rem; }
 .slide .slide-nut { display: inline-flex; align-items: center; min-height: 3rem; margin-top: var(--space-2); padding: 0 var(--space-6); border-radius: var(--radius-pill); font-weight: 600; font-size: 1rem; }
-.slide.banner-1, .slide.banner-1:hover { background: var(--color-kem); color: var(--color-ruou); }
-.slide.banner-2, .slide.banner-2:hover { background: var(--color-ruou); color: var(--color-on-primary); }
-.slide.banner-3, .slide.banner-3:hover { background: var(--color-hong); color: var(--color-ruou); }
-.banner-1 .slide-nut, .banner-3 .slide-nut { background: var(--color-ruou); color: var(--color-on-primary); }
-.banner-2 .slide-nut { background: var(--color-card); color: var(--color-ruou); }
+.slide.banner-1, .slide.banner-1:hover { background: var(--color-kem); color: var(--color-nau); }
+.slide.banner-2, .slide.banner-2:hover { background: var(--color-nau); color: var(--color-on-primary); }
+.slide.banner-3, .slide.banner-3:hover { background: var(--color-cam); color: var(--color-nau); }
+.banner-1 .slide-nut, .banner-3 .slide-nut { background: var(--color-nau); color: var(--color-on-primary); }
+.banner-2 .slide-nut { background: var(--color-card); color: var(--color-nau); }
 button.bang-nut { position: absolute; top: calc(50% - 1.5rem); width: 3rem; height: 3rem; padding: 0; border: 0; border-radius: 50%; background: var(--color-overlay); color: var(--color-on-primary); }
 button.bang-nut:hover { background: var(--color-primary); }
 .bang-nut.truoc { left: var(--space-4); }
@@ -201,9 +201,9 @@ button.bang-nut:hover { background: var(--color-primary); }
 .dai-anh img { display: block; width: 100%; height: auto; aspect-ratio: 1920 / 800; object-fit: cover; }
 .dai-anh span { padding: var(--space-7) max(var(--le), calc(50vw - var(--rong) / 2 + var(--le))); font-size: clamp(2rem, 6vw, 4.5rem); line-height: 1.15; font-weight: 700; }
 .dai-anh:not(:has(img)) { min-height: clamp(10rem, 24vw, 22rem); }
-.dai-banchay, .dai-banchay:hover { background: linear-gradient(90deg, var(--color-ruou) 55%, var(--color-hong)); color: var(--color-on-primary); }
-.dai-moi, .dai-moi:hover { background: linear-gradient(90deg, var(--color-hong), var(--color-kem)); color: var(--color-ruou); }
-.dai-sale, .dai-sale:hover { background: linear-gradient(90deg, var(--color-kem), var(--color-hong)); color: var(--color-ruou); }
+.dai-banchay, .dai-banchay:hover { background: linear-gradient(90deg, var(--color-nau) 55%, var(--color-cam)); color: var(--color-on-primary); }
+.dai-moi, .dai-moi:hover { background: linear-gradient(90deg, var(--color-cam), var(--color-kem)); color: var(--color-nau); }
+.dai-sale, .dai-sale:hover { background: linear-gradient(90deg, var(--color-kem), var(--color-cam)); color: var(--color-nau); }
 
 /* danh mục nổi bật */
 .dm-luoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--space-4); }
