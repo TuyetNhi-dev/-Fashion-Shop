@@ -18,7 +18,7 @@
 @for (var i = 0; i < Model.Bang.Count && i < tieuDe.Length; i++)
 {
   var dong = Model.Bang[i];
-  <section class="qt-the" style="margin-top:1.25rem">
+  <section class="qt-the">
     <h2 class="qt-h2">@tieuDe[i]</h2>
     @if (dong.Count == 0) { <p class="qt-trong">Không có số liệu trong khoảng ngày này.</p> }
     else
@@ -32,7 +32,7 @@
           @foreach (var v in d.Values)
           {
             if (v is DateTime t) { <td class="ngay">@t.ToString("dd/MM/yyyy")</td> }
-            else if (v is decimal n) { <td class="so">@n.ToString("N0")</td> }
+            else if (v is decimal n) { <td class="so">@Dinh.Tien(n)</td> }
             else if (v is int or long) { <td class="so">@v</td> }
             else { <td>@v</td> }
           }

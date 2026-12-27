@@ -44,7 +44,7 @@
                 <span class="nhan @(huy ? "huy" : null)">@(huy ? "Đã hủy" : "Hoàn thành")</span>
                 <span class="tien">@Dinh.Tien(don.ThanhTien)</span>
             </summary>
-            <table>
+            <div class="don-bang"><table>
                 <caption class="an">Chi tiết hóa đơn @don.MaHD</caption>
                 <thead>
                     <tr><th scope="col">Sản phẩm</th><th scope="col">Màu / size</th><th scope="col" class="so">SL</th><th scope="col" class="so">Đơn giá</th><th scope="col" class="so">Thành tiền</th></tr>
@@ -61,7 +61,7 @@
                         </tr>
                     }
                 </tbody>
-            </table>
+            </table></div>
             <dl class="dong-tien">
                 <dt>Tổng tiền hàng</dt><dd>@Dinh.Tien(don.TongTienHang)</dd>
                 @if (don.GiamGiaKM > 0)

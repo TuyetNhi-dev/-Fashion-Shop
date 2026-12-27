@@ -23,13 +23,17 @@ b.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).
     o.LoginPath = "/Account/Login";
     o.AccessDeniedPath = "/Home/Forbidden";
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
-    // nhân viên bị khóa (TrangThai = 0) mất quyền ngay ở request kế tiếp, không đợi cookie hết hạn
+    // nhân viên bị khóa (TrangThai = 0), hoặc khách không còn tài khoản (vd. sau khi dựng lại CSDL)
+    // bị đăng xuất ngay ở request kế tiếp, không đợi cookie hết hạn
     o.Events.OnValidatePrincipal = async c =>
     {
-        if (c.Principal?.IsInRole("KhachHang") != false) return;
+        if (c.Principal == null) return;
         var id = c.Principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var sql = c.Principal.IsInRole("KhachHang")
+            ? "SELECT 1 AS Ok FROM dbo.TaiKhoanWeb WHERE MaKH = @id"
+            : "SELECT 1 AS Ok FROM dbo.NhanVien WHERE MaNV = @id AND TrangThai = 1";
         var con = await c.HttpContext.RequestServices.GetRequiredService<Db>()
-            .BangAsync("SELECT 1 AS Ok FROM dbo.NhanVien WHERE MaNV = @id AND TrangThai = 1", Db.P("@id", int.Parse(id ?? "0")));
+            .BangAsync(sql, Db.P("@id", int.TryParse(id, out var so) ? so : 0));
         if (con.Count == 0) { c.RejectPrincipal(); await c.HttpContext.SignOutAsync(); }
     };
     // vào /Admin/* khi chưa đăng nhập -> cổng nhân viên
@@ -58,6 +62,9 @@ app.Use(async (ctx, next) =>
         if (u.IsInRole("KhachHang")) ctx.Session.DangNhap(id, u.FindFirst("sdt")?.Value ?? "", ten);
         else ctx.Session.DangNhapNhanVien(id, 0, ten, u.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "", "");
     }
+    // cookie bị từ chối hoặc hết hạn: bỏ luôn người dùng cũ trong session
+    else if (u.Identity?.IsAuthenticated != true && ctx.Session.GetString("uid") != null)
+        ctx.Session.Clear();
     await next();
 });
 app.UseAuthorization();

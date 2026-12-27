@@ -51,6 +51,7 @@
 | `22_AI_DuBao_GoiY.sql` | Dự báo số lượng bán (hồi quy tuyến tính) và gợi ý sản phẩm mua cùng (luật kết hợp) |
 | `23_KiemThu_TongHop.sql` | Kiểm thử tổng hợp sau khi chạy hết 01 → 22: số đối tượng, toàn vẹn dữ liệu, các trigger và procedure chính |
 | `24_RBTV.sql` | Kiểm chứng 31 ràng buộc toàn vẹn theo 7 loại (nội dung, bảng tầm ảnh hưởng: `design/RBTV.md`); chạy sau 23, không để lại dữ liệu |
+| `25_DoThiQuanHe.sql` | Đồ thị quan hệ (15 bảng lõi): 11 con đường truy xuất, chỉ SELECT; cách dựng 7 bước ở `design/DoThiQuanHe.md`, hình `hinh/dothi_quanhe.png` |
 
 ### `backend/QLShopApi/` (backend)
 

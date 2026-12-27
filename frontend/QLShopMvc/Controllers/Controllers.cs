@@ -19,6 +19,9 @@ public record BaoCaoVM(DateTime Tu, DateTime Den, List<List<Dictionary<string, o
 public record Cot(string Ten, string Nhan, string Loai = "text", bool ChiThem = false);
 public record BangCfg(string Bang, string Khoa, string TieuDe, string Sql, bool Sua, Cot[] Cot);
 
+/// <summary>Dữ liệu nhập sai do web tự phát hiện (không phải lỗi từ CSDL); <c>Chay</c> hiện nó thành thông báo lỗi.</summary>
+public class LoiNhap(string thongBao) : Exception(thongBao);
+
 /// <summary>Đăng nhập cookie, dùng chung cho 2 cổng. Vai trò lưu trong Claim Role.</summary>
 public abstract class CoSo(Db db) : Controller
 {
@@ -89,6 +92,7 @@ public abstract class CoSo(Db db) : Controller
     {
         try { TempData["Msg"] = await thaoTac(); }
         catch (SqlException ex) { TempData["Err"] = ThongBao(ex); }
+        catch (LoiNhap ex) { TempData["Err"] = ex.Message; }
         catch (FormatException) { TempData["Err"] = "Dữ liệu nhập không hợp lệ, hoặc chưa chọn món nào."; }
         return RedirectToAction(quayLai);
     }
@@ -236,9 +240,9 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     {
         var ten = F("TenDangNhap") ?? "";
         if (!System.Text.RegularExpressions.Regex.IsMatch(ten, @"^(?=.*[A-Za-z])[A-Za-z0-9_.]{3,50}$"))
-            return "Tên đăng nhập 3-50 ký tự, gồm chữ, số, dấu chấm, gạch dưới và phải có ít nhất một chữ cái.";
+            throw new LoiNhap("Tên đăng nhập 3-50 ký tự, gồm chữ, số, dấu chấm, gạch dưới và phải có ít nhất một chữ cái.");
         var loi = MatKhau.LoiDoManh(F("MatKhau") ?? "", F("SoDienThoai") ?? "");
-        if (loi is not null) return loi;
+        if (loi is not null) throw new LoiNhap(loi);
         await db.LenhAsync(
             """
             SET XACT_ABORT ON; BEGIN TRAN;
@@ -256,15 +260,16 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     [Authorize(Roles = "Admin"), HttpPost]
     public Task<IActionResult> DoiTrangThai(int id, int bat) => Chay(async () =>
     {
-        if (bat == 0 && id == MaDangNhap) return "Không thể tự khóa tài khoản đang đăng nhập.";
+        if (bat == 0 && id == MaDangNhap) throw new LoiNhap("Không thể tự khóa tài khoản đang đăng nhập.");
         if (bat == 0)
         {
             var conLai = await db.LenhAsync(
                 "SELECT COUNT(*) FROM dbo.NhanVien WHERE MaVaiTro = 1 AND TrangThai = 1 AND MaNV <> @id", P("@id", id));
             var laAdmin = await db.LenhAsync("SELECT COUNT(*) FROM dbo.NhanVien WHERE MaNV = @id AND MaVaiTro = 1 AND TrangThai = 1", P("@id", id));
-            if (laAdmin == 1 && conLai == 0) return "Phải còn ít nhất một Admin đang hoạt động.";
+            if (laAdmin == 1 && conLai == 0) throw new LoiNhap("Phải còn ít nhất một Admin đang hoạt động.");
         }
-        await db.LenhAsync("UPDATE dbo.NhanVien SET TrangThai = @b WHERE MaNV = @id; SELECT @@ROWCOUNT", P("@b", bat == 1), P("@id", id));
+        if (await db.LenhAsync("UPDATE dbo.NhanVien SET TrangThai = @b WHERE MaNV = @id; SELECT @@ROWCOUNT", P("@b", bat == 1), P("@id", id)) == 0)
+            throw new LoiNhap("Không tìm thấy tài khoản nhân viên này.");
         return bat == 1 ? "Đã mở lại tài khoản." : "Đã khóa tài khoản (nhân viên không đăng nhập được, dữ liệu vẫn giữ).";
     }, nameof(NhanVien));
 
@@ -283,8 +288,8 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     public Task<IActionResult> SuaNV(int id, IFormCollection _) => Chay(async () =>
     {
         var vt = FInt("MaVaiTro") ?? throw new FormatException();
-        if (id == MaDangNhap && vt != 1) return "Không thể tự bỏ vai trò Admin của chính mình.";
-        if (F("MatKhauMoi") is { } mk && MatKhau.LoiDoManh(mk, "") is { } loi) return loi;
+        if (id == MaDangNhap && vt != 1) throw new LoiNhap("Không thể tự bỏ vai trò Admin của chính mình.");
+        if (F("MatKhauMoi") is { } mk && MatKhau.LoiDoManh(mk, "") is { } loi) throw new LoiNhap(loi);
         await db.LenhAsync("UPDATE dbo.NhanVien SET MaVaiTro = @vt WHERE MaNV = @id; SELECT @@ROWCOUNT", P("@vt", vt), P("@id", id));
         // Nhân viên chưa có dòng TaiKhoanNhanVien thì tạo mới, để mật khẩu đặt lại không bị bỏ qua
         if (F("MatKhauMoi") is { } mk2)
@@ -447,14 +452,15 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
         var cot = c.Cot.Where(x => !x.ChiThem).ToArray();
         var n = await db.LenhAsync($"UPDATE dbo.{c.Bang} SET {string.Join(", ", cot.Select((x, i) => $"{x.Ten} = @p{i}"))} WHERE {c.Khoa} = @id; SELECT @@ROWCOUNT",
                                    cot.Select((x, i) => P("@p" + i, GiaTri(x))).Append(P("@id", id)).ToArray());
-        return n == 0 ? "Không tìm thấy dòng cần sửa." : "Đã lưu.";
+        return n == 0 ? throw new LoiNhap("Không tìm thấy dòng cần sửa.") : "Đã lưu.";
     }, bang);
 
     [Authorize(Roles = QL), HttpPost]
     public Task<IActionResult> Xoa(string bang, int id) => !Cfg.ContainsKey(bang) ? Task.FromResult<IActionResult>(NotFound()) : Chay(async () =>
     {
         var c = Cfg[bang];
-        await db.LenhAsync($"DELETE dbo.{c.Bang} WHERE {c.Khoa} = @id; SELECT @@ROWCOUNT", P("@id", id));
+        if (await db.LenhAsync($"DELETE dbo.{c.Bang} WHERE {c.Khoa} = @id; SELECT @@ROWCOUNT", P("@id", id)) == 0)
+            throw new LoiNhap("Không tìm thấy dòng cần xóa.");
         return "Đã xóa.";
     }, bang);
 
@@ -531,7 +537,7 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
         if (maKH is null && F("SoDienThoai") is { } sdt)
         {
             var kh = await db.BangAsync("SELECT MaKH FROM dbo.KhachHang WHERE SoDienThoai = @s", P("@s", sdt));
-            if (kh.Count == 0) return $"Không có khách hàng nào có số điện thoại {sdt}. Thêm khách trước, hoặc để trống để bán cho khách lẻ.";
+            if (kh.Count == 0) throw new LoiNhap($"Không có khách hàng nào có số điện thoại {sdt}. Thêm khách trước, hoặc để trống để bán cho khách lẻ.");
             maKH = (int)kh[0]["MaKH"]!;
         }
         // Mã giao dịch thật (số chuẩn chi, mã ví) nếu thu ngân nhập; để trống thì tự sinh. Tiền mặt không có mã.
@@ -590,7 +596,7 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
         var n = await db.LenhAsync(
             "UPDATE dbo.NhaCungCap SET TenNCC = @a, SoDienThoai = @b, Email = @c, DiaChi = @d, MaSoThue = @e WHERE MaNCC = @id; SELECT @@ROWCOUNT",
             P("@a", F("TenNCC")), P("@b", F("SoDienThoai")), P("@c", F("Email")), P("@d", F("DiaChi")), P("@e", F("MaSoThue")), P("@id", id));
-        return n == 1 ? "Đã cập nhật nhà cung cấp." : "Không tìm thấy nhà cung cấp.";
+        return n == 1 ? "Đã cập nhật nhà cung cấp." : throw new LoiNhap("Không tìm thấy nhà cung cấp.");
     }, nameof(NhaCungCap));
 
     [Authorize(Roles = Kho), HttpGet]
@@ -673,10 +679,10 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     [Authorize(Roles = Kho), HttpPost]
     public Task<IActionResult> ChotKiemKe(int id) => Chay(async () =>
         await db.LenhAsync("UPDATE dbo.PhieuKiemKe SET TrangThai = 'DACHOT', NgayChot = SYSDATETIME() WHERE MaPKK = @id AND TrangThai = 'DANGKIEM'; SELECT @@ROWCOUNT", P("@id", id)) == 0
-            ? "Không có phiếu đang kiểm này (đã chốt / đã hủy thì không đổi được)." : "Đã chốt phiếu: chênh lệch đã cộng vào tồn kho.", nameof(KiemKe));
+            ? throw new LoiNhap("Không có phiếu đang kiểm này (đã chốt / đã hủy thì không đổi được).") : "Đã chốt phiếu: chênh lệch đã cộng vào tồn kho.", nameof(KiemKe));
 
     [Authorize(Roles = Kho), HttpPost]
     public Task<IActionResult> HuyKiemKe(int id) => Chay(async () =>
         await db.LenhAsync("UPDATE dbo.PhieuKiemKe SET TrangThai = 'DAHUY' WHERE MaPKK = @id AND TrangThai = 'DANGKIEM'; SELECT @@ROWCOUNT", P("@id", id)) == 0
-            ? "Không có phiếu đang kiểm này." : "Đã hủy phiếu, tồn kho không đổi.", nameof(KiemKe));
+            ? throw new LoiNhap("Không có phiếu đang kiểm này.") : "Đã hủy phiếu, tồn kho không đổi.", nameof(KiemKe));
 }

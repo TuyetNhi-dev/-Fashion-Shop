@@ -19,21 +19,25 @@
     ["TAIQUAY"]=("Tại quầy","xam"), ["ONLINE"]=("Online","xam"), ["TIENMAT"]=("Tiền mặt","xam"), ["CHUYENKHOAN"]=("Chuyển khoản","xam"),
     ["THE"]=("Thẻ","xam"), ["VIDIENTU"]=("Ví điện tử","xam"), ["PHANTRAM"]=("Phần trăm","xam"), ["SOTIEN"]=("Số tiền","xam") };
   string Nh(string c) => nhan.TryGetValue(c, out var n) ? n : c;
-  bool LaTien(string c, object? v) => v is decimal && (c.Contains("Gia") || c.Contains("Tien") || c.Contains("Thu") || c.Contains("Chi") || c.Contains("Don") || c.Contains("Giam") && c != "TyLeGiam");
+  bool LaTien(string c, object? v) => v is decimal && c != "TyLeGiam" && (c.Contains("Gia") || c.Contains("Tien") || c.Contains("Thu") || c.Contains("Chi") || c.Contains("Don"));
+  // tiền: 219.000đ; mức giảm của khuyến mãi loại phần trăm: 10%
+  string So(Dictionary<string, object?> d, string c, decimal n) =>
+    c == "GiaTriGiam" && d.GetValueOrDefault("LoaiGiam") as string == "PHANTRAM" ? n.ToString("0.##") + "%" : LaTien(c, n) ? Dinh.Tien(n) : n.ToString("0.##");
+  bool CotSo(string c) => Model.Dong.Select(d => d[c]).FirstOrDefault(v => v is not null) is decimal or int or long;
 }
 @if (Model.GhiChu is not null) { <p class="qt-ghichu">@Model.GhiChu</p> }
 <div class="qt-the">
   <div class="qt-thanh">
-    <input class="qt-loc" placeholder="Lọc nhanh trong bảng..." oninput="locBang(this.value)" @(Model.Dong.Count == 0 ? "hidden" : null) />
+    <input class="qt-loc" placeholder="Lọc nhanh trong bảng..." aria-label="Lọc nhanh trong bảng" oninput="locBang(this.value)" @(Model.Dong.Count == 0 ? "hidden" : null) />
     <span class="qt-dem">@Model.Dong.Count dòng</span>
-    @if (Model.Bang is not null) { <a class="qt-nut qt-nut-chinh" href="/Admin/Them?bang=@Model.Bang">+ Thêm mới</a> }
-    else if (Model.LinkThem is not null) { <a class="qt-nut qt-nut-chinh" href="@Model.LinkThem">+ Thêm mới</a> }
+    @if (Model.Bang is not null) { <a class="qt-nut qt-nut-chinh" href="/Admin/Them?bang=@Model.Bang"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Thêm mới</a> }
+    else if (Model.LinkThem is not null) { <a class="qt-nut qt-nut-chinh" href="@Model.LinkThem"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Thêm mới</a> }
   </div>
   @if (Model.Dong.Count == 0) { <p class="qt-trong">Chưa có dữ liệu.</p> }
   else
   {
     <div class="qt-cuon"><table class="qt-bang" id="bang">
-      <thead><tr>@foreach (var c in Model.Dong[0].Keys) { <th class="@(Model.Dong[0][c] is decimal or int or long ? "so" : null)">@Nh(c)</th> }@if (Model.Bang is not null || Model.LinkSua is not null) { <th></th> }</tr></thead>
+      <thead><tr>@foreach (var c in Model.Dong[0].Keys) { <th scope="col" class="@(CotSo(c) ? "so" : null)">@Nh(c)</th> }@if (Model.Bang is not null || Model.LinkSua is not null) { <th scope="col"><span class="visually-hidden">Thao tác</span></th> }</tr></thead>
       <tbody>
       @foreach (var d in Model.Dong)
       {
@@ -44,7 +48,7 @@
           if (v is bool b) { <td><span class="qt-nhan @(b ? "ok" : "xam")">@(b ? "Đang dùng" : "Ngừng")</span></td> }
           else if (v is string s && trangThai.TryGetValue(s, out var tt)) { <td><span class="qt-nhan @tt.Mau">@tt.Ten</span></td> }
           else if (v is DateTime t) { <td class="ngay">@t.ToString("dd/MM/yyyy HH:mm")</td> }
-          else if (v is decimal n) { <td class="so">@n.ToString(LaTien(kv.Key, v) ? "N0" : "0.##")</td> }
+          else if (v is decimal n) { <td class="so">@So(d, kv.Key, n)</td> }
           else if (v is int or long) { <td class="so">@v</td> }
           else { <td>@v</td> }
         }

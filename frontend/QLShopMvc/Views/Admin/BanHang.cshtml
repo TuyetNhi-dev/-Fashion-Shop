@@ -1,7 +1,22 @@
 @model List<Dictionary<string, object?>>
 @{ Layout = "_AdminLayout"; ViewData["Title"] = "Bán hàng tại quầy"; }
-<form method="post" action="BanHang">
-  <div class="qt-the qt-luoi-nhap">
+<form method="post" action="BanHang" class="bh" data-khoa-gui>
+  <div class="qt-the">
+    <label class="bh-nhan" for="quet"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M17 7v10"/></svg>Quét mã SKU hoặc gõ tên để tìm</label>
+    <input id="quet" class="qt-loc bh-quet" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="quet-tb" autofocus />
+    <p class="bh-tb" id="quet-tb" role="status">Quét mã (hoặc gõ SKU rồi Enter) để thêm 1 cái, hoặc điền số lượng trong bảng.</p>
+    <div class="qt-cuon"><table class="qt-bang" id="ds"><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Màu</th><th>Size</th><th class="so">Giá</th><th class="so">Tồn</th><th class="cot-sl">Số lượng</th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+      <tr data-sku="@r["SKU"]" data-ten="@r["TenSP"]" data-loai="@r["TenMau"] / @r["TenKichCo"]" data-gia="@((long)(decimal)r["GiaBan"]!)"><td>@r["SKU"]</td><td>@r["TenSP"]</td><td>@r["TenMau"]</td><td>@r["TenKichCo"]</td><td class="so">@Dinh.Tien((decimal)r["GiaBan"]!)</td><td class="so">@r["SoLuongTon"]</td>
+        <td><input class="qt-in" type="number" min="0" name="sl_@r["MaSP"]" aria-label="Số lượng @r["SKU"]" /></td></tr>
+    }
+    </tbody></table></div>
+  </div>
+  <div class="qt-the bh-don">
+    <h2 class="qt-h2">Đơn đang lập</h2>
+    <ul class="bh-ds" id="bh-ds"></ul>
+    <p class="bh-tong" aria-live="polite"><span>Tạm tính</span><strong id="bh-tong">0đ</strong><small>Theo giá niêm yết. Sale, khuyến mãi, hạng và điểm được trừ khi lập hóa đơn.</small></p>
     <div class="qt-truong"><label for="SoDienThoai">SĐT khách thành viên (trống = khách lẻ)</label><input id="SoDienThoai" type="tel" name="SoDienThoai" /></div>
     <div class="qt-truong"><label for="MaKH">hoặc Mã khách</label><input id="MaKH" type="number" name="MaKH" /></div>
     <div class="qt-truong"><label for="PhuongThuc">Phương thức thanh toán</label>
@@ -9,17 +24,50 @@
     <div class="qt-truong"><label for="MaGiaoDich">Mã giao dịch (thẻ / chuyển khoản / ví; trống = tự sinh)</label><input id="MaGiaoDich" name="MaGiaoDich" maxlength="50" /></div>
     <div class="qt-truong"><label for="MaCode">Mã khuyến mãi</label><input id="MaCode" name="MaCode" /></div>
     <div class="qt-truong"><label for="DiemSuDung">Điểm sử dụng</label><input id="DiemSuDung" type="number" name="DiemSuDung" value="0" min="0" /></div>
-    <div class="qt-truong"><button class="qt-nut qt-nut-chinh">Lập hóa đơn</button></div>
-  </div>
-  <div class="qt-the" style="margin-top:1.25rem">
-    <div class="qt-thanh"><input class="qt-loc" placeholder="Lọc theo tên / SKU..." oninput="loc(this.value)" /><span class="qt-dem">Điền số lượng ở món cần bán</span></div>
-    <div class="qt-cuon"><table class="qt-bang" id="ds"><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Màu</th><th>Size</th><th class="so">Giá</th><th class="so">Tồn</th><th style="width:7rem">Số lượng</th></tr></thead><tbody>
-    @foreach (var r in Model)
-    {
-      <tr><td>@r["SKU"]</td><td>@r["TenSP"]</td><td>@r["TenMau"]</td><td>@r["TenKichCo"]</td><td class="so">@(((decimal)r["GiaBan"]!).ToString("N0"))</td><td class="so">@r["SoLuongTon"]</td>
-        <td><input class="qt-in" type="number" min="0" name="sl_@r["MaSP"]" /></td></tr>
-    }
-    </tbody></table></div>
+    <button class="qt-nut qt-nut-mua bh-nut">Thanh toán</button>
   </div>
 </form>
-<script>function loc(v){v=v.toLowerCase();document.querySelectorAll('#ds tbody tr').forEach(t=>t.style.display=t.innerText.toLowerCase().includes(v)?'':'none')}</script>
+<script>
+{
+  const quet = document.getElementById('quet'), tb = document.getElementById('quet-tb'), ds = document.getElementById('bh-ds');
+  const hang = [...document.querySelectorAll('#ds tbody tr')], o = t => t.querySelector('input');
+  const bao = (chu, loi) => { tb.textContent = chu; tb.classList.toggle('loi', loi); };
+  const loc = () => { const v = quet.value.trim().toLowerCase(); hang.forEach(t => t.hidden = !t.innerText.toLowerCase().includes(v) && !t.dataset.sku.toLowerCase().includes(v)); };
+
+  // vẽ lại danh sách món đã chọn và tạm tính (chỉ để xem; tiền thật do CSDL tính khi lập hóa đơn)
+  const ve = () => {
+    let tong = 0;
+    ds.replaceChildren();
+    for (const t of hang) {
+      const sl = Number(o(t).value);
+      t.classList.toggle('co-chon', sl > 0);
+      if (!(sl > 0)) continue;
+      const tien = sl * Number(t.dataset.gia), li = document.createElement('li');
+      tong += tien;
+      for (const [the, chu] of [['strong', t.dataset.ten], ['span', tienVi(tien)], ['small', t.dataset.loai + ' · ' + sl + ' × ' + tienVi(Number(t.dataset.gia))]])
+        li.appendChild(document.createElement(the)).textContent = chu;
+      ds.append(li);
+    }
+    if (!ds.children.length) ds.appendChild(document.createElement('li')).textContent = 'Chưa có món nào.';
+    document.getElementById('bh-tong').textContent = tienVi(tong);
+  };
+
+  quet.addEventListener('input', loc);
+  quet.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();   // máy quét gửi kèm Enter: thêm món, không gửi form
+    const ma = quet.value.trim().toLowerCase();
+    if (!ma) return;
+    const hien = hang.filter(t => !t.hidden);
+    const t = hang.find(t => t.dataset.sku.toLowerCase() === ma) ?? (hien.length === 1 ? hien[0] : null);
+    if (!t) return bao(hien.length ? 'Có ' + hien.length + ' món khớp, hãy gõ rõ hơn hoặc điền số lượng trong bảng.' : 'Không có món nào khớp "' + quet.value + '".', true);
+    o(t).value = Number(o(t).value) + 1;
+    bao('Đã thêm ' + t.dataset.ten + ' (' + t.dataset.loai + '), số lượng ' + o(t).value + '.', false);
+    quet.value = '';
+    loc();
+    ve();
+  });
+  document.getElementById('ds').addEventListener('input', ve);
+  window.addEventListener('pageshow', ve);   // sau khi site.js nạp xong, và khi bấm Back
+}
+</script>

@@ -1,20 +1,20 @@
 @model List<Dictionary<string, object?>>
 @{ Layout = "_AdminLayout"; ViewData["Title"] = "Nhập hàng"; var ncc = (List<Dictionary<string, object?>>)ViewBag.NCC; }
-<form method="post" action="NhapHang">
+<form method="post" action="NhapHang" class="d-grid gap-3 mb-0" data-khoa-gui>
   <div class="qt-the qt-luoi-nhap">
     <div class="qt-truong"><label for="MaNCC">Nhà cung cấp</label>
       <select id="MaNCC" name="MaNCC" required>@foreach (var n in ncc) { <option value="@n["MaNCC"]">@n["TenNCC"]</option> }</select></div>
     <div class="qt-truong"><label for="GhiChu">Ghi chú</label><input id="GhiChu" name="GhiChu" /></div>
     <div class="qt-truong"><button class="qt-nut qt-nut-chinh">Lập phiếu nhập</button></div>
   </div>
-  <div class="qt-the" style="margin-top:1.25rem">
-    <div class="qt-thanh"><input class="qt-loc" placeholder="Lọc theo tên / SKU..." oninput="loc(this.value)" /><span class="qt-dem">Món có số lượng phải có đơn giá nhập (nhỏ hơn giá bán)</span></div>
-    <div class="qt-cuon"><table class="qt-bang" id="ds"><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Màu</th><th>Size</th><th class="so">Giá bán</th><th class="so">Tồn</th><th style="width:7rem">Số lượng</th><th style="width:9rem">Đơn giá nhập</th></tr></thead><tbody>
+  <div class="qt-the">
+    <div class="qt-thanh"><input class="qt-loc" placeholder="Lọc theo tên / SKU..." aria-label="Lọc sản phẩm theo tên hoặc SKU" oninput="loc(this.value)" /><span class="qt-dem">Món có số lượng phải có đơn giá nhập (nhỏ hơn giá bán)</span></div>
+    <div class="qt-cuon"><table class="qt-bang" id="ds"><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Màu</th><th>Size</th><th class="so">Giá bán</th><th class="so">Tồn</th><th class="cot-sl">Số lượng</th><th class="cot-gia">Đơn giá nhập</th></tr></thead><tbody>
     @foreach (var r in Model)
     {
-      <tr><td>@r["SKU"]</td><td>@r["TenSP"]</td><td>@r["TenMau"]</td><td>@r["TenKichCo"]</td><td class="so">@(((decimal)r["GiaBan"]!).ToString("N0"))</td><td class="so">@r["SoLuongTon"]</td>
-        <td><input class="qt-in" type="number" min="0" name="sl_@r["MaSP"]" /></td>
-        <td><input class="qt-in" type="number" min="1" name="dg_@r["MaSP"]" /></td></tr>
+      <tr><td>@r["SKU"]</td><td>@r["TenSP"]</td><td>@r["TenMau"]</td><td>@r["TenKichCo"]</td><td class="so">@Dinh.Tien((decimal)r["GiaBan"]!)</td><td class="so">@r["SoLuongTon"]</td>
+        <td><input class="qt-in" type="number" min="0" name="sl_@r["MaSP"]" aria-label="Số lượng nhập @r["SKU"]" /></td>
+        <td><input class="qt-in" type="number" min="1" name="dg_@r["MaSP"]" aria-label="Đơn giá nhập @r["SKU"]" /></td></tr>
     }
     </tbody></table></div>
   </div>

@@ -1,2 +1,2 @@
-@if (TempData["Msg"] is string m) { <div class="qt-tb qt-tb-ok" role="status">@m</div> }
-@if (TempData["Err"] is string e) { <div class="qt-tb qt-tb-loi" role="alert">@e</div> }
+@if (TempData["Msg"] is string m) { <div class="qt-tb qt-tb-ok" role="status"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>@m</span></div> }
+@if (TempData["Err"] is string e) { <div class="qt-tb qt-tb-loi" role="alert"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span><strong>Không thực hiện được</strong>@e</span></div> }

@@ -2,15 +2,15 @@
 @{ Layout = "_AdminLayout"; ViewData["Title"] = "Ảnh sản phẩm"; }
 <p class="qt-ghichu">Chọn ảnh JPG, PNG hoặc WEBP (tối đa 5 MB, nên dùng tỷ lệ 3:4) rồi bấm Tải lên. Ảnh được lưu vào CSDL và hiện ngay trên trang bán hàng. Mỗi dòng là một màu: ảnh tải lên thành ảnh chính của mọi size cùng màu, thay ảnh chính cũ.</p>
 <div class="qt-the"><div class="qt-cuon"><table class="qt-bang">
-  <thead><tr><th style="width:5rem">Ảnh</th><th>Mã SP</th><th>Sản phẩm</th><th>Màu</th><th class="so">Số size</th><th>Tải ảnh lên</th></tr></thead><tbody>
+  <thead><tr><th>Ảnh</th><th>Mã SP</th><th>Sản phẩm</th><th>Màu</th><th class="so">Số size</th><th>Tải ảnh lên</th></tr></thead><tbody>
   @foreach (var r in Model)
   {
     <tr>
-      <td>@if (r["DuongDan"] is string d) { <img src="@d" alt="" style="width:3.5rem;height:4.6rem;object-fit:cover;border-radius:.5rem;background:#eee" onerror="this.style.visibility='hidden'" /> }</td>
+      <td>@if (r["DuongDan"] is string d) { <img class="qt-anh" src="@d" alt="@r["TenSP"] màu @r["TenMau"]" width="56" height="75" loading="lazy" onerror="this.style.visibility='hidden'" /> }</td>
       <td>@r["MaSP"]</td><td>@r["TenSP"]</td><td>@r["TenMau"]</td><td class="so">@r["SoSize"]</td>
-      <td><form method="post" action="AnhSanPham" enctype="multipart/form-data" style="display:flex;gap:.5rem;align-items:center">
+      <td><form method="post" action="AnhSanPham" enctype="multipart/form-data" class="qt-tai-anh">
           <input type="hidden" name="maSP" value="@r["MaSP"]" />
-          <input class="qt-in" type="file" name="file" accept="image/jpeg,image/png,image/webp" required />
+          <input class="qt-in" type="file" name="file" aria-label="Ảnh mới cho @r["TenSP"] màu @r["TenMau"]" accept="image/jpeg,image/png,image/webp" required />
           <button class="qt-nut qt-nut-chinh">Tải lên</button></form></td>
     </tr>
   }
