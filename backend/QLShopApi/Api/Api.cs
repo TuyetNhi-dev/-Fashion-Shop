@@ -5,7 +5,7 @@
 
    Lỗi trả JSON { "loi": "..." }:
      400 dữ liệu sai / lỗi nghiệp vụ từ CSDL (THROW 50xxx)
-     401 chưa đăng nhập, 404 không tìm thấy, 500 lỗi CSDL khác.
+     401 chưa đăng nhập, 404 không tìm thấy, 429 hỏi Quýt quá nhanh, 500 lỗi CSDL khác.
    Chống CSRF: mọi POST/PUT nhận body JSON (application/json), trình duyệt không gửi
    loại này chéo trang nếu không qua CORS preflight, và API không bật CORS.
    ===================================================================== */
@@ -19,6 +19,7 @@ public record DangNhapReq(string SoDienThoai, string MatKhau);
 public record ThemGioReq(int MaSP, int SoLuong);
 public record SuaGioReq(int SoLuong);
 public record ThanhToanReq(string PhuongThuc, string? MaCode, int DiemSuDung);
+public record QuytReq(string? CauHoi);
 
 public record LuaChonRes(int MaSP, string SKU, string Mau, string KichCo, decimal GiaBan, decimal GiaHienTai,
                          int SoLuongTon, string TinhTrang, string? Anh);
@@ -85,6 +86,13 @@ public static class Api
         api.MapGet("/phuongthucthanhtoan", () =>
             Results.Ok(NghiepVu.DsPhuongThuc.Select(p => new { ma = p.Ma, ten = p.Ten })))
            .WithSummary("Các phương thức thanh toán");
+
+        api.MapPost("/quyt", async (Quyt quyt, HttpContext http, QuytReq r) =>
+        {
+            var cauHoi = r.CauHoi?.Trim();
+            if (cauHoi is not { Length: >= 1 and <= 300 }) return Loi(400, "Câu hỏi phải có từ 1 đến 300 ký tự.");
+            return Results.Ok(await quyt.HoiAsync(http.Session, cauHoi));
+        }).RequireRateLimiting("quyt").WithSummary("Chatbot tư vấn Quýt: tìm hàng, hỏi chính sách (AI, file 26); tối đa 10 câu mỗi phút");
 
         // Đăng ký / đăng nhập / đăng xuất làm ở AccountController (Cookie), không có trong API.
 

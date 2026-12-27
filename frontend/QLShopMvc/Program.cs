@@ -1,6 +1,7 @@
 /* QLShopMvc: web ASP.NET Core MVC (.NET 10) cho QLShopThoiTrang.
    Đăng nhập Cookie, 2 cổng: nhân viên /Admin/Login, khách /Account/Login. Phân quyền [Authorize(Roles=...)].
    Dùng lại lớp Db (tham số hóa), MatKhau (PBKDF2) của QLShopApi. Chạy: dotnet run --urls http://localhost:5090 */
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using QLShopWeb;
@@ -18,6 +19,18 @@ b.Services.AddDistributedMemoryCache();
 b.Services.AddSession(o => { o.IdleTimeout = TimeSpan.FromHours(8); o.Cookie.HttpOnly = true; o.Cookie.IsEssential = true; });
 b.Services.AddSingleton(new Db(b.Configuration.GetConnectionString("QLShop")
     ?? throw new InvalidOperationException("Thiếu ConnectionStrings:QLShop")));
+b.Services.AddHttpClient<Quyt>();   // chatbot; khóa AI đặt ở biến môi trường Quyt__ApiKey, không ghi vào appsettings
+b.Services.AddRateLimiter(o =>
+{
+    o.AddPolicy("quyt", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    o.OnRejected = async (c, huy) =>
+    {
+        c.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await c.HttpContext.Response.WriteAsJsonAsync(new { loi = "Bạn hỏi hơi nhanh, chờ một phút rồi hỏi Quýt tiếp nhé." }, huy);
+    };
+});
 b.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
 {
     o.LoginPath = "/Account/Login";
@@ -47,6 +60,7 @@ var app = b.Build();
 app.UseStatusCodePagesWithReExecute("/Home/Loi", "?ma={0}");
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseSession();
 app.UseAuthentication();
 // Cookie là nguồn đăng nhập duy nhất; các trang Pages/ đọc người dùng từ session nên đồng bộ session theo claim mỗi request
