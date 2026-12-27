@@ -6,7 +6,7 @@
    và sau khi đã mua hàng thật trên web.
 
    Năm phần (bảng kết quả cuối file: Phần | Ca | Mong đợi | Thực tế | Đạt/SAI)
-     A. Cấu trúc   : đủ 36 bảng, 7 view, 8 hàm, 20 procedure, 18 trigger, 3 kiểu
+     A. Cấu trúc   : đủ 36 bảng, 7 view, 8 hàm, 20 procedure, 19 trigger, 3 kiểu
                      bảng, 16 index, 5 role, 5 user; trigger không bị tắt; khóa
                      ngoại/CHECK không bị tắt hay "không tin cậy"; mọi module biên
                      dịch lại được (sp_refreshsqlmodule trong transaction rồi ROLLBACK).
@@ -129,11 +129,11 @@ WITH Ds AS (
         (N'procedure', N'sp_Web_TimKhachHang'), (N'procedure', N'sp_Web_XemGioHang'), (N'procedure', N'sp_Web_DonHangCuaToi'),
         (N'procedure', N'sp_Web_ChiTietDonHang'), (N'procedure', N'sp_Web_DangKy'), (N'procedure', N'sp_Web_LayMatKhau'),
         (N'procedure', N'sp_Web_GoiYMuaCung'), (N'procedure', N'sp_AI_DuBaoNhapHang'), (N'procedure', N'sp_AI_HuanLuyenGoiY'),
-        -- 18 trigger: 10 (file 04) + 2 (12) + 1 (13) + 2 (14) + 2 (15) + 1 (16)
+        -- 19 trigger: 11 (file 04) + 2 (12) + 1 (13) + 2 (14) + 2 (15) + 1 (16)
         (N'trigger', N'trg_HoaDon_ChotGio'), (N'trigger', N'trg_CTPhieuNhap_TonKho'), (N'trigger', N'trg_SanPham_LichSuGia'),
         (N'trigger', N'trg_KhachHang_XetHang'), (N'trigger', N'trg_CTDoiTra_XuLy'), (N'trigger', N'trg_CTDoiTra_KhongSuaXoa'),
         (N'trigger', N'trg_HoaDon_Huy'), (N'trigger', N'trg_NhanVien_XoaMem'),
-        (N'trigger', N'trg_CTGioHang_KhoaGio'), (N'trigger', N'trg_GioHang_TrangThai'),
+        (N'trigger', N'trg_CTGioHang_KhoaGio'), (N'trigger', N'trg_GioHang_TrangThai'), (N'trigger', N'trg_PhieuDoiTra_KiemTra'),
         (N'trigger', N'trg_CTSale_KiemTra'), (N'trigger', N'trg_Coupon_KiemTra'),
         (N'trigger', N'trg_GiaoHang_TrangThai'), (N'trigger', N'trg_PhieuKiemKe_Chot'), (N'trigger', N'trg_CTKiemKe_KhoaPhieu'),
         (N'trigger', N'trg_ThanhToanNCC_KiemTra'), (N'trigger', N'trg_PhieuNhap_CongNo'), (N'trigger', N'trg_PhieuThuChi_KiemTra'),
@@ -581,8 +581,9 @@ END
 GO
 
 -- D6. Trả vượt số đã mua (QT14) -> TR5 báo 50105
-DECLARE @HD INT, @GH INT, @SP INT, @SL INT, @Gia DECIMAL(12,0), @NV INT, @PDT INT, @So INT, @Msg NVARCHAR(2048);
-SELECT TOP (1) @HD = hd.MaHD, @GH = hd.MaGH, @SP = ct.MaSP, @SL = ct.SoLuong, @Gia = ct.DonGia
+DECLARE @HD INT, @GH INT, @SP INT, @SL INT, @Gia DECIMAL(12,0), @NV INT, @PDT INT, @So INT, @Msg NVARCHAR(2048),
+        @NgayLap DATETIME2(0);
+SELECT TOP (1) @HD = hd.MaHD, @GH = hd.MaGH, @SP = ct.MaSP, @SL = ct.SoLuong, @Gia = ct.DonGia, @NgayLap = hd.NgayLap
 FROM dbo.HoaDon AS hd JOIN dbo.CT_GioHang AS ct ON ct.MaGH = hd.MaGH   -- phiếu đổi trả ghi giỏ của hóa đơn
 WHERE hd.TrangThai = 'HOANTHANH'
 ORDER BY hd.MaHD, ct.MaSP;
@@ -595,7 +596,8 @@ ELSE
 BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
-        INSERT dbo.PhieuDoiTra (MaGH, MaNV, LoaiPhieu, LyDo) VALUES (@GH, @NV, 'TRA', N'Kiểm thử file 23');
+        -- ngày đổi trả = ngày mua để qua được TR19 (trong 30 ngày), lỗi còn lại là của TR5
+        INSERT dbo.PhieuDoiTra (MaGH, MaNV, NgayDoiTra, LoaiPhieu, LyDo) VALUES (@GH, @NV, @NgayLap, 'TRA', N'Kiểm thử file 23');
         SET @PDT = SCOPE_IDENTITY();
         INSERT dbo.CT_DoiTra (MaPDT, MaSP, SoLuong, DonGiaHoan) VALUES (@PDT, @SP, @SL + 1, @Gia);
     END TRY

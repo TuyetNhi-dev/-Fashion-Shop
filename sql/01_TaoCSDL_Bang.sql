@@ -323,7 +323,8 @@ CREATE TABLE dbo.CT_GioHang (
     CONSTRAINT PK_CT_GioHang PRIMARY KEY (MaGH, MaSP),
     CONSTRAINT FK_CT_GioHang_GioHang FOREIGN KEY (MaGH) REFERENCES dbo.GioHang (MaGH),
     CONSTRAINT FK_CT_GioHang_SanPham FOREIGN KEY (MaSP) REFERENCES dbo.SanPham (MaSP),
-    CONSTRAINT CK_CT_GioHang_SoLuong CHECK (SoLuong > 0),  -- số lượng 0 = xóa dòng (sp_ThemVaoGioHang)
+    -- số lượng 0 = xóa dòng (sp_ThemVaoGioHang); tối đa 20 cái một mặt hàng trên một giỏ / hóa đơn
+    CONSTRAINT CK_CT_GioHang_SoLuong CHECK (SoLuong BETWEEN 1 AND 20),
     CONSTRAINT CK_CT_GioHang_DonGia CHECK (DonGia > 0)
 );
 GO

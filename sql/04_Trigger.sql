@@ -1,6 +1,6 @@
 ﻿/* =====================================================================
    ĐỒ ÁN CSDL NÂNG CAO - QUẢN LÝ BÁN HÀNG SHOP THỜI TRANG
-   File 04: 10 trigger (mục 4.3)
+   File 04: 11 trigger (mục 4.3)
    Chạy sau file 03. Chạy lại được nhiều lần (CREATE OR ALTER).
 
    Nguyên tắc chung:
@@ -26,6 +26,8 @@
                                   50112 dòng giỏ chưa chốt DonGia hoặc TongTienHang lệch SUM dòng giỏ
                                   50113 đơn online không có khách; khách lẻ có điểm/giảm thành viên (QT12)
    TR2  trg_CTPhieuNhap_TonKho    50103 giảm/xóa phiếu nhập làm tồn âm (QT4)
+                                  50118 giá nhập không thấp hơn giá bán (QT5)
+   TR3  trg_SanPham_LichSuGia     50122 thêm sản phẩm có tồn khác 0 (tồn chỉ tăng qua phiếu nhập)
    TR5  trg_CTDoiTra_XuLy         50104 hàng trả không có trong hóa đơn gốc (QT14)
                                   50105 tổng số lượng đổi trả vượt số đã mua (QT14)
                                   50106 hàng đổi sang không đủ tồn (QT15)
@@ -35,10 +37,15 @@
    TR6  trg_CTDoiTra_KhongSuaXoa  50109 chứng từ đổi trả không được sửa/xóa
    TR7  trg_HoaDon_Huy            50110 khôi phục hóa đơn đã hủy
                                   50111 hủy hóa đơn đã có phiếu đổi trả (QT9)
-                                  50114 xóa hóa đơn (trừ khi phiên bật cờ ChoPhepXoaHoaDon), đổi giỏ hoặc tổng tiền hàng
+                                  50114 xóa hóa đơn (trừ khi phiên bật cờ ChoPhepXoaHoaDon), đổi giỏ,
+                                        ngày lập, kênh bán, khuyến mãi, tiền giảm, điểm hoặc tổng tiền hàng
    TR9  trg_CTGioHang_KhoaGio     50115 thêm/sửa/xóa dòng của giỏ đã thành hóa đơn
    TR10 trg_GioHang_TrangThai     50116 giỏ rời DADATHANG, hoặc DADATHANG mà không có hóa đơn
                                   50117 đổi khách của giỏ đã thành hóa đơn
+   TR19 trg_PhieuDoiTra_KiemTra   50108 giỏ của phiếu chưa thành hóa đơn hoặc hóa đơn đã hủy
+                                  50119 ngày đổi trả ngoài [ngày lập hóa đơn, ngày lập + 30 ngày] (QT14)
+                                  50120 đổi giỏ hoặc loại phiếu của phiếu đã lập
+                                  50121 TongTienHoan khác tổng chi tiết (chỉ TR5 được tính)
    ===================================================================== */
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
@@ -163,6 +170,21 @@ BEGIN
     DECLARE @Thay    TABLE (MaSP INT NOT NULL PRIMARY KEY, SoLuongTang INT NOT NULL);
     DECLARE @DaCong  TABLE (MaSP INT NOT NULL PRIMARY KEY);
 
+    -- QT5: giá nhập thấp hơn giá bán lúc nhập. Dòng cũ chỉ sửa số lượng thì không xét lại
+    -- (giá bán có thể đã giảm sau ngày nhập).
+    SELECT TOP (1) @SKULoi = sp.SKU
+    FROM inserted AS i
+    JOIN dbo.SanPham AS sp ON sp.MaSP = i.MaSP
+    LEFT JOIN deleted AS d ON d.MaPN = i.MaPN AND d.MaSP = i.MaSP
+    WHERE i.DonGiaNhap >= sp.GiaBan
+      AND (d.MaPN IS NULL OR d.DonGiaNhap <> i.DonGiaNhap)
+    ORDER BY i.MaPN, i.MaSP;
+    IF @SKULoi IS NOT NULL
+    BEGIN
+        SET @Loi = CONCAT(N'Giá nhập của ', @SKULoi, N' phải thấp hơn giá bán hiện tại.');
+        THROW 50118, @Loi, 1;
+    END
+
     INSERT @Thay (MaSP, SoLuongTang)
     SELECT MaSP, SUM(SoLuong)
     FROM (SELECT MaSP, SoLuong FROM inserted
@@ -203,17 +225,25 @@ END;
 GO
 
 /* =====================================================================
-   TR3. trg_SanPham_LichSuGia: SanPham AFTER UPDATE
+   TR3. trg_SanPham_LichSuGia: SanPham AFTER INSERT, UPDATE
    QT2  Mỗi lần GiaBan thật sự đổi thì ghi một dòng LichSuGia
         (NgayThayDoi, NguoiThayDoi lấy DEFAULT: SYSDATETIME(), SUSER_SNAME()).
+   Sản phẩm mới phải có tồn 0: tồn là thuộc tính tổng hợp của chứng từ (nhập - bán
+   + trả - đổi ra ± kiểm kê), không có chứng từ thì không có tồn (50122).
    UPDATE chỉ đổi tồn kho (TR1, TR2, TR5, TR7) thì RETURN ngay.
    ===================================================================== */
 CREATE OR ALTER TRIGGER dbo.trg_SanPham_LichSuGia
 ON dbo.SanPham
-AFTER UPDATE
+AFTER INSERT, UPDATE
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF NOT EXISTS (SELECT 1 FROM deleted)
+    BEGIN
+        IF EXISTS (SELECT 1 FROM inserted WHERE SoLuongTon <> 0)
+            THROW 50122, N'Sản phẩm mới phải có tồn 0; tồn chỉ tăng qua phiếu nhập.', 1;
+        RETURN;
+    END
     IF NOT UPDATE(GiaBan) RETURN;
 
     -- MaSP là IDENTITY nên không bị UPDATE, JOIN inserted-deleted theo MaSP là đúng
@@ -405,8 +435,9 @@ GO
 
 /* =====================================================================
    TR7. trg_HoaDon_Huy: HoaDon AFTER UPDATE, DELETE
-   Hóa đơn là chứng từ: không xóa, không đổi giỏ, không đổi tổng tiền hàng
-   (dòng hàng nằm ở giỏ đã khóa, TR9) -> 50114. Muốn bỏ thì hủy (QT9).
+   Hóa đơn là chứng từ: không xóa; không đổi giỏ, ngày lập, kênh bán, khuyến mãi,
+   tiền giảm, điểm, tổng tiền hàng (dòng hàng nằm ở giỏ đã khóa, TR9) -> 50114.
+   Được sửa: TrangThai (hủy), PhuongThuc/MaGiaoDich, MaNV. Muốn bỏ thì hủy (QT9).
    Ngoại lệ: script dọn dữ liệu bật SESSION_CONTEXT ChoPhepXoaHoaDon = 1 thì được xóa.
    QT9  Khi TrangThai chuyển HOANTHANH -> DAHUY:
           - hoàn tồn kho theo dòng giỏ của hóa đơn
@@ -447,16 +478,20 @@ BEGIN
         THROW 50114, N'Hóa đơn là chứng từ, không được xóa. Dùng sp_HuyHoaDon để hủy.', 1;
     END
 
-    IF UPDATE(MaGH) OR UPDATE(TongTienHang)
+    IF UPDATE(MaGH) OR UPDATE(TongTienHang) OR UPDATE(NgayLap) OR UPDATE(KenhBan) OR UPDATE(MaKM)
+       OR UPDATE(GiamGiaKM) OR UPDATE(GiamGiaTV) OR UPDATE(DiemSuDung) OR UPDATE(DiemTichDuoc)
     BEGIN
         SELECT TOP (1) @MaHDLoi = d.MaHD
         FROM deleted AS d
         JOIN inserted AS i ON i.MaHD = d.MaHD
-        WHERE i.MaGH <> d.MaGH OR i.TongTienHang <> d.TongTienHang
+        WHERE i.MaGH <> d.MaGH OR i.TongTienHang <> d.TongTienHang OR i.NgayLap <> d.NgayLap
+           OR i.KenhBan <> d.KenhBan OR ISNULL(i.MaKM, -1) <> ISNULL(d.MaKM, -1)
+           OR i.GiamGiaKM <> d.GiamGiaKM OR i.GiamGiaTV <> d.GiamGiaTV
+           OR i.DiemSuDung <> d.DiemSuDung OR i.DiemTichDuoc <> d.DiemTichDuoc
         ORDER BY d.MaHD;
         IF @MaHDLoi IS NOT NULL
         BEGIN
-            SET @Loi = CONCAT(N'Hóa đơn ', @MaHDLoi, N' đã lập, không được đổi giỏ hàng hoặc tổng tiền hàng.');
+            SET @Loi = CONCAT(N'Hóa đơn ', @MaHDLoi, N' đã lập, không được đổi giỏ hàng, ngày lập, kênh bán, khuyến mãi, tiền giảm, điểm hoặc tổng tiền hàng.');
             THROW 50114, @Loi, 1;
         END
     END
@@ -610,6 +645,77 @@ BEGIN
     BEGIN
         SET @Loi = CONCAT(N'Giỏ hàng ', @MaGHLoi, N' đã thành hóa đơn, không được đổi khách hàng.');
         THROW 50117, @Loi, 1;
+    END
+END;
+GO
+
+/* =====================================================================
+   TR19. trg_PhieuDoiTra_KiemTra: PhieuDoiTra AFTER INSERT, UPDATE
+   Chốt chặn ở mức dữ liệu cho phần đầu phiếu (TR5 lo phần chi tiết):
+     - phiếu mới phải ghi giỏ đã thành hóa đơn chưa hủy             (50108)
+     - QT14 ngày lập hóa đơn <= NgayDoiTra, cách ngày lập <= 30 ngày lịch (50119)
+     - không đổi giỏ, loại phiếu của phiếu đã lập                     (50120)
+     - TongTienHoan = SUM(SoLuong × DonGiaHoan) của CT_DoiTra          (50121)
+       (phiếu mới chưa có dòng nên phải là 0; TR5 tính lại khi thêm dòng)
+   Hủy hóa đơn đã có phiếu đã bị TR7 chặn (50111), nên hóa đơn của phiếu không đổi.
+   ===================================================================== */
+CREATE OR ALTER TRIGGER dbo.trg_PhieuDoiTra_KiemTra
+ON dbo.PhieuDoiTra
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+
+    DECLARE @Loi NVARCHAR(2048), @MaPDTLoi INT;
+
+    SELECT TOP (1) @MaPDTLoi = i.MaPDT
+    FROM inserted AS i
+    JOIN deleted  AS d ON d.MaPDT = i.MaPDT
+    WHERE i.MaGH <> d.MaGH OR i.LoaiPhieu <> d.LoaiPhieu
+    ORDER BY i.MaPDT;
+    IF @MaPDTLoi IS NOT NULL
+    BEGIN
+        SET @Loi = CONCAT(N'Phiếu đổi trả ', @MaPDTLoi, N' đã lập, không được đổi giỏ hàng hoặc loại phiếu.');
+        THROW 50120, @Loi, 1;
+    END
+
+    SELECT TOP (1) @MaPDTLoi = i.MaPDT
+    FROM inserted AS i
+    LEFT JOIN deleted AS d  ON d.MaPDT = i.MaPDT
+    LEFT JOIN dbo.HoaDon AS hd ON hd.MaGH = i.MaGH
+    WHERE d.MaPDT IS NULL AND (hd.MaHD IS NULL OR hd.TrangThai = 'DAHUY')
+    ORDER BY i.MaPDT;
+    IF @MaPDTLoi IS NOT NULL
+    BEGIN
+        SET @Loi = CONCAT(N'Phiếu đổi trả ', @MaPDTLoi, N': giỏ hàng chưa thành hóa đơn hoặc hóa đơn đã hủy.');
+        THROW 50108, @Loi, 1;
+    END
+
+    SELECT TOP (1) @MaPDTLoi = i.MaPDT
+    FROM inserted AS i
+    JOIN dbo.HoaDon AS hd ON hd.MaGH = i.MaGH
+    WHERE i.NgayDoiTra < hd.NgayLap OR DATEDIFF(DAY, hd.NgayLap, i.NgayDoiTra) > 30   -- ngày lịch, như sp_DoiTraHang
+    ORDER BY i.MaPDT;
+    IF @MaPDTLoi IS NOT NULL
+    BEGIN
+        SET @Loi = CONCAT(N'Phiếu đổi trả ', @MaPDTLoi, N': ngày đổi trả phải trong 30 ngày kể từ ngày lập hóa đơn.');
+        THROW 50119, @Loi, 1;
+    END
+
+    IF UPDATE(TongTienHoan)
+    BEGIN
+        SELECT TOP (1) @MaPDTLoi = i.MaPDT
+        FROM inserted AS i
+        CROSS APPLY (SELECT ISNULL(SUM(CAST(dt.SoLuong AS DECIMAL(14,0)) * dt.DonGiaHoan), 0) AS Tong
+                     FROM dbo.CT_DoiTra AS dt WHERE dt.MaPDT = i.MaPDT) AS s
+        WHERE i.TongTienHoan <> s.Tong
+        ORDER BY i.MaPDT;
+        IF @MaPDTLoi IS NOT NULL
+        BEGIN
+            SET @Loi = CONCAT(N'Phiếu đổi trả ', @MaPDTLoi, N': tiền hoàn phải bằng tổng chi tiết.');
+            THROW 50121, @Loi, 1;
+        END
     END
 END;
 GO
@@ -807,13 +913,13 @@ END
 GO
 
 /* =====================================================================
-   KIỂM TRA SAU KHI TẠO: phải đủ 10 trigger
+   KIỂM TRA SAU KHI TẠO: phải đủ 11 trigger
    ===================================================================== */
 IF (SELECT COUNT(*) FROM sys.triggers
     WHERE name IN (N'trg_HoaDon_ChotGio', N'trg_CTPhieuNhap_TonKho', N'trg_SanPham_LichSuGia',
                    N'trg_KhachHang_XetHang', N'trg_CTDoiTra_XuLy', N'trg_CTDoiTra_KhongSuaXoa',
                    N'trg_HoaDon_Huy', N'trg_NhanVien_XoaMem', N'trg_CTGioHang_KhoaGio',
-                   N'trg_GioHang_TrangThai')) <> 10
+                   N'trg_GioHang_TrangThai', N'trg_PhieuDoiTra_KiemTra')) <> 11
     THROW 50000, N'Thiếu trigger, kiểm tra lại script.', 1;
 
 SELECT tr.name                       AS TenTrigger,

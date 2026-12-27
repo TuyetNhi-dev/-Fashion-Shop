@@ -10,7 +10,7 @@
 | `01_TaoCSDL_Bang.sql` | Tạo CSDL, 19 bảng, đầy đủ PK, FK, CHECK, UNIQUE, DEFAULT | 2, 3 |
 | `02_Function_View.sql` | 4 function, 4 view | 4 |
 | `03_StoredProcedure.sql` | 3 kiểu bảng (TVP) và 9 stored procedure (bán hàng qua giỏ, thêm vào giỏ, thanh toán giỏ) | 4 |
-| `04_Trigger.sql` | 10 trigger | 4 |
+| `04_Trigger.sql` | 11 trigger | 4 |
 | `05_DuLieuMau.sql` | Dữ liệu mẫu (mỗi bảng từ 10 dòng), nạp qua procedure | 3 |
 | `06_KiemThu.sql` | 16 ca kiểm thử, gồm các lỗi nghiệp vụ mong đợi | 4 |
 | `07_TranhChap/*.sql` | 17 file: chuẩn bị; kịch bản 2 thu ngân (lost update và 4 cách khắc phục, hai phiên cùng gọi `sp_BanHang`, dirty read, phantom); kịch bản 2 khách online cùng thanh toán món cuối cùng, kể cả 15 lần chạy đồng thời thật sự; `9_DonDep.sql` trả về dữ liệu mẫu | 5 |
@@ -30,7 +30,8 @@
 | `20_DanhMuc.sql` | Thêm danh mục bằng tay hoặc nhập từ file CSV (tất cả hoặc không) | 8 |
 | `21_Web_ChinhSach.sql` | Quyền đọc mức cột cho trang "Chính sách khách hàng" | 7 |
 | `22_AI_DuBao_GoiY.sql` | **AI:** 2 bảng AI_LanHuanLuyen, AI_LuatMuaCung; function F8 dự báo số lượng bán (hồi quy tuyến tính); procedure đề xuất nhập hàng, huấn luyện và gợi ý "thường được mua cùng" (luật kết hợp); tự kiểm tra và đánh giá mô hình | 9 |
-| `23_KiemThu_TongHop.sql` | Kiểm thử tổng hợp sau khi chạy hết: số đối tượng (36 bảng, 18 trigger, 16 index), toàn vẹn dữ liệu, các trigger và procedure chính; 90 dòng Đạt/SAI | 4 |
+| `23_KiemThu_TongHop.sql` | Kiểm thử tổng hợp sau khi chạy hết: số đối tượng (36 bảng, 19 trigger, 16 index), toàn vẹn dữ liệu, các trigger và procedure chính; 91 dòng Đạt/SAI | 4 |
+| `24_RBTV.sql` | Kiểm chứng 31 ràng buộc toàn vẹn theo 7 loại; mỗi ca vi phạm chạy trong transaction rồi ROLLBACK và phải bị chặn đúng mã lỗi (mục 2.5, chi tiết ở `design/RBTV.md`) | 2, 4 |
 | `hinh/rd_qlshopthoitrang.png` | Sơ đồ quan hệ (RD) toàn hệ thống (mục 2.1) | 2 |
 | `hinh/*.png` | 10 sơ đồ UML: 3 sơ đồ lớp, 4 sơ đồ tuần tự, 3 sơ đồ hoạt động (vẽ theo thiết kế cũ, xem mục 8) | 8 |
 
@@ -304,6 +305,10 @@ Các phụ thuộc hàm chính: MaSP → (SKU, TenSP, MaMau, MaKichCo, GiaBan, S
 | `KhachHang.DiemTichLuy`, `TongChiTieu`, `MaHang` | Lịch sử hóa đơn | Thu ngân cần biết ngay tại quầy | Thủ tục sp_BanHang, sp_DoiTraHang và trigger TR4, TR7 |
 | `AI_LuatMuaCung.DoTinCay`, `DoNang` (file 22) | SoHDCung và số hóa đơn có A, có B **tại lúc huấn luyện**. Có phụ thuộc (MaLan, MaSPA, SoHDCung) → DoTinCay mà vế trái không phải siêu khóa | Website đọc luật mỗi lần mở giỏ hàng, cần nhanh; số hóa đơn có A, có B lúc huấn luyện không tính lại được từ dữ liệu hiện tại | Luật chỉ được INSERT một lần trong cùng transaction với lần huấn luyện và không bao giờ UPDATE, nên không có dị thường cập nhật. Muốn đạt BCNF thì thêm bảng AI_SoHDSanPham(MaLan, MaSP, SoHD) và tính hai cột này bằng view |
 
+### 2.5. Ràng buộc toàn vẹn
+
+Có 31 RBTV, chia theo 7 loại: miền giá trị, liên bộ, liên thuộc tính trên một quan hệ, tồn tại (khóa ngoại), liên thuộc tính liên quan hệ, thuộc tính tổng hợp, và do chu trình. Với từng RBTV, `design/RBTV.md` ghi nội dung, ký hiệu hình thức, bối cảnh, bảng tầm ảnh hưởng (Thêm/Xóa/Sửa) và đối tượng cài đặt (CHECK, UNIQUE, FK, trigger, procedure). `24_RBTV.sql` kiểm chứng cả 31 RBTV: kết quả 31/31 Đạt, các truy vấn đối chiếu của loại thuộc tính tổng hợp đều ra 0 dòng lệch, và dữ liệu không đổi sau khi chạy.
+
 ---
 
 ## 3. Script CREATE TABLE và dữ liệu mẫu
@@ -413,25 +418,26 @@ Mã lỗi tự định nghĩa: 500xx cho procedure, 501xx cho trigger. Danh sác
 | `sp_CapNhatGiaBan(@MaSP, @GiaMoi, @PhanTram)` | Truyền một trong hai: `@GiaMoi` đổi giá đúng một sản phẩm; `@PhanTram` tăng/giảm % cho mọi màu, size cùng mẫu với `@MaSP` (cùng TenSP, cùng thương hiệu), làm tròn nghìn đồng | Trigger TR3 ghi lịch sử giá; lỗi 50050–50052 |
 | `sp_ThemKhachHang` | Đăng ký thành viên | `UPDLOCK, HOLDLOCK` khi kiểm tra trùng SĐT (tránh hai thu ngân đăng ký trùng cùng lúc) |
 | `sp_BaoCaoDoanhThu` | Báo cáo theo khoảng ngày: trả về 3 bảng (theo ngày, top 5 sản phẩm, theo thu ngân) | Dùng lại các function F3, F4 |
-| `sp_ThemVaoGioHang(@MaKH, @MaSP, @SoLuong)` | Thêm, sửa số lượng, hoặc bỏ một món khỏi giỏ (số lượng 0); tự tạo giỏ nếu chưa có | Chỉ kiểm tra tồn, **không** trừ tồn; `UPDLOCK, HOLDLOCK` khi tìm giỏ để không sinh 2 giỏ |
+| `sp_ThemVaoGioHang(@MaKH, @MaSP, @SoLuong)` | Thêm, sửa số lượng, hoặc bỏ một món khỏi giỏ (số lượng 0); tự tạo giỏ nếu chưa có | Chỉ kiểm tra tồn, **không** trừ tồn; tối đa 20 cái một mặt hàng (50084, CHECK `CK_CT_GioHang_SoLuong`); `UPDLOCK, HOLDLOCK` khi tìm giỏ để không sinh 2 giỏ |
 | `sp_ThanhToanGioHang` | Biến giỏ thành hóa đơn ONLINE và thanh toán | Khóa giỏ rồi gọi `sp_BanHang @MaGH` (transaction lồng); hết hàng thì rollback toàn bộ, giỏ giữ nguyên |
 
 Kiểu bảng (TVP): `KieuDanhSachHang(MaSP, SoLuong)`, `KieuDanhSachNhap(MaSP, SoLuong, DonGiaNhap)`, `KieuDanhSachDoiTra(MaSP, SoLuong, MaSPDoi)`.
 
-### 4.3. Trigger (10)
+### 4.3. Trigger (11)
 
 | Tên | Bảng / sự kiện | Chức năng |
 |---|---|---|
 | TR1 `trg_HoaDon_ChotGio` | HoaDon AFTER INSERT | Kiểm tra giỏ của hóa đơn: đang `DANGMUA` hoặc `DANGLAP`, có ít nhất một dòng, mọi dòng đã chốt `DonGia`, `TongTienHang` bằng tổng dòng giỏ; đơn online phải có khách, khách lẻ không có điểm và giảm giá thành viên. Trừ tồn theo dòng giỏ (chặn bán vượt tồn) rồi chuyển giỏ sang `DADATHANG` |
-| TR2 `trg_CTPhieuNhap_TonKho` | CT_PhieuNhap AFTER I/U/D | Cộng tồn, tính `TongTien`, chặn giảm phiếu nhập nếu làm tồn âm |
-| TR3 `trg_SanPham_LichSuGia` | SanPham AFTER UPDATE | Ghi `LichSuGia` khi `GiaBan` đổi |
+| TR2 `trg_CTPhieuNhap_TonKho` | CT_PhieuNhap AFTER I/U/D | Chặn giá nhập ≥ giá bán khi ghi thẳng vào bảng; cộng tồn, tính `TongTien`, chặn giảm phiếu nhập nếu làm tồn âm |
+| TR3 `trg_SanPham_LichSuGia` | SanPham AFTER INSERT, UPDATE | Sản phẩm mới phải có tồn 0 (tồn chỉ tăng qua phiếu nhập); ghi `LichSuGia` khi `GiaBan` đổi |
 | TR4 `trg_KhachHang_XetHang` | KhachHang AFTER I/U | Xét lại hạng theo `TongChiTieu`, cả hai chiều: tăng khi mua, hạ khi trả hàng hoặc hủy hóa đơn |
 | TR5 `trg_CTDoiTra_XuLy` | CT_DoiTra AFTER INSERT | Kiểm tra hóa đơn gốc chưa hủy, hàng trả có trong giỏ của hóa đơn, đúng loại phiếu (phiếu đổi phải sang sản phẩm cùng tên và thương hiệu), tổng số lượng đổi trả qua mọi phiếu không vượt số đã mua; nhập lại hàng trả; xuất hàng đổi sang; tính `TongTienHoan` |
 | TR6 `trg_CTDoiTra_KhongSuaXoa` | CT_DoiTra AFTER U/D | Chứng từ đã lập không được sửa hoặc xóa |
-| TR7 `trg_HoaDon_Huy` | HoaDon AFTER UPDATE, DELETE | Khi chuyển trạng thái sang DAHUY: hoàn tồn theo dòng giỏ, hoàn điểm, hoàn chi tiêu, hoàn lượt khuyến mãi (khoản thanh toán trên hóa đơn coi như đã hoàn); chặn khôi phục hóa đơn đã hủy; không cho đổi `MaGH`, `TongTienHang`. **Chặn DELETE**, trừ khi phiên đã bật cờ `EXEC sys.sp_set_session_context N'ChoPhepXoaHoaDon', 1` (chỉ `07_TranhChap/9_DonDep.sql` dùng, để xóa hóa đơn demo) |
+| TR7 `trg_HoaDon_Huy` | HoaDon AFTER UPDATE, DELETE | Khi chuyển trạng thái sang DAHUY: hoàn tồn theo dòng giỏ, hoàn điểm, hoàn chi tiêu, hoàn lượt khuyến mãi (khoản thanh toán trên hóa đơn coi như đã hoàn); chặn khôi phục hóa đơn đã hủy; không cho đổi `MaGH`, `NgayLap`, `KenhBan`, `MaKM`, tiền hàng, tiền giảm và điểm (chỉ còn sửa được trạng thái, phương thức thanh toán, mã giao dịch, thu ngân). **Chặn DELETE**, trừ khi phiên đã bật cờ `EXEC sys.sp_set_session_context N'ChoPhepXoaHoaDon', 1` (chỉ `07_TranhChap/9_DonDep.sql` dùng, để xóa hóa đơn demo) |
 | TR8 `trg_NhanVien_XoaMem` | NhanVien **INSTEAD OF** DELETE | Xóa mềm: chuyển `TrangThai = 0` |
 | TR9 `trg_CTGioHang_KhoaGio` | CT_GioHang AFTER I/U/D | Giỏ đã thành hóa đơn thì không thêm, sửa, xóa dòng được (dòng giỏ là chứng từ của hóa đơn) |
 | TR10 `trg_GioHang_TrangThai` | GioHang AFTER I/U | Giỏ `DADATHANG` phải có hóa đơn và không rời trạng thái đó; không đổi khách của giỏ đã thành hóa đơn |
+| TR19 `trg_PhieuDoiTra_KiemTra` | PhieuDoiTra AFTER I/U | Phiếu mới phải ghi giỏ đã thành hóa đơn chưa hủy; ngày đổi trả trong 30 ngày kể từ ngày lập hóa đơn; không đổi giỏ, loại phiếu; `TongTienHoan` phải bằng tổng chi tiết. Là chốt chặn khi ghi thẳng vào bảng, không qua `sp_DoiTraHang` |
 
 Mọi trigger đều xử lý theo **tập hợp** (JOIN với `inserted`/`deleted`, GROUP BY theo MaSP), nên vẫn đúng khi một câu lệnh tác động nhiều dòng.
 
@@ -455,20 +461,25 @@ Mọi trigger đều xử lý theo **tập hợp** (JOIN với `inserted`/`delet
 | 50105 | TR5 | Tổng số lượng đổi trả vượt số đã mua (ca 4) |
 | 50106 | TR5 | Hàng đổi sang không đủ tồn |
 | 50107 | TR5 | Sai loại phiếu, hoặc đổi sang sản phẩm khác tên/thương hiệu |
-| 50108 | TR5 | Hóa đơn gốc không tồn tại hoặc đã hủy |
+| 50108 | TR5, TR19 | Hóa đơn gốc không tồn tại hoặc đã hủy |
 | 50109 | TR6 | Sửa hoặc xóa chi tiết đổi trả |
 | 50110 | TR7 | Khôi phục hóa đơn đã hủy |
 | 50111 | TR7 | Hủy hóa đơn đã có phiếu đổi trả (khi UPDATE trực tiếp) |
 | 50112 | TR1 | Dòng giỏ chưa chốt đơn giá, hoặc `TongTienHang` lệch tổng dòng giỏ |
 | 50113 | TR1 | Đơn online không có khách; khách lẻ có điểm hoặc giảm giá thành viên |
-| 50114 | TR7 | Xóa hóa đơn khi chưa bật cờ; đổi `MaGH` hoặc `TongTienHang` |
+| 50114 | TR7 | Xóa hóa đơn khi chưa bật cờ; đổi `MaGH`, `NgayLap`, `KenhBan`, `MaKM`, `TongTienHang`, tiền giảm hoặc điểm |
 | 50115 | TR9 | Thêm, sửa, xóa dòng của giỏ đã thành hóa đơn |
 | 50116 | TR10 | Giỏ rời `DADATHANG`, hoặc `DADATHANG` mà không có hóa đơn |
 | 50117 | TR10 | Đổi khách của giỏ đã thành hóa đơn |
+| 50118 | TR2 | Giá nhập không thấp hơn giá bán hiện tại |
+| 50119 | TR19 | Ngày đổi trả trước ngày lập hóa đơn hoặc quá 30 ngày |
+| 50120 | TR19 | Đổi giỏ hoặc loại phiếu của phiếu đổi trả đã lập |
+| 50121 | TR19 | `TongTienHoan` khác tổng chi tiết |
+| 50122 | TR3 | Thêm sản phẩm có tồn khác 0 |
 | 50201–50205 | TR11, TR12 | Các bảng bổ sung ở file 12, xem mục 4.6 |
 | 50301–50304 | TR13 | Giao hàng ở file 13, xem mục 4.7 |
 | 50401–50404 | TR14, TR15 | Kiểm kê ở file 14, xem mục 4.8 |
-| 50501–50504 | TR16, TR17 | Công nợ nhà cung cấp ở file 15, xem mục 4.9 |
+| 50501–50505 | TR16, TR17 | Công nợ nhà cung cấp ở file 15, xem mục 4.9 |
 | 50601–50604 | TR18 | Thu chi và quỹ ở file 16, xem mục 4.10 |
 
 **Một số quy ước:**
@@ -710,7 +721,8 @@ Muốn xem công nợ theo nhà cung cấp thì `GROUP BY MaNCC` trên kết qu�
 | TR16 `trg_ThanhToanNCC_KiemTra` | ThanhToanNCC AFTER I/U/D | 50501 | Tổng đã trả của một phiếu nhập vượt `TongTien` |
 | | | 50502 | Xóa phiếu chi; sửa bất kỳ cột nào trừ ghi chú; khôi phục phiếu đã hủy; lập phiếu mới ở trạng thái `DAHUY`. Chỉ được chuyển `HOPLE → DAHUY` |
 | | | 50503 | Ngày chi trước ngày nhập |
-| TR17 `trg_PhieuNhap_CongNo` | PhieuNhap AFTER UPDATE | 50504 | `TongTien` thấp hơn số đã trả |
+| TR17 `trg_PhieuNhap_CongNo` | PhieuNhap AFTER INSERT, UPDATE | 50504 | `TongTien` thấp hơn số đã trả |
+| | | 50505 | `TongTien` khác tổng chi tiết (sửa tay thay vì để TR2 tính) |
 
 TR17 là trigger **thứ hai** trên `PhieuNhap`, TR2 của file 04 giữ nguyên. Khi sửa `CT_PhieuNhap`, TR2 tính lại `PhieuNhap.TongTien`; câu UPDATE đó kích hoạt TR17 (trigger lồng nhau), nên việc giảm phiếu nhập xuống dưới số đã trả bị rollback cùng câu lệnh sửa chi tiết.
 
