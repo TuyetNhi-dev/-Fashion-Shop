@@ -4,12 +4,12 @@
 <p class="qt-ghichu">Admin cấp tài khoản cho nhân viên. Tài khoản chỉ có thể <strong>khóa</strong> (nhân viên không đăng nhập được) hoặc <strong>mở lại</strong>, không xóa. Mọi dữ liệu và lịch sử của nhân viên được giữ nguyên.</p>
 <div class="qt-the">
   <div class="qt-thanh">
-    <input class="qt-loc" placeholder="Lọc theo tên / tên đăng nhập / vai trò..." oninput="locBang(this.value)" />
+    <input class="qt-loc" placeholder="Lọc theo tên / tên đăng nhập / vai trò..." aria-label="Lọc nhân viên" oninput="locBang(this.value)" />
     <span class="qt-dem">@Model.Count nhân viên · @Model.Count(r => (bool)r["TrangThai"]!) đang hoạt động</span>
-    <a class="qt-nut qt-nut-chinh" asp-action="CapTaiKhoan">+ Cấp tài khoản</a>
+    <a class="qt-nut qt-nut-chinh" asp-action="CapTaiKhoan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Cấp tài khoản</a>
   </div>
   <div class="qt-cuon"><table class="qt-bang" id="bang">
-    <thead><tr><th>Mã</th><th>Họ tên</th><th>Tên đăng nhập</th><th>Số điện thoại</th><th>Vai trò</th><th>Vào làm</th><th>Trạng thái</th><th></th></tr></thead>
+    <thead><tr><th>Mã</th><th>Họ tên</th><th>Tên đăng nhập</th><th>Số điện thoại</th><th>Vai trò</th><th>Vào làm</th><th>Trạng thái</th><th><span class="visually-hidden">Thao tác</span></th></tr></thead>
     <tbody>
     @foreach (var r in Model)
     {

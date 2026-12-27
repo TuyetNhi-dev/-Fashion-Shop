@@ -54,7 +54,8 @@ public class IndexModel(Db db) : PageModel
     }
 
     /// <summary>Thêm vào giỏ: sp_ThemVaoGioHang nhận số lượng MỚI, nên cộng với số đang có trong giỏ.</summary>
-    public async Task<IActionResult> OnPostThemAsync(int maSPChon, int soLuong)
+    /// "Mua ngay" (muaNgay = true): thêm xong thì sang trang giỏ hàng để đặt hàng.
+    public async Task<IActionResult> OnPostThemAsync(int maSPChon, int soLuong, bool muaNgay)
     {
         if (HttpContext.Session.MaKH() is not int maKH)
             return Redirect("/Account/Login");
@@ -68,6 +69,7 @@ public class IndexModel(Db db) : PageModel
         {
             var moi = await db.ThemVaoGioAsync(HttpContext.Session, maKH, maSPChon, soLuong);
             TempData["ThongBao"] = $"Đã thêm vào giỏ (món này đang có {moi} cái trong giỏ).";
+            if (muaNgay) return Redirect("/GioHang");
         }
         catch (SqlException ex)
         {

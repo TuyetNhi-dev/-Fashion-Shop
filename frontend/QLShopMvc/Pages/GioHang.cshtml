@@ -3,19 +3,20 @@
 @{
     ViewData["Title"] = "Giỏ hàng";
     var coMonThieu = Model.Dong.Any(d => !d.DuHang);
+    var tienGoc = Model.Dong.Sum(d => d.GiaGoc * d.SoLuong);   // trước khi trừ giá sale
 
     // Gợi ý sản phẩm (file 22): luật "thường được mua cùng", giỏ trống thì theo lịch sử mua hoặc bán chạy
     void VeGoiY()
     {
         if (Model.GoiY.Count == 0) return;
         <section class="goi-y" aria-labelledby="goiy-tieude">
-            <h2 id="goiy-tieude">Có thể bạn cũng thích</h2>
+            <h2 id="goiy-tieude">Thường mua cùng</h2>
             <div class="luoi">
                 @foreach (var g in Model.GoiY)
                 {
                     <article class="the">
                         <a class="khung-anh" href="/sanpham/@g.MaSP">
-                            <img class="anh" src="@(g.Anh ?? "/images/khong-co-anh.svg")" alt="" width="600" height="800" loading="lazy"
+                            <img class="anh" src="@(g.Anh ?? "/images/khong-co-anh.svg")" alt="@g.TenSP" width="600" height="800" loading="lazy"
                                  onerror="this.onerror=null;this.src='/images/khong-co-anh.svg'" />
                         </a>
                         <p class="nhom">@g.LyDo</p>
@@ -89,12 +90,16 @@
     </section>
 
     <aside class="tomtat" aria-labelledby="tt-tieude">
-        <h2 id="tt-tieude">Thanh toán</h2>
+        <h2 id="tt-tieude">Tóm tắt đơn hàng</h2>
         <dl class="dong-tien">
             <dt>Tạm tính</dt>
-            <dd id="tam-tinh">@Dinh.Tien(Model.TamTinh)</dd>
+            <dd id="tien-goc">@Dinh.Tien(tienGoc)</dd>
+            <dt>Giảm giá sale</dt>
+            <dd id="tien-giam">−@Dinh.Tien(tienGoc - Model.TamTinh)</dd>
+            <dt class="tong">Tổng</dt>
+            <dd class="tong" id="tam-tinh">@Dinh.Tien(Model.TamTinh)</dd>
         </dl>
-        <p class="phu">Giảm giá khuyến mãi, hạng thành viên và điểm được CSDL tính lúc đặt hàng.</p>
+        <p class="phu">Mã khuyến mãi, hạng thành viên và điểm được trừ thêm lúc đặt hàng.</p>
 
         <p class="thongbao loi" role="alert" id="loi-thanh-toan" hidden></p>
         <form method="post" asp-page-handler="ThanhToan" class="bieumau" id="form-thanh-toan">
@@ -126,7 +131,7 @@
                 <p class="phu">Hạng @k.TenHang: giảm thêm @k.TyLeGiam.ToString("0.##")% sau khuyến mãi.</p>
             }
 
-            <button type="submit" class="nut-chinh rong">Đặt hàng</button>
+            <button type="submit" class="nut-chinh nut-mua rong">Đặt hàng</button>
             <p class="phu nho">Nếu có món không đủ hàng lúc đặt, đơn không được tạo và giỏ giữ nguyên.</p>
         </form>
     </aside>

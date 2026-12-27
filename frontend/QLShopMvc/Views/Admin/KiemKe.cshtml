@@ -1,11 +1,11 @@
 @model List<Dictionary<string, object?>>
 @{ Layout = "_AdminLayout"; ViewData["Title"] = "Kiểm kê"; }
 <form method="post" action="MoKiemKe" class="qt-the qt-luoi-nhap">
-  <div class="qt-truong" style="grid-column:span 2"><label for="gc">Ghi chú (không bắt buộc)</label><input id="gc" name="GhiChu" /></div>
+  <div class="qt-truong"><label for="gc">Ghi chú (không bắt buộc)</label><input id="gc" name="GhiChu" /></div>
   <div class="qt-truong"><button class="qt-nut qt-nut-chinh">Mở phiếu kiểm kê mới</button></div>
 </form>
 <div class="qt-the"><div class="qt-cuon"><table class="qt-bang">
-  <thead><tr><th>Mã</th><th>Ngày</th><th>Trạng thái</th><th>Ngày chốt</th><th>Ghi chú</th><th>Nhân viên</th><th class="so">Số dòng</th><th class="so">Chênh lệch</th><th></th></tr></thead><tbody>
+  <thead><tr><th>Mã</th><th>Ngày</th><th>Trạng thái</th><th>Ngày chốt</th><th>Ghi chú</th><th>Nhân viên</th><th class="so">Số dòng</th><th class="so">Chênh lệch</th><th><span class="visually-hidden">Thao tác</span></th></tr></thead><tbody>
   @foreach (var r in Model)
   {
     var dang = (string)r["TrangThai"]! == "DANGKIEM"; var tt = (string)r["TrangThai"]!;

@@ -77,19 +77,19 @@
         }
         else
         {
-            <form method="post" asp-page-handler="Them" asp-route-maSP="@Model.MaSP" class="ct-form">
+            <form method="post" asp-page-handler="Them" asp-route-maSP="@Model.MaSP" class="ct-form" autocomplete="off">
                 <fieldset class="bienthe">
                     <legend>Chọn màu và size</legend>
                     @foreach (var mau in ds.GroupBy(b => b.TenMau))
                     {
-                        <div class="dong-mau">
+                        <div class="dong-mau" data-mau="@mau.Key">
                             <span class="ten-mau">@mau.Key</span>
                             <div class="chips">
                                 @foreach (var bt in mau)
                                 {
                                     var het = bt.SoLuongTon == 0;
                                     <input type="radio" class="radio-an" name="maSPChon" id="bt-@bt.MaSP" value="@bt.MaSP"
-                                           checked="@(bt == macDinh)" disabled="@het" required
+                                           checked="@(bt == macDinh)" disabled="@het" required data-size="@bt.TenKichCo"
                                            data-anh="@(bt.DuongDanAnh ?? AnhThayThe)" data-alt="@dau.TenSP màu @bt.TenMau"
                                            data-ton="@(het ? "Hết hàng" : bt.TinhTrang == "Sắp hết" ? $"Chỉ còn {bt.SoLuongTon} cái" : "Còn hàng")" />
                                     <label for="bt-@bt.MaSP" class="chip">
@@ -108,12 +108,13 @@
                     <div class="them">
                         <label for="sl" class="an">Số lượng</label>
                         <input id="sl" type="number" name="soLuong" value="1" min="1" class="sl" />
-                        <button type="submit">Thêm vào giỏ</button>
+                        <button type="submit" class="nut-mua">Thêm vào giỏ</button>
+                        <button type="submit" name="muaNgay" value="true" class="mua-ngay">Mua ngay</button>
                     </div>
                 }
                 else if (!laNhanVien)
                 {
-                    <a class="nut-chinh rong" asp-controller="Account" asp-action="Login">Đăng nhập để mua</a>
+                    <a class="nut-chinh nut-mua rong" asp-controller="Account" asp-action="Login">Đăng nhập để mua</a>
                 }
             </form>
         }
@@ -137,11 +138,12 @@
             @foreach (var sp in Model.LienQuan)
             {
                 var d = sp.First();
-                var anh = (sp.FirstOrDefault(b => b.SoLuongTon > 0) ?? d).DuongDanAnh ?? AnhThayThe;
+                var spAnh = sp.FirstOrDefault(b => b.SoLuongTon > 0) ?? d;
+                var anh = spAnh.DuongDanAnh ?? AnhThayThe;
                 var coSale = sp.Any(b => b.DangSale);
                 <article class="the">
                     <a class="khung-anh" href="/sanpham/@d.MaSPDaiDien" tabindex="-1" aria-hidden="true">
-                        <img class="anh" src="@anh" alt="" width="600" height="800" loading="lazy"
+                        <img class="anh" src="@anh" alt="@d.TenSP màu @spAnh.TenMau" width="600" height="800" loading="lazy"
                              onerror="this.onerror=null;this.src='@AnhThayThe'" />
                     </a>
                     <p class="nhom">@d.TenDM</p>
