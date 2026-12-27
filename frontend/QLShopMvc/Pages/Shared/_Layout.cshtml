@@ -7,7 +7,7 @@
     <title>@ViewData["Title"] - Shop Thời Trang</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:wght@500;600;700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="~/theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
     <script src="~/site.js" asp-append-version="true" defer></script>
@@ -23,7 +23,6 @@
         var dsDm = await LayDb.SelectAsync("SELECT DISTINCT TenDM FROM dbo.vw_TonKho WHERE DangKinhDoanh = 1 ORDER BY TenDM", r => r.GetString(0));
     }
     <a class="bo-qua" href="#noi-dung">Bỏ qua tới nội dung</a>
-    <p class="thanh-tb">Thành viên tích 1 điểm cho mỗi 10.000đ · 1 điểm = 1.000đ ở lần mua sau</p>
     <header class="dau">
         <div class="dau-trong">
             <button type="button" class="nut-icon nut-menu" data-mo="menu-chinh" aria-controls="menu-chinh" aria-expanded="false" aria-label="Menu">
@@ -70,7 +69,7 @@
                 }
                 else
                 {
-                    <a class="nut-icon" asp-controller="Account" asp-action="Login" aria-label="Đăng nhập">
+                    <a class="nut-icon nut-dn" asp-controller="Account" asp-action="Login" aria-label="Đăng nhập">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         <span class="chu-icon">Đăng nhập</span>
                     </a>
@@ -78,9 +77,8 @@
                 <a asp-page="/GioHang" hidden="@laNhanVien" aria-current="@HienTai("/GioHang")" class="nut-icon nut-gio" aria-label="Giỏ hàng@(daDangNhap && soMon > 0 ? $", {soMon} món" : "")">
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
                          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M2.5 3h2.2l2.4 11.2a1.8 1.8 0 0 0 1.8 1.4h8.7a1.8 1.8 0 0 0 1.7-1.3L21 7H5.6" />
-                        <circle cx="9.5" cy="19.75" r="1.5" />
-                        <circle cx="17" cy="19.75" r="1.5" />
+                        <path d="M4.5 8h15l1 11.2a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8z" />
+                        <path d="M8.5 10.5V6.8a3.5 3.5 0 0 1 7 0v3.7" />
                     </svg>
                     @if (daDangNhap && soMon > 0)
                     {
