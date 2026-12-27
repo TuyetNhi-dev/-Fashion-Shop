@@ -194,6 +194,22 @@ for (const bo of document.querySelectorAll('.bienthe')) {
     hien(hang.find(h => h.querySelector('input:checked')) ?? hang[0]);
 }
 
+/** Băng ảnh trang chủ: nút trước/sau và chấm vị trí. Không có JavaScript thì vẫn vuốt/cuộn ngang được. */
+for (const bang of document.querySelectorAll('.bang')) {
+    const truot = bang.querySelector('.bang-truot');
+    const cham = bang.querySelector('.bang-cham').children;
+    const so = truot.children.length;
+    const viTri = () => Math.round(truot.scrollLeft / truot.clientWidth);
+    const nut = (lop, buoc) => {
+        const n = bang.querySelector(lop);
+        n.hidden = false;
+        n.addEventListener('click', () => truot.scrollTo({ left: (viTri() + buoc + so) % so * truot.clientWidth }));
+    };
+    nut('.truoc', -1);
+    nut('.sau', 1);
+    truot.addEventListener('scroll', () => [...cham].forEach((c, i) => c.classList.toggle('dang', i === viTri())), { passive: true });
+}
+
 /** Nút mở/đóng menu trên màn hình hẹp: <button data-mo="id của menu">. Bấm ra ngoài hoặc Esc thì đóng. */
 function dongMo(nut, mo) {
     document.getElementById(nut.dataset.mo).classList.toggle('mo', mo);

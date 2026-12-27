@@ -29,8 +29,8 @@
 }
 
 <nav class="duong-dan" aria-label="Đường dẫn">
-    <a asp-page="/Index">Trang chủ</a> <span aria-hidden="true">/</span>
-    <a asp-page="/Index" asp-route-dm="@dau.TenDM">@dau.TenDM</a> <span aria-hidden="true">/</span>
+    <a asp-page="/Index">Trang chủ</a> <span aria-hidden="true">›</span>
+    <a asp-page="/Index" asp-route-dm="@dau.TenDM">@dau.TenDM</a> <span aria-hidden="true">›</span>
     <span aria-current="page">@dau.TenSP</span>
 </nav>
 
@@ -106,7 +106,7 @@
                 @if (daDangNhap)
                 {
                     <div class="them">
-                        <label for="sl" class="an">Số lượng</label>
+                        <label for="sl">Số lượng</label>
                         <input id="sl" type="number" name="soLuong" value="1" min="1" class="sl" />
                         <button type="submit" class="nut-mua">Thêm vào giỏ</button>
                         <button type="submit" name="muaNgay" value="true" class="mua-ngay">Mua ngay</button>
@@ -146,7 +146,6 @@
                         <img class="anh" src="@anh" alt="@d.TenSP màu @spAnh.TenMau" width="600" height="800" loading="lazy"
                              onerror="this.onerror=null;this.src='@AnhThayThe'" />
                     </a>
-                    <p class="nhom">@d.TenDM</p>
                     <h3><a href="/sanpham/@d.MaSPDaiDien">@d.TenSP</a></h3>
                     <p class="gia"><span class="@(coSale ? "gia-sale" : null)">@KhoangGia(sp.Min(b => b.GiaHienTai), sp.Max(b => b.GiaHienTai))</span></p>
                 </article>

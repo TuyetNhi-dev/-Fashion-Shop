@@ -8,9 +8,9 @@
     const string AnhThayThe = "/images/khong-co-anh.svg";
     string KhoangGia(decimal thap, decimal cao) => thap == cao ? Dinh.Tien(thap) : $"{Dinh.Tien(thap)} – {Dinh.Tien(cao)}";
     string? TabHienTai(string? t) => Model.Tab == t ? "page" : null;
-    // Ảnh banner: ảnh của mẫu mới nhất có file thật trong wwwroot; chưa có ảnh nào thì banner chỉ có chữ
-    var anhHero = !Model.LaTrangChu ? null : Model.DsSanPham.SelectMany(g => g)
-        .FirstOrDefault(b => b.DuongDanAnh is not null && Env.WebRootFileProvider.GetFileInfo(b.DuongDanAnh).Exists);
+    // Ảnh banner do người quản lý chép vào wwwroot/images; chưa có file thì trả về null
+    string? AnhBanner(string ten) => new[] { "jpg", "png", "webp" }.Select(duoi => $"/images/{ten}.{duoi}")
+        .FirstOrDefault(d => Env.WebRootFileProvider.GetFileInfo(d).Exists);
 }
 
 @if (Model.LoiTai is not null)
@@ -21,21 +21,51 @@
 
 @if (Model.LaTrangChu)
 {
-    <section class="hero @(anhHero is null ? null : "co-anh")" aria-labelledby="hero-tieude">
-        <div class="hero-chu">
-            <p class="hero-nho">@(Model.TenSaleDangChay is null ? "Bộ sưu tập mới" : "Đang diễn ra")</p>
-            <h1 id="hero-tieude">@(Model.TenSaleDangChay ?? "Mặc đẹp mỗi ngày")</h1>
-            <p class="hero-phu">@(Model.TenSaleDangChay is null ? "Áo, quần, đầm và phụ kiện cho mọi phong cách." : "Giảm giá cho nhiều mẫu đang có, số lượng có hạn.")</p>
-            <a class="nut-hero" asp-page="/Index" asp-route-tab="@(Model.TenSaleDangChay is null ? "moi" : "sale")">Mua ngay</a>
+    // Băng ảnh đầu trang. Có file wwwroot/images/banner-1.jpg (2, 3) thì hiện ảnh, chưa có thì hiện chữ trên nền màu
+    var coSale = Model.TenSaleDangChay is not null;
+    (string Ten, string TieuDe, string Phu, string Nut, string? Url)[] dsBang =
+    [
+        ("banner-1", Model.TenSaleDangChay ?? "Mặc đẹp mỗi ngày", coSale ? "Giảm giá cho nhiều mẫu đang có, số lượng có hạn." : "Áo, quần, đầm và phụ kiện cho mọi phong cách.",
+            "Mua ngay", Url.Page("/Index", new { tab = coSale ? "sale" : "moi" })),
+        ("banner-2", "Thành viên tích điểm", "Mỗi 10.000đ được 1 điểm, 1 điểm trừ 1.000đ ở lần mua sau.",
+            daDangNhap ? "Xem quyền lợi" : "Đăng ký ngay", daDangNhap ? Url.Page("/ChinhSach") + "#membership" : Url.Action("Register", "Account")),
+        ("banner-3", "Best Seller", "Những mẫu được mua nhiều nhất tại shop.", "Xem ngay", Url.Page("/Index", new { tab = "banchay" })),
+    ];
+    <h1 class="an">Shop Thời Trang</h1>
+    <section class="bang" aria-label="Nổi bật">
+        <div class="bang-truot" tabindex="0" role="group" aria-label="Băng ảnh, cuộn ngang để xem thêm">
+            @foreach (var b in dsBang)
+            {
+                var anh = AnhBanner(b.Ten);
+                <a class="slide @b.Ten" href="@b.Url">
+                    @if (anh is not null)
+                    {
+                        <img src="@anh" alt="@b.TieuDe. @b.Phu" width="1920" height="820" asp-append-version="true" />
+                    }
+                    else
+                    {
+                        <strong>@b.TieuDe</strong>
+                        <span>@b.Phu</span>
+                        <span class="slide-nut">@b.Nut</span>
+                    }
+                </a>
+            }
         </div>
-        @if (anhHero is not null)
-        {
-            <img class="hero-anh" src="@anhHero.DuongDanAnh" alt="@anhHero.TenSP màu @anhHero.TenMau" width="900" height="1200" fetchpriority="high" />
-        }
+        <button type="button" class="bang-nut truoc" aria-label="Banner trước" hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>
+        <button type="button" class="bang-nut sau" aria-label="Banner sau" hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <div class="bang-cham" aria-hidden="true">@foreach (var b in dsBang) { <span class="@(b.Ten == "banner-1" ? "dang" : null)"></span> }</div>
     </section>
 }
 else
 {
+    <nav class="duong-dan" aria-label="Đường dẫn">
+        <a asp-page="/Index">Trang chủ</a> <span aria-hidden="true">›</span>
+        <span aria-current="page">@(Model.Dm ?? "Sản phẩm")</span>
+    </nav>
     <h1 class="tieude-trang">@(Model.Dm ?? "Tất cả sản phẩm")</h1>
 }
 
@@ -112,10 +142,10 @@ else
                 <div class="nhan-anh">
                     @if (sale is not null) { <span class="nhan-sale">-@phanTram%</span> }
                     @if (Model.TopBanChay.Contains(dau.MaSPDaiDien)) { <span class="nhan-best">Best Seller</span> }
+                    else if (k == "moi-") { <span class="nhan-moi">New</span> }
                 </div>
                 @if (macDinh is null) { <span class="nhan-het">Hết hàng</span> }
             </a>
-            <p class="nhom">@dau.TenDM</p>
             @if (Model.LaTrangChu) { <h3 id="@(k)sp-@dau.MaSPDaiDien"><a href="/sanpham/@dau.MaSPDaiDien">@dau.TenSP</a></h3> } else { <h2 id="@(k)sp-@dau.MaSPDaiDien"><a href="/sanpham/@dau.MaSPDaiDien">@dau.TenSP</a></h2> }
             <p class="gia">
                 <span class="@(sale is null ? null : "gia-sale")">@KhoangGia(sp.Min(b => b.GiaHienTai), sp.Max(b => b.GiaHienTai))</span>
@@ -125,10 +155,21 @@ else
                 }
             </p>
 
-            @if (macDinh is not null)
+            <ul class="cac-mau" aria-label="Màu có sẵn">
+                @foreach (var mau in sp.Select(b => b.TenMau).Distinct()) { <li data-mau="@mau" title="@mau"><span class="an">@mau</span></li> }
+            </ul>
+
+            @if (macDinh is null)
+            {
+                <a class="nut-chinh xem-sp" href="/sanpham/@dau.MaSPDaiDien">Xem chi tiết<span class="an"> @dau.TenSP</span></a>
+            }
+            else
             {
                 <details class="chon-nhanh">
-                <summary>Chọn mua<span class="an"> @dau.TenSP</span></summary>
+                <summary>
+                    <span class="khi-dong">Mua ngay</span><span class="khi-mo">Thu gọn</span><span class="an"> @dau.TenSP</span>
+                    <svg class="khi-dong" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h2.2l2.4 11.2a1.8 1.8 0 0 0 1.8 1.4h8.7a1.8 1.8 0 0 0 1.7-1.3L21 7H5.6"/><circle cx="9.5" cy="19.75" r="1.5"/><circle cx="17" cy="19.75" r="1.5"/></svg>
+                </summary>
                 <form method="post" asp-page-handler="Them" asp-route-dm="@Model.Dm" asp-route-tab="@Model.Tab" autocomplete="off">
                     <fieldset class="bienthe">
                         <legend class="an">Chọn màu và size: @dau.TenSP</legend>
@@ -176,7 +217,19 @@ else
     // Bán chạy lên đầu, các khu còn lại giữ thứ tự cũ
     foreach (var khu in Model.DsKhu.OrderBy(k => k.Tab != "banchay"))
     {
+        var anhKhu = AnhBanner("banner-" + khu.Tab);
         <section class="khu" aria-labelledby="khu-@khu.Tab">
+            @* Dải ảnh của khu: banner-banchay, banner-moi, banner-sale trong wwwroot/images *@
+            <a class="dai-anh dai-@khu.Tab" asp-page="/Index" asp-route-tab="@khu.Tab" tabindex="-1" aria-hidden="true">
+                @if (anhKhu is not null)
+                {
+                    <img src="@anhKhu" alt="" width="1920" height="800" loading="lazy" asp-append-version="true" />
+                }
+                else
+                {
+                    <span>@khu.TieuDe</span>
+                }
+            </a>
             <div class="khu-dau">
                 <h2 id="khu-@khu.Tab">@khu.TieuDe</h2>
                 <a asp-page="/Index" asp-route-tab="@khu.Tab">Xem tất cả<span class="an"> @khu.TieuDe</span></a>
