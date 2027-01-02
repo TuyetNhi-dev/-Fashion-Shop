@@ -210,6 +210,104 @@ for (const bang of document.querySelectorAll('.bang')) {
     truot.addEventListener('scroll', () => [...cham].forEach((c, i) => c.classList.toggle('dang', i === viTri())), { passive: true });
 }
 
+// ---------- Khung chat Quýt (POST /api/quyt). Tin nhắn chỉ nằm trong trang đang mở. ----------
+// Chữ từ API luôn đi qua textContent, không dùng innerHTML.
+if (document.getElementById('quyt')) {
+    const khung = document.getElementById('quyt');
+    const nutMo = document.getElementById('quyt-mo');
+    const tin = khung.querySelector('.quyt-tin');
+    const form = khung.querySelector('.quyt-nhap');
+    const o = form.querySelector('input');
+    const nutGui = form.querySelector('button');
+    let dangHoi = false;
+
+    const tao = (the, lop, chu) => {
+        const e = document.createElement(the);
+        if (lop) e.className = lop;
+        if (chu != null) e.textContent = chu;
+        return e;
+    };
+    const them = e => { tin.append(e); tin.scrollTop = tin.scrollHeight; return e; };
+
+    /** Câu trả lời của Quýt; ba đường dẫn mà backend hay nhắc thì thành liên kết. */
+    const loiQuyt = chu => {
+        const p = tao('p', 'quyt-chu');
+        for (const doan of chu.split(/(\/ChinhSach|\/DonHang|\/\?tab=moi)/)) {
+            if (!/^\/(ChinhSach|DonHang|\?tab=moi)$/.test(doan)) { p.append(doan); continue; }
+            const a = tao('a', '', doan);
+            a.href = doan;
+            p.append(a);
+        }
+        return p;
+    };
+    const theMon = sp => {
+        const a = tao('a', 'quyt-mon');
+        a.href = '/sanpham/' + Number(sp.maSPDaiDien);
+        const anh = tao('img');
+        anh.alt = '';
+        anh.width = 60;
+        anh.height = 80;
+        anh.onerror = () => { anh.onerror = null; anh.src = '/images/khong-co-anh.svg'; };
+        anh.src = sp.duongDanAnh || '/images/khong-co-anh.svg';
+        const chu = tao('span');
+        const gia = tao('span', 'quyt-gia');
+        const sale = sp.giaHienTai < sp.giaBan;
+        gia.append(tao('b', sale ? 'gia-sale' : '', tienVi(sp.giaHienTai)));
+        if (sale) {
+            const goc = tao('s', 'gia-goc');
+            goc.append(tao('span', 'an', 'Giá gốc '), tienVi(sp.giaBan));
+            gia.append(' ', goc);
+        }
+        chu.append(tao('strong', '', sp.tenSP), tao('small', '', `${sp.tenMau} · size ${sp.tenKichCo}`), gia);
+        a.append(anh, chu);
+        return a;
+    };
+
+    async function hoi(cau) {
+        if (dangHoi) return;
+        dangHoi = nutGui.disabled = true;
+        const cho = them(tao('p', 'quyt-chu phu', 'Quýt đang tìm...'));
+        try {
+            const kq = await goiApi('POST', '/quyt', { cauHoi: cau });
+            cho.remove();
+            const loi = them(loiQuyt(kq.traLoi));
+            for (const sp of kq.sanPham) them(theMon(sp));
+            tin.scrollTop = loi.offsetTop - 12;   // nhiều món thì vẫn thấy câu trả lời trước
+        } catch (err) {
+            cho.remove();
+            const p = tao('p', 'quyt-chu loi', err instanceof TypeError ? 'Không kết nối được tới shop, bạn thử lại nhé.' : err.message);
+            const lai = tao('button', 'nut-phu', 'Gửi lại');
+            lai.type = 'button';
+            lai.addEventListener('click', () => { if (!dangHoi) { p.remove(); o.focus(); hoi(cau); } });
+            p.append(lai);
+            them(p);
+        } finally {
+            dangHoi = nutGui.disabled = false;
+        }
+    }
+    const gui = cau => {
+        if (dangHoi || !cau) return false;
+        them(tao('p', 'quyt-chu cua-khach', cau));
+        hoi(cau);
+        return true;
+    };
+
+    const dongMoChat = mo => {
+        khung.hidden = !mo;
+        nutMo.hidden = mo;
+        nutMo.setAttribute('aria-expanded', mo);
+        // Điện thoại: không focus ô nhập ngay, bàn phím sẽ che mất câu mẫu
+        if (mo) (matchMedia('(min-width: 48rem)').matches ? o : khung).focus();
+        else nutMo.focus();
+    };
+    nutMo.hidden = false;
+    nutMo.addEventListener('click', () => dongMoChat(true));
+    document.getElementById('quyt-dong').addEventListener('click', () => dongMoChat(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !khung.hidden) dongMoChat(false); });
+    form.addEventListener('submit', e => { e.preventDefault(); if (gui(o.value.trim())) o.value = ''; });
+    khung.querySelector('.quyt-mau').addEventListener('click', e => { if (e.target.matches('button')) gui(e.target.textContent); });
+}
+
 /** Nút mở/đóng menu trên màn hình hẹp: <button data-mo="id của menu">. Bấm ra ngoài hoặc Esc thì đóng. */
 function dongMo(nut, mo) {
     document.getElementById(nut.dataset.mo).classList.toggle('mo', mo);

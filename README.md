@@ -52,6 +52,7 @@
 | `23_KiemThu_TongHop.sql` | Kiểm thử tổng hợp sau khi chạy hết 01 → 22: số đối tượng, toàn vẹn dữ liệu, các trigger và procedure chính |
 | `24_RBTV.sql` | Kiểm chứng 31 ràng buộc toàn vẹn theo 7 loại (nội dung, bảng tầm ảnh hưởng: `design/RBTV.md`); chạy sau 23, không để lại dữ liệu |
 | `25_DoThiQuanHe.sql` | Đồ thị quan hệ (15 bảng lõi): 11 con đường truy xuất, chỉ SELECT; cách dựng 7 bước ở `design/DoThiQuanHe.md`, hình `hinh/dothi_quanhe.png` |
+| `26_AI_ChatTuVan.sql` | Chatbot tư vấn Quýt: procedure tìm sản phẩm theo điều kiện, nhật ký câu hỏi; chạy sau 22, chạy lại file 09 hoặc 11 thì phải chạy lại file này |
 
 ### `backend/QLShopApi/` (backend)
 
@@ -67,15 +68,16 @@
 | `Program.cs` | Khởi tạo ứng dụng, đăng nhập Cookie, chuyển hướng về cổng đăng nhập phù hợp |
 | `Controllers/` | Home, Account, Shop (khách hàng), Admin (nhân viên, phân quyền `[Authorize(Roles=...)]`) |
 | `Views/` | Giao diện Bootstrap 5 tiếng Việt: layout cho khách, layout quản trị có menu theo vai trò, trang 403 |
-| `appsettings.json` | Chuỗi kết nối `QLShop` (`Server=.`, Windows Authentication) |
+| `appsettings.json` | Chuỗi kết nối `QLShop` (`Server=localhost\SQLEXPRESS`, Windows Authentication), model AI của Quýt (`Quyt:Model`) |
 
 Frontend dùng lại lớp truy cập CSDL, băm mật khẩu của `backend/QLShopApi`.
 
 ## Cách chạy
 
-1. Mở SSMS, chạy các file trong `sql/` theo thứ tự số (01 → 23; `07_TranhChap` là phần thử nghiệm, chạy riêng).
+1. Mở SSMS, chạy các file trong `sql/` theo thứ tự: 01 → 06, 09, 10, 08, 12, 11, rồi 13 → 26 (file 11 cần file 12 chạy trước; `07_TranhChap` là phần thử nghiệm, chạy riêng).
 2. Sửa chuỗi kết nối trong `frontend/QLShopMvc/appsettings.json` nếu tên server khác.
-3. Chạy website:
+3. (Tùy chọn) Đặt khóa Gemini cho chatbot Quýt ở biến môi trường `Quyt__ApiKey`, rồi mở lại terminal; không ghi khóa vào `appsettings.json`. Thiếu khóa thì Quýt vẫn tìm hàng theo từ khóa, chỉ không có lời tư vấn của AI.
+4. Chạy website:
    ```
    cd frontend/QLShopMvc
    dotnet run --urls http://localhost:5090

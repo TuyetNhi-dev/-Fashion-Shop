@@ -1,4 +1,5 @@
 @inject Db LayDb
+@inject IWebHostEnvironment MoiTruong
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -175,5 +176,34 @@
             <p>© @DateTime.Now.Year Shop Thời Trang</p>
         </div>
     </footer>
+
+    @if (!laNhanVien)
+    {
+        // Khung chat Quýt: site.js bỏ hidden của nút (tắt JavaScript thì không hiện) và dựng tin nhắn
+        var coIcon = MoiTruong.WebRootFileProvider.GetFileInfo("images/logo-icon.png").Exists;
+        <button type="button" class="quyt-nut" id="quyt-mo" aria-controls="quyt" aria-expanded="false" aria-label="Chat với Quýt" hidden>
+            @if (coIcon) { <img src="~/images/logo-icon.png" alt="" width="56" height="56" asp-append-version="true" /> } else { <span>Quýt</span> }
+        </button>
+        <section class="quyt" id="quyt" role="dialog" aria-labelledby="quyt-ten" tabindex="-1" hidden>
+            <div class="quyt-dau">
+                <h2 id="quyt-ten">Quýt tư vấn</h2>
+                <button type="button" class="nut-icon" id="quyt-dong" aria-label="Đóng khung chat"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="quyt-tin" role="log" aria-label="Tin nhắn" tabindex="0">
+                <p class="quyt-chu">Chào bạn, mình là Quýt. Bạn đang tìm món gì?</p>
+                <div class="quyt-mau">
+                    <button type="button" class="nut-phu">Áo trắng size M dưới 400k</button>
+                    <button type="button" class="nut-phu">Đang sale món gì?</button>
+                    <button type="button" class="nut-phu">Đổi trả trong bao lâu?</button>
+                </div>
+            </div>
+            <form class="quyt-nhap">
+                <label for="quyt-hoi" class="an">Câu hỏi cho Quýt</label>
+                <input type="text" id="quyt-hoi" maxlength="300" placeholder="Nhập câu hỏi…" autocomplete="off" aria-describedby="quyt-luu-y" />
+                <button type="submit">Gửi</button>
+                <small id="quyt-luu-y">Quýt là trợ lý AI, đừng nhập số điện thoại hay thông tin cá nhân.</small>
+            </form>
+        </section>
+    }
 </body>
 </html>
