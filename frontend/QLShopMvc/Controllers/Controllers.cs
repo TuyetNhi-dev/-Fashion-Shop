@@ -15,6 +15,7 @@ public record FormVM(string TieuDe, string Action, Truong[] Truongs, string? Ghi
 public record BangVM(string TieuDe, List<Dictionary<string, object?>> Dong, string? GhiChu = null, string? Bang = null, string? Khoa = null,
                      string? LinkSua = null, string? LinkThem = null);
 public record BaoCaoVM(DateTime Tu, DateTime Den, List<List<Dictionary<string, object?>>> Bang, string? Loi);
+public record DoiTraVM(int? MaHD, List<Dictionary<string, object?>> Dong, List<Dictionary<string, object?>> Doi);
 /// <summary>Một bảng sửa được qua trang quản trị. Tên bảng/cột là hằng trong mã (không lấy từ người dùng); giá trị luôn đi qua tham số.</summary>
 public record Cot(string Ten, string Nhan, string Loai = "text", bool ChiThem = false);
 public record BangCfg(string Bang, string Khoa, string TieuDe, string Sql, bool Sua, Cot[] Cot);
@@ -99,23 +100,6 @@ public abstract class CoSo(Db db) : Controller
 
     protected string? F(string k) => Request.Form[k].ToString() is { Length: > 0 } s ? s.Trim() : null;
     protected int? FInt(string k) => F(k) is { } s ? int.Parse(s) : null;
-
-    /// <summary>Mỗi dòng "a,b,c" -> một dòng bảng số nguyên (cột đặt tên theo <paramref name="cot"/>).</summary>
-    protected DataTable Dong(string? text, params string[] cot)
-    {
-        var t = new DataTable();
-        foreach (var c in cot) t.Columns.Add(c, typeof(int));
-        foreach (var line in (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var p = line.Split(',', StringSplitOptions.TrimEntries);
-            var row = t.NewRow();
-            for (var i = 0; i < cot.Length; i++)
-                row[i] = i < p.Length && p[i].Length > 0 ? int.Parse(p[i]) : DBNull.Value;
-            t.Rows.Add(row);
-        }
-        if (t.Rows.Count == 0) throw new FormatException();
-        return t;
-    }
 }
 
 public class HomeController(Db db) : CoSo(db)
@@ -210,9 +194,10 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
     }
 
     [Authorize(Roles = Chung)]
+    // MAX_GRANT_PERCENT: câu này xin 22 MB RAM mà chỉ dùng 3 MB; máy thiếu RAM thì chờ cấp tới quá 30 giây (lỗi 500)
     public async Task<IActionResult> Index() => View(
         User.IsInRole("Admin") || User.IsInRole("QuanLy")
-            ? await db.BangAsync("SELECT TOP 12 Nam, Thang, SoHoaDon, DoanhThuBan, TienHoan, DoanhThuThuan FROM dbo.vw_DoanhThuThang ORDER BY Nam DESC, Thang DESC")
+            ? await db.BangAsync("SELECT TOP 12 Nam, Thang, SoHoaDon, DoanhThuBan, TienHoan, DoanhThuThuan FROM dbo.vw_DoanhThuThang ORDER BY Nam DESC, Thang DESC OPTION (MAX_GRANT_PERCENT = 1)")
             : new List<Dictionary<string, object?>>());
 
     // ---------- Admin: cấp tài khoản nhân viên; chỉ khóa / mở lại, KHÔNG xóa ----------
@@ -550,19 +535,54 @@ public class AdminController(Db db, IWebHostEnvironment env) : CoSo(db)
         return $"Đã lập hóa đơn số {maHD.Value}.";
     }, nameof(BanHang));
 
+    /// <summary>Bước 1: nhập mã hóa đơn. Bước 2 (có maHD): liệt kê món đã mua, số còn đổi trả được và các màu/size có thể đổi sang.</summary>
     [Authorize(Roles = TN), HttpGet]
-    public IActionResult DoiTra() => Form("Đổi / trả hàng", "DoiTra", "Loại phiếu: DOI hoặc TRA. Mỗi dòng: mã SP trả, số lượng[, mã SP đổi sang (chỉ phiếu DOI: cùng tên và thương hiệu, khác màu hoặc size)]. Món trả phải có trong giỏ của hóa đơn.",
-        new("MaHD", "Mã hóa đơn", "number"), new("LoaiPhieu", "Loại phiếu (DOI/TRA)"), new("DanhSach", "Danh sách hàng", "area", "1,1,2"), new("LyDo", "Lý do"));
+    public async Task<IActionResult> DoiTra(int? maHD) => View(maHD is null ? new DoiTraVM(null, [], []) : new DoiTraVM(maHD,
+        await db.BangAsync(
+            """
+            SELECT hd.NgayLap, hd.TrangThai, DATEDIFF(DAY, hd.NgayLap, SYSDATETIME()) AS SoNgay, ISNULL(kh.HoTen, N'Khách lẻ') AS TenKhach,
+                   ct.MaSP, sp.TenSP, ms.TenMau, kc.TenKichCo, ct.DonGia, ct.SoLuong,
+                   ct.SoLuong - ISNULL((SELECT SUM(d.SoLuong) FROM dbo.CT_DoiTra d JOIN dbo.PhieuDoiTra p ON p.MaPDT = d.MaPDT
+                                        WHERE p.MaGH = ct.MaGH AND d.MaSP = ct.MaSP), 0) AS ConLai
+            FROM dbo.HoaDon hd JOIN dbo.GioHang gh ON gh.MaGH = hd.MaGH LEFT JOIN dbo.KhachHang kh ON kh.MaKH = gh.MaKH
+            JOIN dbo.CT_GioHang ct ON ct.MaGH = hd.MaGH JOIN dbo.SanPham sp ON sp.MaSP = ct.MaSP
+            JOIN dbo.MauSac ms ON ms.MaMau = sp.MaMau JOIN dbo.KichCo kc ON kc.MaKichCo = sp.MaKichCo
+            WHERE hd.MaHD = @hd ORDER BY ct.MaSP
+            """, P("@hd", maHD)),
+        await db.BangAsync(
+            """
+            SELECT ct.MaSP, doi.MaSP AS MaSPDoi, ms.TenMau, kc.TenKichCo, doi.SoLuongTon
+            FROM dbo.HoaDon hd JOIN dbo.CT_GioHang ct ON ct.MaGH = hd.MaGH JOIN dbo.SanPham sp ON sp.MaSP = ct.MaSP
+            JOIN dbo.SanPham doi ON doi.TenSP = sp.TenSP AND doi.MaTH = sp.MaTH AND doi.MaSP <> sp.MaSP AND doi.TrangThai = 1 AND doi.SoLuongTon > 0
+            JOIN dbo.MauSac ms ON ms.MaMau = doi.MaMau JOIN dbo.KichCo kc ON kc.MaKichCo = doi.MaKichCo
+            WHERE hd.MaHD = @hd ORDER BY ms.TenMau, kc.ThuTu
+            """, P("@hd", maHD))));
 
     [Authorize(Roles = TN), HttpPost]
-    public Task<IActionResult> DoiTra(IFormCollection _) => Chay(async () =>
+    public async Task<IActionResult> DoiTra(int maHD, IFormCollection f)
     {
-        var ma = PRa("@MaPDT");
-        await db.ChayAsync("dbo.sp_DoiTraHang", P("@MaHD", FInt("MaHD")), P("@MaNV", MaDangNhap), P("@LoaiPhieu", F("LoaiPhieu")?.ToUpperInvariant()),
-                           PBang("@DanhSach", "dbo.KieuDanhSachDoiTra", Dong(F("DanhSach"), "MaSP", "SoLuong", "MaSPDoi")),
-                           P("@LyDo", F("LyDo")), P("@NgayDoiTra", DateTime.Now), ma);
-        return $"Đã lập phiếu đổi trả số {ma.Value}.";
-    }, nameof(DoiTra));
+        await Chay(async () =>
+        {
+            var doi = F("LoaiPhieu") == "DOI";
+            var ds = new DataTable();
+            foreach (var c in new[] { "MaSP", "SoLuong", "MaSPDoi" }) ds.Columns.Add(c, typeof(int));
+            foreach (var k in f.Keys.Where(k => k.StartsWith("sl_")))
+            {
+                if (FInt(k) is not { } sl || sl == 0) continue;
+                if (sl < 0) throw new LoiNhap("Số lượng không được âm.");
+                var ma = k[3..];
+                if (doi && F("doi_" + ma) is null) throw new LoiNhap("Hãy chọn màu, size đổi sang cho mọi món khách đổi.");
+                ds.Rows.Add(int.Parse(ma), sl, doi ? FInt("doi_" + ma) : DBNull.Value);
+            }
+            if (ds.Rows.Count == 0) throw new LoiNhap("Hãy điền số lượng cho ít nhất một món.");
+            var maPDT = PRa("@MaPDT");
+            await db.ChayAsync("dbo.sp_DoiTraHang", P("@MaHD", maHD), P("@MaNV", MaDangNhap), P("@LoaiPhieu", F("LoaiPhieu")),
+                               PBang("@DanhSach", "dbo.KieuDanhSachDoiTra", ds),
+                               P("@LyDo", F("LyDo")), P("@NgayDoiTra", DateTime.Now), maPDT);
+            return $"Đã lập phiếu {(doi ? "đổi" : "trả")} hàng số {maPDT.Value}.";
+        }, nameof(DoiTra));
+        return RedirectToAction(nameof(DoiTra), new { maHD });   // ở lại hóa đơn đang làm, kể cả khi lỗi
+    }
 
     [Authorize(Roles = "Admin,QuanLy,ThuNgan")]
     public async Task<IActionResult> HoaDon() => Bang("Hóa đơn gần nhất", await db.BangAsync(
