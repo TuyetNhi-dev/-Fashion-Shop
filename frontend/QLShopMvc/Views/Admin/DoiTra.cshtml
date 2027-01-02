@@ -1,0 +1,51 @@
+@model DoiTraVM
+@{
+  Layout = "_AdminLayout"; ViewData["Title"] = "Đổi / trả hàng";
+  var hd = Model.Dong.FirstOrDefault();
+  var khongDuoc = Model.MaHD is null ? null
+    : hd is null ? $"Không có hóa đơn số {Model.MaHD}."
+    : (string)hd["TrangThai"]! == "DAHUY" ? "Hóa đơn này đã hủy, không đổi trả được."
+    : (int)hd["SoNgay"]! > 30 ? "Hóa đơn này đã quá 30 ngày, không nhận đổi trả."
+    : Model.Dong.All(r => (int)r["ConLai"]! <= 0) ? "Mọi món trong hóa đơn này đã được đổi trả hết."
+    : null;
+}
+<form method="get" action="/Admin/DoiTra" class="qt-the qt-luoi-nhap">
+  <div class="qt-truong"><label for="maHD">Mã hóa đơn</label><input id="maHD" type="number" name="maHD" min="1" max="2147483647" required value="@Model.MaHD" autofocus="@(hd is null)" /></div>
+  <button class="qt-nut @(hd is null ? "qt-nut-chinh" : null)">Xem hóa đơn</button>
+</form>
+@if (khongDuoc is not null) { <p class="qt-the" role="status">@khongDuoc</p> }
+else if (hd is not null)
+{
+  <form method="post" action="/Admin/DoiTra?maHD=@Model.MaHD" class="qt-the" data-khoa-gui>
+    <h2 class="qt-h2">Hóa đơn @Model.MaHD · @(((DateTime)hd["NgayLap"]!).ToString("dd/MM/yyyy")) · @hd["TenKhach"]</h2>
+    <div class="qt-truong"><label for="LoaiPhieu">Khách muốn</label>
+      <select id="LoaiPhieu" name="LoaiPhieu"><option value="TRA">Trả hàng, nhận lại tiền</option><option value="DOI">Đổi sang màu hoặc size khác</option></select></div>
+    <div class="qt-truong"><div class="qt-cuon"><table class="qt-bang" id="ds">
+      <thead><tr><th>Món đã mua</th><th>Màu / size</th><th class="so">Giá bán</th><th class="so">Đã mua</th><th class="so">Còn đổi trả được</th><th class="cot-sl">Số lượng</th><th class="cot-doi">Đổi sang</th></tr></thead><tbody>
+      @foreach (var r in Model.Dong)
+      {
+        var ma = (int)r["MaSP"]!; var con = (int)r["ConLai"]!; var chon = Model.Doi.Where(d => (int)d["MaSP"]! == ma).ToList();
+        <tr><td>@r["TenSP"]</td><td>@r["TenMau"] / @r["TenKichCo"]</td><td class="so">@Dinh.Tien((decimal)r["DonGia"]!)</td><td class="so">@r["SoLuong"]</td><td class="so">@con</td>
+          <td><input class="qt-in" type="number" min="0" max="@con" name="sl_@ma" disabled="@(con <= 0)" placeholder="0" aria-label="Số lượng @r["TenSP"] @r["TenMau"] @r["TenKichCo"]" /></td>
+          <td class="cot-doi">@if (chon.Count == 0) { <text>Không có màu, size khác còn hàng</text> } else {
+            <select class="qt-in" name="doi_@ma" aria-label="Đổi @r["TenSP"] sang"><option value="">Chọn màu / size</option>@foreach (var d in chon) { <option value="@d["MaSPDoi"]">@d["TenMau"] / @d["TenKichCo"] (còn @d["SoLuongTon"])</option> }</select> }</td></tr>
+      }
+      </tbody></table></div></div>
+    <div class="qt-truong"><label for="LyDo">Lý do (không bắt buộc)</label><input id="LyDo" name="LyDo" maxlength="200" /></div>
+    <button class="qt-nut qt-nut-chinh">Lập phiếu</button>
+  </form>
+  <script>
+  {
+    const loai = document.getElementById('LoaiPhieu'), ds = document.getElementById('ds');
+    // Cột "Đổi sang" chỉ hiện khi đổi hàng; món có số lượng thì bắt buộc chọn
+    const ve = () => {
+      const doi = loai.value === 'DOI';
+      ds.querySelectorAll('.cot-doi').forEach(o => o.hidden = !doi);
+      ds.querySelectorAll('select').forEach(s => s.required = doi && s.closest('tr').querySelector('input').value > 0);
+    };
+    loai.addEventListener('change', ve);
+    ds.addEventListener('input', ve);
+    window.addEventListener('pageshow', ve);
+  }
+  </script>
+}

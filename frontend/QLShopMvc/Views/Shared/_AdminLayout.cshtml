@@ -5,6 +5,7 @@
   var ten = User.Identity?.Name ?? "";
   var chuCai = ten.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Substring(0, 1).ToUpper() ?? "?";
   var nhom = AdminMenu.Ds.Where(m => m.Roles.Any(User.IsInRole)).GroupBy(m => m.Nhom);
+  async Task Muc(MucMenu m) { <a class="@(act == m.Act ? "dang-chon" : null)" aria-current="@(act == m.Act ? "page" : null)" asp-controller="Admin" asp-action="@m.Act">@m.Ten</a> }
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -25,8 +26,12 @@
   <nav aria-label="Chức năng quản trị">
     @foreach (var g in nhom)
     {
-      @if (g.Key != "") { <p class="qt-nhom">@g.Key</p> }
-      @foreach (var m in g) { <a class="@(act == m.Act ? "dang-chon" : null)" aria-current="@(act == m.Act ? "page" : null)" asp-controller="Admin" asp-action="@m.Act">@m.Ten</a> }
+      if (g.Key == "") { foreach (var m in g) { await Muc(m); } continue; }
+      @* Chỉ nhóm chứa trang đang xem mở sẵn *@
+      <details class="qt-nhom" open="@g.Any(m => m.Act == act)">
+        <summary>@g.Key</summary>
+        @foreach (var m in g) { await Muc(m); }
+      </details>
     }
   </nav>
   <a class="qt-ve" href="/" target="_blank"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>Xem trang bán hàng</a>

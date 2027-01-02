@@ -6,17 +6,21 @@
 .qt svg { flex:none; }
 
 /* ---- Thanh menu trái ---- */
-.qt-menu { background:var(--color-primary); color:var(--color-on-primary); position:sticky; top:0; height:100vh; overflow-y:auto; display:flex; flex-direction:column; padding:var(--space-4) var(--space-3); }
-.qt-menu :focus-visible { outline-color:var(--color-on-primary); outline-offset:-2px; }
-.qt-logo { color:var(--color-on-primary); text-decoration:none; font-family:var(--font-heading); font-weight:700; font-size:1.25rem; padding:var(--space-1) var(--space-3) var(--space-4); display:block; }
+.qt-menu { background:var(--color-border); color:var(--color-foreground); position:sticky; top:0; height:100vh; overflow-y:auto; display:flex; flex-direction:column; padding:var(--space-4) var(--space-3); }
+.qt-menu :focus-visible { outline-offset:-2px; }
+.qt-logo { color:var(--color-foreground); text-decoration:none; font-family:var(--font-heading); font-weight:700; font-size:1.25rem; padding:var(--space-1) var(--space-3) var(--space-4); display:block; }
 .qt-logo img { display:block; width:auto; height:5rem; margin-bottom:var(--space-2); padding:var(--space-2); background:var(--color-card); border-radius:var(--radius-card); }   /* nền sáng để viền nâu của logo không chìm */
-.qt-logo:hover { color:var(--color-on-primary); }
-.qt-logo small { display:block; font-family:var(--font-body); font-weight:400; font-size:.8125rem; color:var(--color-on-primary-muted); }
+.qt-logo:hover { color:var(--color-foreground); }
+.qt-logo small { display:block; font-family:var(--font-body); font-weight:400; font-size:.8125rem; color:var(--color-muted-foreground); }
 .qt-menu nav { display:flex; flex-direction:column; flex:1; }
-.qt-nhom { margin:var(--space-4) var(--space-3) var(--space-1); font-size:.8125rem; font-weight:600; color:var(--color-on-primary-muted); }
-.qt-menu nav a, .qt-ve { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); color:var(--color-on-primary); text-decoration:none; border-radius:var(--radius-control); font-size:.9375rem; transition:background var(--nhip); }
-.qt-menu nav a:hover, .qt-ve:hover { background:var(--color-secondary); color:var(--color-on-primary); }
-.qt-menu nav a.dang-chon { background:var(--color-card); color:var(--color-foreground); font-weight:600; }
+.qt-nhom summary { justify-content:space-between; font-weight:600; cursor:pointer; list-style:none; }
+.qt-nhom summary::-webkit-details-marker { display:none; }
+.qt-nhom summary::after { content:""; flex:none; width:.5rem; height:.5rem; border:solid var(--color-muted-foreground); border-width:0 2px 2px 0; transform:rotate(-45deg); transition:transform var(--nhip); }
+.qt-nhom[open] summary::after { transform:rotate(45deg); }
+.qt-menu .qt-nhom a { padding-left:var(--space-5); }
+.qt-menu nav a, .qt-nhom summary, .qt-ve { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); color:var(--color-foreground); text-decoration:none; border-radius:var(--radius-control); font-size:.9375rem; transition:background var(--nhip); }
+.qt-menu nav a:hover, .qt-nhom summary:hover, .qt-ve:hover { background:color-mix(in srgb, var(--color-foreground) 10%, var(--color-border)); color:var(--color-foreground); }
+.qt-menu nav a.dang-chon, .qt-menu nav a.dang-chon:hover { background:var(--color-card); color:var(--color-foreground); font-weight:600; }
 .qt-ve { flex:none; margin-top:var(--space-4); }
 
 /* ---- Khung chính ---- */
